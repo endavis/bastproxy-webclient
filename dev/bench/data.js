@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795973285388,
+  "lastUpdate": 1795977315760,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -295,6 +295,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 8.803835501752225e-8",
             "extra": "mean: 1.1064976172489014 usec\nrounds: 92456"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "38e40cbec33eef9fe57809c41944abd6c74d1b03",
+          "message": "chore(deps): Bump cyclonedx-bom from 8.0.1 to 9.0.0 (merges PR #4)\n\nBumps [cyclonedx-bom](https://github.com/CycloneDX/cyclonedx-python) from 8.0.1 to 9.0.0.\n- [Release notes](https://github.com/CycloneDX/cyclonedx-python/releases)\n- [Changelog](https://github.com/CycloneDX/cyclonedx-python/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/CycloneDX/cyclonedx-python/compare/v8.0.1...v9.0.0)\n\n---\nupdated-dependencies:\n- dependency-name: cyclonedx-bom\n  dependency-version: 9.0.0\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-11-29T18:34:37Z",
+          "tree_id": "f245274d9c82289b4504cff281f75ae867c82d4f",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/38e40cbec33eef9fe57809c41944abd6c74d1b03"
+        },
+        "date": 1795977315466,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10124727.143680412,
+            "unit": "iter/sec",
+            "range": "stddev: 8.563606630647882e-9",
+            "extra": "mean: 98.76809377763564 nsec\nrounds: 103692"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10514559.20582335,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6267907964308484e-8",
+            "extra": "mean: 95.10622180396902 nsec\nrounds: 104669"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8204367.056423889,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1179382087684925e-8",
+            "extra": "mean: 121.88630678304621 nsec\nrounds: 84268"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2972276.2910843715,
+            "unit": "iter/sec",
+            "range": "stddev: 4.022323065128113e-8",
+            "extra": "mean: 336.4424777735489 nsec\nrounds: 193912"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 624002.482732286,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3064874086812812e-7",
+            "extra": "mean: 1.60255772640736 usec\nrounds: 64629"
           }
         ]
       }
