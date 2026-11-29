@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795810695523,
+  "lastUpdate": 1795969045337,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -177,6 +177,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.9804222917448186e-7",
             "extra": "mean: 2.2185792318899957 usec\nrounds: 46817"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6627df9a6c238dbfddaf4cfb9e73bd520340f2ed",
+          "message": "chore(deps): Bump @types/node from 22.20.5 to 26.6.6 in /src/web (merges PR #16)\n\nBumps [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/node) from 22.20.5 to 26.6.6.\n- [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)\n- [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/node)\n\n---\nupdated-dependencies:\n- dependency-name: \"@types/node\"\n  dependency-version: 26.6.6\n  dependency-type: direct:development\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-11-29T16:16:44Z",
+          "tree_id": "15ac53a4973ce15ceca43af5a0e4bb00cb50d082",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/6627df9a6c238dbfddaf4cfb9e73bd520340f2ed"
+        },
+        "date": 1795969044908,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10115475.750741147,
+            "unit": "iter/sec",
+            "range": "stddev: 9.208512174209686e-9",
+            "extra": "mean: 98.85842491656722 nsec\nrounds: 102839"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10390223.355854673,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0563723540393136e-8",
+            "extra": "mean: 96.24432177740636 nsec\nrounds: 105054"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8098143.102277572,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2363843225941238e-8",
+            "extra": "mean: 123.48509866647746 nsec\nrounds: 83767"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2901552.958257603,
+            "unit": "iter/sec",
+            "range": "stddev: 5.812995744740944e-8",
+            "extra": "mean: 344.6430288835759 nsec\nrounds: 191682"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 600553.9662908801,
+            "unit": "iter/sec",
+            "range": "stddev: 2.404376825794057e-7",
+            "extra": "mean: 1.6651292908381974 usec\nrounds: 63723"
           }
         ]
       }
