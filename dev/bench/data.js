@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795988943704,
+  "lastUpdate": 1795989957848,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -885,6 +885,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3440119676237826e-7",
             "extra": "mean: 1.4965720483396983 usec\nrounds: 71155"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "378f4f152158f5b92b1983e5ceb0a90b131e334a",
+          "message": "feat: a menu bar with Help -> About, and the status line at the bottom (merges PR #31, addresses #29)\n\nReplace the title line with a menu bar holding Help -> About. About is a\nmodal dialog showing the client version, the proxy version from hello and\nlinks to both repositories; x, Escape and a backdrop click close it and\nthe focus returns to the input. The status line moves below the input.\n\nThe client version is passed by doit web_build from the hatch-vcs version\ninto Vite define, and web_build checks it is in the bundle. focus.ts\nleaves keys and clicks inside the menu and dialog alone and does not\npull focus behind an open overlay.\n\nAddresses #29\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T22:05:08Z",
+          "tree_id": "f872792b896e6be411cc0e246d1e769880766e7e",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/378f4f152158f5b92b1983e5ceb0a90b131e334a"
+        },
+        "date": 1795989957419,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12593750.907322701,
+            "unit": "iter/sec",
+            "range": "stddev: 8.89059197157681e-9",
+            "extra": "mean: 79.4044607805086 nsec\nrounds: 133174"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12817061.931036761,
+            "unit": "iter/sec",
+            "range": "stddev: 8.639132501103834e-9",
+            "extra": "mean: 78.02100086436197 nsec\nrounds: 135373"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9788419.42685349,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0682161989105667e-8",
+            "extra": "mean: 102.16153971259202 nsec\nrounds: 100837"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3461629.507851615,
+            "unit": "iter/sec",
+            "range": "stddev: 4.0910187568424545e-8",
+            "extra": "mean: 288.88129065569126 nsec\nrounds: 191829"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 781975.6456153465,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2816230806462106e-7",
+            "extra": "mean: 1.2788122054787108 usec\nrounds: 84077"
           }
         ]
       }
