@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795981848120,
+  "lastUpdate": 1795983754883,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -590,6 +590,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7232972965517816e-7",
             "extra": "mean: 1.723580666800782 usec\nrounds: 61516"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6f9c5234b580d8e26bfe62bb7c47f764433477a6",
+          "message": "feat: add the output panel and input line to the web client (merges PR #22, addresses #10)\n\nReplace the placeholder app with a terminal view on the protocol client:\na status bar, an output panel and an input line.\n\n- Output: spans render as text only, coloured through generated CSS classes\n  (xterm 256 palette, no inline styles); prompt lines are distinct; the\n  panel caps its lines, auto-scrolls while pinned and offers a jump button.\n- Input: Enter sends, Up/Down walk a history, view-only sessions disable\n  input and say how to get a full session.\n- Status: connection state, reconnect countdown and a login notice.\n- The window size is sent as cols/rows on open, on resize and after a\n  reconnect. The connection state gains viewOnly.\n- Add a Playwright smoke test against the built app with a mocked /ws and\n  the proxy's client CSP (style-src 'self'). New doit tasks web_e2e (in\n  doit check and CI) and web_browsers (manual Chromium download); the test\n  fails naming web_browsers when Chromium is missing.\n- Add @playwright/test 1.65.1 as a dev dependency, approved on the issue.\n\nAddresses #10\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T20:21:47Z",
+          "tree_id": "8879e54422b075535f08f8d64a1245061687b2a1",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/6f9c5234b580d8e26bfe62bb7c47f764433477a6"
+        },
+        "date": 1795983754196,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12480829.260528162,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0077705131217253e-8",
+            "extra": "mean: 80.12288119048286 nsec\nrounds: 130040"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13148783.90491782,
+            "unit": "iter/sec",
+            "range": "stddev: 9.926855507188817e-9",
+            "extra": "mean: 76.05266062863706 nsec\nrounds: 137024"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9634323.41428495,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1569329282626504e-8",
+            "extra": "mean: 103.79556062206566 nsec\nrounds: 99345"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3366265.1139764744,
+            "unit": "iter/sec",
+            "range": "stddev: 4.579329077285544e-8",
+            "extra": "mean: 297.06513484278963 nsec\nrounds: 189862"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 772335.6797920206,
+            "unit": "iter/sec",
+            "range": "stddev: 1.391835729383656e-7",
+            "extra": "mean: 1.294773796115811 usec\nrounds: 83999"
           }
         ]
       }
