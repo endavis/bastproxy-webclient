@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795980723441,
+  "lastUpdate": 1795981848120,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -531,6 +531,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.636638904591093e-7",
             "extra": "mean: 2.211860776153707 usec\nrounds: 47104"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f16791a74384d08a67ec3ec4923e8394d8211239",
+          "message": "feat: add a typed client for the proxy socket protocol (merges PR #21, addresses #9)\n\nAdd src/web/src/lib/protocol/: hand-written types for every protocol v1\nmessage, a Connection class (hello check, typed sends, calls with timeout,\nper-topic subscription stores, reconnect with backoff that stops on close\n4001, user-visible 1008 and 1009), and Svelte stores for state, output lines\nand topics.\n\nThe core JSON Schema is vendored with a provenance file; tests check its\nsha256 (and byte-equality with core when BASTPROXY_CORE_DIR is set) and check\nthe types, enums, close codes and field tables against it. No new dependency.\n\nThe unanchored lib/ ignore rule hid src/web/src/lib/ from git and knip; anchor\nit to the repository root.\n\nAddresses #9\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T19:50:09Z",
+          "tree_id": "d0091c7818128dcb802dd5f7e028bd6fae789b7c",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/f16791a74384d08a67ec3ec4923e8394d8211239"
+        },
+        "date": 1795981847402,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9478940.807919515,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0514348251283439e-8",
+            "extra": "mean: 105.49701915687825 nsec\nrounds: 97771"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9569280.764111558,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6764291674759188e-8",
+            "extra": "mean: 104.50106174649825 nsec\nrounds: 101917"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7055088.550832169,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3905290301846311e-8",
+            "extra": "mean: 141.74166529519277 nsec\nrounds: 72972"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2597144.889681164,
+            "unit": "iter/sec",
+            "range": "stddev: 5.384550533727534e-8",
+            "extra": "mean: 385.03820251736664 nsec\nrounds: 193611"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 580187.524298556,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7232972965517816e-7",
+            "extra": "mean: 1.723580666800782 usec\nrounds: 61516"
           }
         ]
       }
