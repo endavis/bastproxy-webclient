@@ -71,6 +71,9 @@
     height: 100%;
     margin: 0;
   }
+  :global(html, body) {
+    background: #000;
+  }
   main {
     display: flex;
     flex-direction: column;
