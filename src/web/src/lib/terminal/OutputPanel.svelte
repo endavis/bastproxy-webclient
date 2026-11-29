@@ -103,6 +103,8 @@
   }
   .probe {
     position: absolute;
+    top: 0;
+    left: 0;
     visibility: hidden;
     white-space: pre;
     pointer-events: none;
