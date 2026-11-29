@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+
+import { parseServerMessage } from "./types";
+
+const span = { text: "hi", fg: 3, bg: null, bold: false };
+const reply = { lines: [[span]], data: null };
+
+function frame(extra: Record<string, unknown>): string {
+  return JSON.stringify({ v: 1, ...extra });
+}
+
+const valid: Record<string, string> = {
+  hello: frame({ type: "hello", protocol: 1, proxy: "1.0", connection: "c1", topics: ["a"] }),
+  output: frame({ type: "output", spans: [span], prompt: false, record: "r1" }),
+  snapshot: frame({ type: "snapshot", topic: "t", data: [1] }),
+  snapshotUnavailable: frame({ type: "snapshot", topic: "t", data: null, unavailable: "no" }),
+  update: frame({ type: "update", topic: "t", data: { a: 1 } }),
+  resultOk: frame({ type: "result", id: 1, ok: true, reply }),
+  resultFailed: frame({ type: "result", id: "x", ok: false, reply, reason: "failed" }),
+  error: frame({ type: "error", code: "bad_message", message: "m", for: "call", id: 4 }),
+  errorTopic: frame({ type: "error", code: "unknown_topic", message: "m", topic: "t" }),
+};
+
+describe("parseServerMessage", () => {
+  it.each(Object.entries(valid))("accepts %s", (_name, raw) => {
+    expect(parseServerMessage(raw)).not.toBeNull();
+  });
+
+  it("returns the parsed fields", () => {
+    expect(parseServerMessage(valid["resultFailed"] ?? "")).toMatchObject({
+      type: "result",
+      ok: false,
+      reason: "failed",
+    });
+  });
+
+  it("rejects a type it does not know", () => {
+    expect(parseServerMessage(frame({ type: "future" }))).toBeNull();
+  });
+
+  it("tolerates a field the schema does not list", () => {
+    const hello = frame({
+      type: "hello",
+      protocol: 1,
+      proxy: "p",
+      connection: "c",
+      topics: [],
+      extra: true,
+    });
+    expect(parseServerMessage(hello)).not.toBeNull();
+  });
+
+  it.each([
+    ["not json", "{nope"],
+    ["not an object", "[1]"],
+    ["null", "null"],
+    ["another version", JSON.stringify({ v: 2, type: "hello" })],
+    ["no type", frame({})],
+    ["a client type", frame({ type: "input", text: "x" })],
+    ["a missing field", frame({ type: "hello", protocol: 1 })],
+    [
+      "topics that are not strings",
+      frame({ type: "hello", protocol: 1, proxy: "p", connection: "c", topics: [1] }),
+    ],
+    [
+      "output spans of the wrong shape",
+      frame({ type: "output", spans: [{}], prompt: false, record: "r" }),
+    ],
+    [
+      "a span colour that is not an integer",
+      frame({
+        type: "output",
+        spans: [{ text: "a", fg: 1.5, bg: null, bold: false }],
+        prompt: false,
+        record: "r",
+      }),
+    ],
+    [
+      "output spans that are not a list",
+      frame({ type: "output", spans: 1, prompt: false, record: "r" }),
+    ],
+    ["a snapshot topic that is not a string", frame({ type: "snapshot", topic: 1, data: null })],
+    [
+      "an unavailable that is not a string",
+      frame({ type: "update", topic: "t", data: null, unavailable: 1 }),
+    ],
+    [
+      "a result without a reason when it failed",
+      frame({ type: "result", id: 1, ok: false, reply }),
+    ],
+    [
+      "a result with an unknown reason",
+      frame({ type: "result", id: 1, ok: false, reply, reason: "x" }),
+    ],
+    ["a result with a bad id", frame({ type: "result", id: 1.5, ok: true, reply })],
+    [
+      "a result with a bad reply",
+      frame({ type: "result", id: 1, ok: true, reply: { lines: 1, data: 1 } }),
+    ],
+    ["a reply without data", frame({ type: "result", id: 1, ok: true, reply: { lines: [] } })],
+    ["a reply that is not an object", frame({ type: "result", id: 1, ok: true, reply: [] })],
+    ["an unknown error code", frame({ type: "error", code: "nope", message: "m" })],
+    [
+      "an error id that is not an id",
+      frame({ type: "error", code: "internal", message: "m", id: [] }),
+    ],
+    [
+      "an error for that is not a string",
+      frame({ type: "error", code: "internal", message: "m", for: 1 }),
+    ],
+  ])("rejects %s", (_name, raw) => {
+    expect(parseServerMessage(raw)).toBeNull();
+  });
+});

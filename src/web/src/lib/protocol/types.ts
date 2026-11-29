@@ -1,0 +1,242 @@
+// Types of the proxy's client socket, protocol v1. The vendored socket-v1.schema.json is the
+// source of truth; schema.test.ts fails when a constant or a field table here drifts from it.
+
+export const PROTOCOL_VERSION = 1;
+
+export const SERVER_MESSAGE_TYPES = [
+  "hello",
+  "output",
+  "snapshot",
+  "update",
+  "result",
+  "error",
+] as const;
+export const CLIENT_MESSAGE_TYPES = ["input", "cols", "subscribe", "unsubscribe", "call"] as const;
+export const ERROR_CODES = [
+  "bad_json",
+  "bad_message",
+  "version",
+  "unknown_type",
+  "internal",
+  "unknown_topic",
+  "snapshot_failed",
+  "topic_removed",
+  "view_only",
+] as const;
+export const CALL_REASONS = [
+  "unknown_command",
+  "bad_arguments",
+  "failed",
+  "error",
+  "timeout",
+] as const;
+export const CLOSE_CODES = [1001, 1003, 1007, 1008, 1009, 1011, 4001] as const;
+
+type ServerMessageType = (typeof SERVER_MESSAGE_TYPES)[number];
+type ClientMessageType = (typeof CLIENT_MESSAGE_TYPES)[number];
+export type MessageType = ServerMessageType | ClientMessageType;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+export type CallReason = (typeof CALL_REASONS)[number];
+export type CallId = string | number;
+
+/** A run of text with one style; fg and bg are 256-colour indexes or null. */
+interface Span {
+  text: string;
+  fg: number | null;
+  bg: number | null;
+  bold: boolean;
+}
+
+/** The reply of a command: one list of spans per output line, and the data it set (else null). */
+export interface Reply {
+  lines: Span[][];
+  data: unknown;
+}
+
+/** One line of MUD output. */
+export interface OutputLine {
+  spans: Span[];
+  prompt: boolean;
+  record: string;
+}
+
+interface Envelope<T extends MessageType> {
+  v: typeof PROTOCOL_VERSION;
+  type: T;
+}
+
+interface HelloMessage extends Envelope<"hello"> {
+  protocol: number;
+  proxy: string;
+  connection: string;
+  topics: string[];
+}
+interface OutputMessage extends Envelope<"output">, OutputLine {}
+interface SnapshotMessage extends Envelope<"snapshot"> {
+  topic: string;
+  data: unknown;
+  unavailable?: string;
+}
+interface UpdateMessage extends Envelope<"update"> {
+  topic: string;
+  data: unknown;
+  unavailable?: string;
+}
+interface ResultOkMessage extends Envelope<"result"> {
+  id: CallId;
+  ok: true;
+  reply: Reply;
+}
+interface ResultFailedMessage extends Envelope<"result"> {
+  id: CallId;
+  ok: false;
+  reply: Reply;
+  reason: CallReason;
+}
+export type ResultMessage = ResultOkMessage | ResultFailedMessage;
+export interface ErrorMessage extends Envelope<"error"> {
+  code: ErrorCode;
+  message: string;
+  for?: string;
+  topic?: string;
+  id?: CallId;
+}
+export type ServerMessage =
+  HelloMessage | OutputMessage | SnapshotMessage | UpdateMessage | ResultMessage | ErrorMessage;
+
+interface InputMessage extends Envelope<"input"> {
+  text: string;
+}
+interface ColsMessage extends Envelope<"cols"> {
+  cols: number;
+  rows?: number;
+}
+interface SubscribeMessage extends Envelope<"subscribe"> {
+  topic: string;
+}
+interface UnsubscribeMessage extends Envelope<"unsubscribe"> {
+  topic: string;
+}
+interface CallMessage extends Envelope<"call"> {
+  id: CallId;
+  command: string;
+  args?: string | string[] | null;
+}
+export type ClientMessage =
+  InputMessage | ColsMessage | SubscribeMessage | UnsubscribeMessage | CallMessage;
+
+interface FieldSpec {
+  readonly required: readonly string[];
+  readonly optional: readonly string[];
+}
+
+const BASE = ["v", "type"] as const;
+
+/** The fields of each message: what the schema requires and what it allows besides. */
+export const MESSAGE_FIELDS = {
+  hello: { required: [...BASE, "protocol", "proxy", "connection", "topics"], optional: [] },
+  output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
+  snapshot: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
+  update: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
+  result: { required: [...BASE, "id", "ok", "reply"], optional: ["reason"] },
+  error: { required: [...BASE, "code", "message"], optional: ["for", "topic", "id"] },
+  input: { required: [...BASE, "text"], optional: [] },
+  cols: { required: [...BASE, "cols"], optional: ["rows"] },
+  subscribe: { required: [...BASE, "topic"], optional: [] },
+  unsubscribe: { required: [...BASE, "topic"], optional: [] },
+  call: { required: [...BASE, "id", "command"], optional: ["args"] },
+} as const satisfies Record<MessageType, FieldSpec>;
+
+type Fields = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Fields {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isColour(value: unknown): boolean {
+  return value === null || (typeof value === "number" && Number.isInteger(value));
+}
+
+function isSpan(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value["text"] === "string" &&
+    isColour(value["fg"]) &&
+    isColour(value["bg"]) &&
+    typeof value["bold"] === "boolean"
+  );
+}
+
+function isSpans(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isSpan);
+}
+
+function isReply(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    "data" in value &&
+    Array.isArray(value["lines"]) &&
+    value["lines"].every(isSpans)
+  );
+}
+
+function isCallId(value: unknown): boolean {
+  return typeof value === "string" || (typeof value === "number" && Number.isInteger(value));
+}
+
+function isOneOf(list: readonly unknown[], value: unknown): boolean {
+  return list.includes(value);
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === "string";
+}
+
+const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
+  hello: (m) =>
+    typeof m["protocol"] === "number" &&
+    typeof m["proxy"] === "string" &&
+    typeof m["connection"] === "string" &&
+    isStringArray(m["topics"]),
+  output: (m) =>
+    isSpans(m["spans"]) && typeof m["prompt"] === "boolean" && typeof m["record"] === "string",
+  snapshot: (m) => typeof m["topic"] === "string" && isOptionalString(m["unavailable"]),
+  update: (m) => typeof m["topic"] === "string" && isOptionalString(m["unavailable"]),
+  result: (m) =>
+    isCallId(m["id"]) &&
+    isReply(m["reply"]) &&
+    (m["ok"] === true || (m["ok"] === false && isOneOf(CALL_REASONS, m["reason"]))),
+  error: (m) =>
+    isOneOf(ERROR_CODES, m["code"]) &&
+    typeof m["message"] === "string" &&
+    isOptionalString(m["for"]) &&
+    isOptionalString(m["topic"]) &&
+    (m["id"] === undefined || isCallId(m["id"])),
+};
+
+function isServerType(value: unknown): value is ServerMessageType {
+  return isOneOf(SERVER_MESSAGE_TYPES, value);
+}
+
+/**
+ * Parse one text frame of the proxy. Returns null for anything that is not a well-formed
+ * protocol v1 server message. Fields the schema does not list are tolerated, so a proxy that
+ * adds one does not break this client.
+ */
+export function parseServerMessage(raw: string): ServerMessage | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || value["v"] !== PROTOCOL_VERSION) return null;
+  const type = value["type"];
+  if (!isServerType(type)) return null;
+  if (!MESSAGE_FIELDS[type].required.every((field) => field in value)) return null;
+  return CHECKS[type](value) ? (value as unknown as ServerMessage) : null;
+}

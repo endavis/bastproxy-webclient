@@ -114,3 +114,52 @@ a file under the coverage threshold, an unused export) and run the real npm scri
 the control. They need `src/web/node_modules` and skip without it. The CI `coverage` job installs it.
 
 Component tests use Svelte 5 `mount` in jsdom, without `@testing-library/svelte`.
+
+## Socket protocol client
+
+`src/web/src/lib/protocol/` is a typed client for the proxy's `/ws` socket, protocol `v: 1`. It has no
+UI: panels build on it. The protocol is described in the
+[core web server docs](https://github.com/endavis/bastproxy/blob/main/docs/web-server.md#client-socket).
+
+| File | Holds |
+| :--- | :--- |
+| `types.ts` | Message types, error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage` |
+| `stores.ts` | `createLineStore` (the newest output lines) and `createTopicStore` (the state of each topic) |
+| `connection.ts` | `createConnection`: the socket, reconnects, calls and subscriptions; `socketUrl` |
+| `index.ts` | The public exports |
+
+`createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,
+`close`, `sendInput`, `sendCols`, `call` and `subscribe`/`unsubscribe`. `state.status` is one of:
+
+- `connecting`: a socket is open and the proxy's hello has not arrived.
+- `open`: hello arrived. Topics already subscribed are subscribed again.
+- `reconnecting`: the socket closed; `retryInMs` is the wait. The wait is 500 ms, doubling to a cap
+  of 30 s, and goes back to 500 ms at the next hello.
+- `update-client`: the hello named a protocol other than 1. The client closes and does not retry.
+- `session-ended`: close code 4001 (logout or an invalid session). It does not retry.
+- `closed`: the user called `close`.
+
+Closes with 1008 (the client fell behind) or 1009 (a message too large) set a message for the user
+and reconnect. A call rejects with a `CallError` whose `reason` is the proxy's reason or error code,
+`timeout` after 30 s, or `disconnected` when the socket is not open or closes first. A topic the
+proxy removes is not subscribed again; an unknown topic gets an error state; a failed snapshot keeps
+the subscription. Output keeps the newest 5000 lines.
+
+### The vendored schema
+
+`socket-v1.schema.json` is a byte-for-byte copy of core's JSON Schema, and
+`socket-v1.schema.source.json` records the core repository, path, commit and sha256 it came from.
+Prettier skips the copy (`.prettierignore`), because reformatting it would break the byte match.
+Core has no release tags yet, so the copy is pinned to a commit; vendor from a tag once it has them.
+
+`schema.test.ts` checks the copy's sha256 against the source file, and checks every constant and
+the `MESSAGE_FIELDS` table in `types.ts` against the schema, so a drift fails `doit check`. With
+`BASTPROXY_CORE_DIR` set to a core checkout it also checks the copy against core's file:
+
+```bash
+BASTPROXY_CORE_DIR=/path/to/bastproxy uv run doit web_test
+```
+
+To re-vendor: copy [core's schema](https://github.com/endavis/bastproxy/blob/main/src/bastproxy/plugins/core/web/schema/socket-v1.schema.json)
+over the copy, update `commit` and `sha256` in the source file, then update `types.ts` until the schema tests
+pass.

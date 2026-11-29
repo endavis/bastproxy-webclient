@@ -1,0 +1,348 @@
+import { derived, get, writable, type Readable } from "svelte/store";
+
+import {
+  createLineStore,
+  createTopicStore,
+  PENDING,
+  type LineStore,
+  type TopicState,
+} from "./stores";
+import {
+  PROTOCOL_VERSION,
+  parseServerMessage,
+  type CallId,
+  type CallReason,
+  type ClientMessage,
+  type ErrorCode,
+  type ErrorMessage,
+  type Reply,
+  type ResultMessage,
+  type ServerMessage,
+} from "./types";
+
+/** The part of a WebSocket the client uses; tests supply their own. */
+export interface SocketLike {
+  onmessage: ((event: MessageEvent) => void) | null;
+  onclose: ((event: CloseEvent) => void) | null;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+}
+
+type ConnectionStatus =
+  "connecting" | "open" | "reconnecting" | "update-client" | "session-ended" | "closed";
+
+interface ConnectionState {
+  status: ConnectionStatus;
+  /** What to tell the user about the last close or error, else null. */
+  message: string | null;
+  /** The proxy version from the last hello. */
+  proxy: string | null;
+  /** The topics the proxy lists in the last hello. */
+  topics: readonly string[];
+  /** The wait before the next attempt while status is reconnecting, else null. */
+  retryInMs: number | null;
+}
+
+export interface ConnectionOptions {
+  url: string;
+  createSocket?: (url: string) => SocketLike;
+  callTimeoutMs?: number;
+  initialBackoffMs?: number;
+  maxBackoffMs?: number;
+  maxLines?: number;
+}
+
+export type CallFailure = CallReason | ErrorCode | "disconnected";
+
+/** A call that did not succeed: the reason says why, and a refused command's reply is kept. */
+export class CallError extends Error {
+  readonly reason: CallFailure;
+  readonly reply: Reply | null;
+
+  constructor(reason: CallFailure, message: string, reply: Reply | null = null) {
+    super(message);
+    this.name = "CallError";
+    this.reason = reason;
+    this.reply = reply;
+  }
+}
+
+export interface Connection {
+  readonly state: Readable<ConnectionState>;
+  readonly lines: LineStore;
+  connect(): void;
+  close(): void;
+  sendInput(text: string): boolean;
+  sendCols(cols: number, rows?: number): boolean;
+  call(command: string, args?: string | string[] | null): Promise<Reply>;
+  subscribe(topic: string): Readable<TopicState>;
+  unsubscribe(topic: string): void;
+}
+
+/** The socket URL for the page that serves the client: same host, ws or wss. */
+export function socketUrl(location: Pick<Location, "protocol" | "host">): string {
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${location.host}/ws`;
+}
+
+const CLOSE_SESSION_ENDED = 4001;
+const CLOSE_NORMAL = 1000;
+
+const CLOSE_MESSAGES: Readonly<Record<number, string>> = {
+  1001: "The proxy is shutting down or reloading the web plugin.",
+  1003: "The proxy refused a binary frame.",
+  1007: "The proxy refused a message that is not UTF-8.",
+  1008: "The proxy closed the connection because this client fell behind.",
+  1009: "The proxy closed the connection because a message was too large.",
+  1011: "The proxy stopped hearing from this client.",
+};
+
+interface PendingCall {
+  resolve: (reply: Reply) => void;
+  reject: (error: CallError) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+function defaultCreateSocket(url: string): SocketLike {
+  return new WebSocket(url);
+}
+
+export function createConnection(options: ConnectionOptions): Connection {
+  const createSocket = options.createSocket ?? defaultCreateSocket;
+  const callTimeoutMs = options.callTimeoutMs ?? 30000;
+  const initialBackoffMs = options.initialBackoffMs ?? 500;
+  const maxBackoffMs = options.maxBackoffMs ?? 30000;
+
+  const state = writable<ConnectionState>({
+    status: "closed",
+    message: null,
+    proxy: null,
+    topics: [],
+    retryInMs: null,
+  });
+  const lines = createLineStore(options.maxLines ?? 5000);
+  const topicStates = createTopicStore();
+  const wanted = new Set<string>();
+  const pending = new Map<CallId, PendingCall>();
+
+  let socket: SocketLike | null = null;
+  let isOpen = false;
+  let attempt = 0;
+  let nextId = 1;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function patch(change: Partial<ConnectionState>): void {
+    state.update((current) => ({ ...current, ...change }));
+  }
+
+  function send(message: ClientMessage): boolean {
+    if (socket === null || !isOpen) return false;
+    socket.send(JSON.stringify(message));
+    return true;
+  }
+
+  function failAll(): void {
+    for (const [id, call] of pending) {
+      clearTimeout(call.timer);
+      pending.delete(id);
+      call.reject(new CallError("disconnected", "The connection closed before the call finished."));
+    }
+  }
+
+  function dropSocket(): void {
+    const old = socket;
+    socket = null;
+    isOpen = false;
+    if (old !== null) {
+      old.onmessage = null;
+      old.onclose = null;
+    }
+    failAll();
+  }
+
+  function stop(status: ConnectionStatus, message: string | null, code: number): void {
+    const old = socket;
+    dropSocket();
+    if (retryTimer !== null) clearTimeout(retryTimer);
+    retryTimer = null;
+    old?.close(code);
+    patch({ status, message, retryInMs: null });
+  }
+
+  function scheduleReconnect(message: string | null): void {
+    const delay = Math.min(initialBackoffMs * 2 ** attempt, maxBackoffMs);
+    attempt += 1;
+    patch({ status: "reconnecting", message, retryInMs: delay });
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      open();
+    }, delay);
+  }
+
+  function handleClose(event: CloseEvent): void {
+    dropSocket();
+    if (event.code === CLOSE_SESSION_ENDED) {
+      patch({
+        status: "session-ended",
+        message: "The session ended. Log in again with the proxy's login command.",
+        retryInMs: null,
+      });
+      return;
+    }
+    scheduleReconnect(CLOSE_MESSAGES[event.code] ?? null);
+  }
+
+  function handleResult(message: ResultMessage): void {
+    const call = pending.get(message.id);
+    if (call === undefined) return;
+    clearTimeout(call.timer);
+    pending.delete(message.id);
+    if (message.ok) {
+      call.resolve(message.reply);
+    } else {
+      call.reject(
+        new CallError(message.reason, `The command failed: ${message.reason}.`, message.reply),
+      );
+    }
+  }
+
+  function handleError(message: ErrorMessage): void {
+    if (message.id !== undefined) {
+      const call = pending.get(message.id);
+      if (call !== undefined) {
+        clearTimeout(call.timer);
+        pending.delete(message.id);
+        call.reject(new CallError(message.code, message.message));
+        return;
+      }
+    }
+    if (message.topic !== undefined) {
+      if (message.code === "topic_removed") {
+        wanted.delete(message.topic);
+        topicStates.set(message.topic, { status: "removed" });
+      } else {
+        if (message.code === "unknown_topic") wanted.delete(message.topic);
+        topicStates.set(message.topic, {
+          status: "error",
+          code: message.code,
+          message: message.message,
+        });
+      }
+      return;
+    }
+    patch({ message: `${message.code}: ${message.message}` });
+  }
+
+  function handleMessage(message: ServerMessage): void {
+    switch (message.type) {
+      case "hello":
+        if (message.protocol !== PROTOCOL_VERSION) {
+          stop(
+            "update-client",
+            `The proxy speaks protocol ${message.protocol}; this client speaks ${PROTOCOL_VERSION}. Update the web client.`,
+            CLOSE_NORMAL,
+          );
+          return;
+        }
+        attempt = 0;
+        isOpen = true;
+        patch({
+          status: "open",
+          message: null,
+          proxy: message.proxy,
+          topics: message.topics,
+          retryInMs: null,
+        });
+        for (const topic of wanted) send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
+        return;
+      case "output":
+        lines.push({ spans: message.spans, prompt: message.prompt, record: message.record });
+        return;
+      case "snapshot":
+      case "update":
+        if (wanted.has(message.topic)) {
+          topicStates.set(message.topic, {
+            status: "ready",
+            data: message.data,
+            unavailable: message.unavailable ?? null,
+          });
+        }
+        return;
+      case "result":
+        handleResult(message);
+        return;
+      case "error":
+        handleError(message);
+        return;
+    }
+  }
+
+  function open(): void {
+    const created = createSocket(options.url);
+    socket = created;
+    isOpen = false;
+    patch({ status: "connecting", retryInMs: null });
+    created.onmessage = (event: MessageEvent): void => {
+      if (typeof event.data !== "string") return;
+      const message = parseServerMessage(event.data);
+      if (message !== null) handleMessage(message);
+    };
+    created.onclose = handleClose;
+  }
+
+  return {
+    state: { subscribe: state.subscribe },
+    lines,
+    connect(): void {
+      if (socket !== null || retryTimer !== null) return;
+      attempt = 0;
+      open();
+    },
+    close(): void {
+      stop("closed", null, CLOSE_NORMAL);
+    },
+    sendInput(text: string): boolean {
+      return send({ v: PROTOCOL_VERSION, type: "input", text });
+    },
+    sendCols(cols: number, rows?: number): boolean {
+      return send(
+        rows === undefined
+          ? { v: PROTOCOL_VERSION, type: "cols", cols }
+          : { v: PROTOCOL_VERSION, type: "cols", cols, rows },
+      );
+    },
+    call(command: string, args?: string | string[] | null): Promise<Reply> {
+      return new Promise<Reply>((resolve, reject) => {
+        const id = nextId;
+        nextId += 1;
+        const message: ClientMessage =
+          args === undefined
+            ? { v: PROTOCOL_VERSION, type: "call", id, command }
+            : { v: PROTOCOL_VERSION, type: "call", id, command, args };
+        if (!send(message)) {
+          reject(new CallError("disconnected", "The connection is not open."));
+          return;
+        }
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new CallError("timeout", `No answer to ${command} in ${callTimeoutMs} ms.`));
+        }, callTimeoutMs);
+        pending.set(id, { resolve, reject, timer });
+      });
+    },
+    subscribe(topic: string): Readable<TopicState> {
+      wanted.add(topic);
+      const current = get(topicStates).get(topic);
+      if (current === undefined || current.status === "removed" || current.status === "error") {
+        topicStates.set(topic, PENDING);
+      }
+      send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
+      return derived(topicStates, (topics) => topics.get(topic) ?? PENDING);
+    },
+    unsubscribe(topic: string): void {
+      wanted.delete(topic);
+      topicStates.drop(topic);
+      send({ v: PROTOCOL_VERSION, type: "unsubscribe", topic });
+    },
+  };
+}
