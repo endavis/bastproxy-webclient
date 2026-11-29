@@ -1,0 +1,65 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { hello, output, viewOnlyError } from "./socket";
+
+// axe reports text with a 1:1 contrast ratio (black on black) as "incomplete", not as a
+// violation, since such text may be hidden on purpose. Here nothing is hidden on purpose, so an
+// incomplete colour-contrast result fails too.
+const violations = async (page: Page): Promise<{ id: string; targets: string[] }[]> => {
+  const results = await new AxeBuilder({ page }).analyze();
+  const unclear = results.incomplete.filter((result) => result.id === "color-contrast");
+  return [...results.violations, ...unclear].map((result) => ({
+    id: result.id,
+    targets: result.nodes.map((node) => node.target.join(" ")),
+  }));
+};
+
+test("axe finds nothing on a connected page with output and a prompt", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(output("a line of output", { record: "r1" }));
+    ws.send(output("HP 10> ", { prompt: true, record: "r2" }));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await expect(page.getByRole("log")).toContainText("HP 10>");
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing when the visitor is not logged in", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.close({ code: 4001 });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Not logged in?")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing on a view-only session", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(output("watching", { record: "r1" }));
+    ws.send(viewOnlyError());
+  });
+  await page.goto("/");
+  await expect(page.getByText("This session is view only: it can watch")).toBeVisible();
+  await expect(page.getByLabel("Command")).toBeDisabled();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing when scrolled up with the jump button", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    for (let index = 0; index < 200; index += 1) {
+      ws.send(output(`line ${index}`, { record: `r${index}` }));
+    }
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("line 199");
+  await page.getByRole("log").evaluate((element) => {
+    element.scrollTop = 0;
+    element.dispatchEvent(new Event("scroll"));
+  });
+  await expect(page.getByRole("button", { name: "Jump to newest" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});

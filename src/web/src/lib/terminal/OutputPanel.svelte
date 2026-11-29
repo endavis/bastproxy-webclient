@@ -59,7 +59,9 @@
 <svelte:window onresize={measure} />
 
 <div class="wrap">
-  <div class="output" role="log" aria-label="MUD output" bind:this={box} {onscroll}>
+  <!-- A scrollable region must be reachable by keyboard so it can be scrolled without a mouse. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="output" role="log" aria-label="MUD output" tabindex="0" bind:this={box} {onscroll}>
     {#each shown as line (line)}
       <div class="line" class:prompt={line.prompt}>
         {#each line.spans as span, index (index)}
