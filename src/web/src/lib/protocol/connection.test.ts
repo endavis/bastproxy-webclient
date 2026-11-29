@@ -1,0 +1,409 @@
+import { get } from "svelte/store";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  CallError,
+  createConnection,
+  socketUrl,
+  type Connection,
+  type SocketLike,
+} from "./connection";
+
+class MockSocket implements SocketLike {
+  static all: MockSocket[] = [];
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  sent: Record<string, unknown>[] = [];
+  closedWith: number | undefined;
+
+  constructor(readonly url: string) {
+    MockSocket.all.push(this);
+  }
+
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Record<string, unknown>);
+  }
+
+  close(code?: number): void {
+    this.closedWith = code;
+  }
+
+  receive(message: Record<string, unknown>): void {
+    this.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ v: 1, ...message }) }));
+  }
+
+  receiveRaw(data: unknown): void {
+    this.onmessage?.(new MessageEvent("message", { data }));
+  }
+
+  serverClose(code: number): void {
+    this.onclose?.(new CloseEvent("close", { code }));
+  }
+
+  hello(topics: string[] = ["t1", "t2"], protocol = 1): void {
+    this.receive({ type: "hello", protocol, proxy: "9.9", connection: "c", topics });
+  }
+}
+
+function last(): MockSocket {
+  const socket = MockSocket.all[MockSocket.all.length - 1];
+  if (socket === undefined) throw new Error("no socket was created");
+  return socket;
+}
+
+const reply = { lines: [[{ text: "ok", fg: null, bg: null, bold: false }]], data: { n: 1 } };
+
+function make(extra: { maxLines?: number } = {}): Connection {
+  return createConnection({
+    url: "ws://proxy/ws",
+    createSocket: (url) => new MockSocket(url),
+    ...extra,
+  });
+}
+
+function opened(extra: { maxLines?: number } = {}): { conn: Connection; socket: MockSocket } {
+  const conn = make(extra);
+  conn.connect();
+  const socket = last();
+  socket.hello();
+  return { conn, socket };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  MockSocket.all = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("socketUrl", () => {
+  it("uses ws for http and wss for https", () => {
+    expect(socketUrl({ protocol: "http:", host: "a:1" })).toBe("ws://a:1/ws");
+    expect(socketUrl({ protocol: "https:", host: "b" })).toBe("wss://b/ws");
+  });
+});
+
+describe("the default socket", () => {
+  it("is a WebSocket", () => {
+    const created: string[] = [];
+    vi.stubGlobal("WebSocket", function (url: string): void {
+      created.push(url);
+    });
+    createConnection({ url: "ws://x/ws" }).connect();
+    vi.unstubAllGlobals();
+    expect(created).toEqual(["ws://x/ws"]);
+  });
+});
+
+describe("connecting", () => {
+  it("is connecting until hello, then open with the proxy and its topics", () => {
+    const conn = make();
+    conn.connect();
+    expect(get(conn.state).status).toBe("connecting");
+    last().hello(["a", "b"]);
+    expect(get(conn.state)).toMatchObject({ status: "open", proxy: "9.9", topics: ["a", "b"] });
+  });
+
+  it("ignores a second connect and frames that are not protocol messages", () => {
+    const conn = make();
+    conn.connect();
+    conn.connect();
+    expect(MockSocket.all).toHaveLength(1);
+    last().receiveRaw(new ArrayBuffer(2));
+    last().receiveRaw("{nope");
+    expect(get(conn.state).status).toBe("connecting");
+  });
+
+  it("asks for an update on another protocol and does not reconnect", () => {
+    const conn = make();
+    conn.connect();
+    const socket = last();
+    socket.hello([], 2);
+    expect(get(conn.state).status).toBe("update-client");
+    expect(get(conn.state).message).toContain("protocol 2");
+    expect(socket.closedWith).toBe(1000);
+    vi.advanceTimersByTime(120000);
+    expect(MockSocket.all).toHaveLength(1);
+  });
+
+  it("stays closed after the user closes it", () => {
+    const { conn, socket } = opened();
+    conn.close();
+    expect(get(conn.state).status).toBe("closed");
+    expect(socket.closedWith).toBe(1000);
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(120000);
+    expect(MockSocket.all).toHaveLength(1);
+  });
+
+  it("can close while waiting to reconnect", () => {
+    const { conn, socket } = opened();
+    socket.serverClose(1006);
+    conn.close();
+    vi.advanceTimersByTime(120000);
+    expect(MockSocket.all).toHaveLength(1);
+    expect(get(conn.state).status).toBe("closed");
+  });
+});
+
+describe("reconnecting", () => {
+  it("backs off 500, 1000, 2000 ms up to a cap, and resets on hello", () => {
+    const conn = createConnection({
+      url: "ws://proxy/ws",
+      createSocket: (url) => new MockSocket(url),
+      maxBackoffMs: 2000,
+    });
+    conn.connect();
+    const delays: (number | null)[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      last().serverClose(1006);
+      expect(get(conn.state).status).toBe("reconnecting");
+      const delay = get(conn.state).retryInMs;
+      delays.push(delay);
+      vi.advanceTimersByTime((delay ?? 0) - 1);
+      expect(MockSocket.all).toHaveLength(i + 1);
+      vi.advanceTimersByTime(1);
+      expect(MockSocket.all).toHaveLength(i + 2);
+      expect(get(conn.state).status).toBe("connecting");
+    }
+    expect(delays).toEqual([500, 1000, 2000, 2000]);
+    last().hello();
+    last().serverClose(1006);
+    expect(get(conn.state).retryInMs).toBe(500);
+  });
+
+  it("does not reconnect after 4001 and says the session ended", () => {
+    const { conn, socket } = opened();
+    socket.serverClose(4001);
+    expect(get(conn.state)).toMatchObject({ status: "session-ended", retryInMs: null });
+    expect(get(conn.state).message).toContain("session");
+    vi.advanceTimersByTime(120000);
+    expect(MockSocket.all).toHaveLength(1);
+  });
+
+  it.each([
+    [1008, "fell behind"],
+    [1009, "too large"],
+  ])("tells the user why close %i happened and reconnects", (code, text) => {
+    const { conn, socket } = opened();
+    socket.serverClose(code);
+    expect(get(conn.state).message).toContain(text);
+    vi.advanceTimersByTime(500);
+    expect(MockSocket.all).toHaveLength(2);
+  });
+
+  it("has no message for a close code it has no text for", () => {
+    const { conn, socket } = opened();
+    socket.serverClose(1006);
+    expect(get(conn.state).message).toBeNull();
+  });
+});
+
+describe("output and input", () => {
+  it("keeps the newest lines up to maxLines", () => {
+    const { conn, socket } = opened({ maxLines: 2 });
+    for (const record of ["a", "b", "c"]) {
+      socket.receive({ type: "output", spans: [], prompt: false, record });
+    }
+    expect(get(conn.lines).map((l) => l.record)).toEqual(["b", "c"]);
+  });
+
+  it("sends typed input and sizes while open, and nothing while not", () => {
+    const conn = make();
+    expect(conn.sendInput("look")).toBe(false);
+    conn.connect();
+    last().hello();
+    expect(conn.sendInput("look")).toBe(true);
+    expect(conn.sendCols(120)).toBe(true);
+    expect(conn.sendCols(80, 40)).toBe(true);
+    expect(last().sent).toEqual([
+      { v: 1, type: "input", text: "look" },
+      { v: 1, type: "cols", cols: 120 },
+      { v: 1, type: "cols", cols: 80, rows: 40 },
+    ]);
+  });
+});
+
+describe("calls", () => {
+  it("resolves with the reply and sends args only when given", async () => {
+    const { conn, socket } = opened();
+    const first = conn.call("core.web.status");
+    const second = conn.call("core.web.set", ["a", "b"]);
+    expect(socket.sent[0]).toEqual({ v: 1, type: "call", id: 1, command: "core.web.status" });
+    expect(socket.sent[1]).toEqual({
+      v: 1,
+      type: "call",
+      id: 2,
+      command: "core.web.set",
+      args: ["a", "b"],
+    });
+    socket.receive({ type: "result", id: 2, ok: true, reply });
+    socket.receive({ type: "result", id: 1, ok: true, reply });
+    await expect(first).resolves.toEqual(reply);
+    await expect(second).resolves.toEqual(reply);
+  });
+
+  it("rejects with the reason when the command fails", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.call("nope");
+    socket.receive({ type: "result", id: 1, ok: false, reply, reason: "unknown_command" });
+    const error = await promise.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CallError);
+    expect(error).toMatchObject({ reason: "unknown_command", reply });
+  });
+
+  it("rejects with the code of an error that carries the call id", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.call("x", "args");
+    socket.receive({ type: "error", code: "view_only", message: "no", for: "call", id: 1 });
+    await expect(promise).rejects.toMatchObject({ reason: "view_only", reply: null });
+  });
+
+  it("times out, and ignores a late result", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.call("slow");
+    const caught = promise.catch((e: unknown) => e);
+    vi.advanceTimersByTime(30000);
+    await expect(caught).resolves.toMatchObject({ reason: "timeout" });
+    socket.receive({ type: "result", id: 1, ok: true, reply });
+    expect(get(conn.state).status).toBe("open");
+  });
+
+  it("honours callTimeoutMs", async () => {
+    const conn = createConnection({
+      url: "u",
+      createSocket: (url) => new MockSocket(url),
+      callTimeoutMs: 100,
+    });
+    conn.connect();
+    last().hello();
+    const caught = conn.call("slow").catch((e: unknown) => e);
+    vi.advanceTimersByTime(100);
+    await expect(caught).resolves.toMatchObject({ reason: "timeout" });
+  });
+
+  it("rejects while the socket is not open", async () => {
+    const conn = make();
+    await expect(conn.call("x")).rejects.toMatchObject({ reason: "disconnected" });
+    conn.connect();
+    await expect(conn.call("x")).rejects.toMatchObject({ reason: "disconnected" });
+  });
+
+  it("rejects pending calls with disconnected when the socket closes", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.call("x");
+    socket.serverClose(1006);
+    await expect(promise).rejects.toMatchObject({ reason: "disconnected" });
+  });
+
+  it("rejects pending calls when the user closes", async () => {
+    const { conn } = opened();
+    const promise = conn.call("x");
+    conn.close();
+    await expect(promise).rejects.toMatchObject({ reason: "disconnected" });
+  });
+
+  it("ignores a result or error for a call it does not know", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "result", id: 99, ok: true, reply });
+    socket.receive({ type: "error", code: "internal", message: "m", id: 99 });
+    expect(get(conn.state).message).toBe("internal: m");
+  });
+});
+
+describe("subscriptions", () => {
+  it("is pending, then ready with a snapshot, then follows updates", () => {
+    const { conn, socket } = opened();
+    const topic = conn.subscribe("t1");
+    expect(get(topic)).toEqual({ status: "pending" });
+    expect(socket.sent).toEqual([{ v: 1, type: "subscribe", topic: "t1" }]);
+    socket.receive({ type: "snapshot", topic: "t1", data: [1] });
+    expect(get(topic)).toEqual({ status: "ready", data: [1], unavailable: null });
+    socket.receive({ type: "update", topic: "t1", data: null, unavailable: "later" });
+    expect(get(topic)).toEqual({ status: "ready", data: null, unavailable: "later" });
+  });
+
+  it("ignores data for a topic it does not follow", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "update", topic: "other", data: 1 });
+    expect(get(conn.subscribe("other"))).toEqual({ status: "pending" });
+  });
+
+  it("subscribes after hello when asked before, and again after a reconnect", () => {
+    const conn = make();
+    conn.connect();
+    conn.subscribe("t1");
+    expect(last().sent).toEqual([]);
+    last().hello();
+    expect(last().sent).toEqual([{ v: 1, type: "subscribe", topic: "t1" }]);
+    last().serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello();
+    expect(last().sent).toEqual([{ v: 1, type: "subscribe", topic: "t1" }]);
+  });
+
+  it("drops a removed topic and does not resubscribe it", () => {
+    const { conn, socket } = opened();
+    const topic = conn.subscribe("t1");
+    socket.receive({ type: "error", code: "topic_removed", message: "gone", topic: "t1" });
+    expect(get(topic)).toEqual({ status: "removed" });
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello();
+    expect(last().sent).toEqual([]);
+  });
+
+  it("drops an unknown topic with an error state", () => {
+    const { conn, socket } = opened();
+    const topic = conn.subscribe("zz");
+    socket.receive({ type: "error", code: "unknown_topic", message: "no", topic: "zz" });
+    expect(get(topic)).toEqual({ status: "error", code: "unknown_topic", message: "no" });
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello();
+    expect(last().sent).toEqual([]);
+  });
+
+  it("keeps a topic whose snapshot failed, and recovers on the next update", () => {
+    const { conn, socket } = opened();
+    const topic = conn.subscribe("t1");
+    socket.receive({ type: "error", code: "snapshot_failed", message: "boom", topic: "t1" });
+    expect(get(topic)).toMatchObject({ status: "error", code: "snapshot_failed" });
+    socket.receive({ type: "update", topic: "t1", data: 5 });
+    expect(get(topic)).toMatchObject({ status: "ready", data: 5 });
+  });
+
+  it("starts over from pending when a failed topic is subscribed again", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    socket.receive({ type: "error", code: "snapshot_failed", message: "boom", topic: "t1" });
+    expect(get(conn.subscribe("t1"))).toEqual({ status: "pending" });
+  });
+
+  it("keeps the state of a ready topic when subscribed again", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    socket.receive({ type: "snapshot", topic: "t1", data: 1 });
+    expect(get(conn.subscribe("t1"))).toMatchObject({ status: "ready" });
+  });
+
+  it("unsubscribes", () => {
+    const { conn, socket } = opened();
+    const topic = conn.subscribe("t1");
+    conn.unsubscribe("t1");
+    expect(socket.sent[1]).toEqual({ v: 1, type: "unsubscribe", topic: "t1" });
+    expect(get(topic)).toEqual({ status: "pending" });
+    socket.receive({ type: "update", topic: "t1", data: 1 });
+    expect(get(topic)).toEqual({ status: "pending" });
+  });
+});
+
+describe("other errors", () => {
+  it("shows an error that names no call or topic", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "error", code: "view_only", message: "this session is view only" });
+    expect(get(conn.state).message).toBe("view_only: this session is view only");
+  });
+});

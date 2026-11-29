@@ -1,0 +1,100 @@
+/// <reference types="node" />
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  CALL_REASONS,
+  CLIENT_MESSAGE_TYPES,
+  CLOSE_CODES,
+  ERROR_CODES,
+  MESSAGE_FIELDS,
+  PROTOCOL_VERSION,
+  SERVER_MESSAGE_TYPES,
+  type MessageType,
+} from "./types";
+
+type Json = Record<string, unknown>;
+
+// vitest runs from src/web, and jsdom gives import.meta.url a non-file scheme.
+const dir = join(process.cwd(), "src", "lib", "protocol");
+const schemaBytes = readFileSync(join(dir, "socket-v1.schema.json"));
+const schema = JSON.parse(schemaBytes.toString("utf8")) as Json;
+const source = JSON.parse(readFileSync(join(dir, "socket-v1.schema.source.json"), "utf8")) as Json;
+const defs = schema["$defs"] as Record<string, Json>;
+
+function def(name: string): Json {
+  const found = defs[name];
+  if (found === undefined) throw new Error(`no $defs/${name} in the schema`);
+  return found;
+}
+
+function refNames(name: string): string[] {
+  const variants = def(name)["oneOf"] as { $ref: string }[];
+  return variants.map((variant) => variant.$ref.replace("#/$defs/", ""));
+}
+
+function sorted<T>(values: readonly T[]): T[] {
+  return [...values].sort();
+}
+
+function fields(variant: Json): { required: string[]; all: string[] } {
+  return {
+    required: variant["required"] as string[],
+    all: Object.keys(variant["properties"] as Json),
+  };
+}
+
+function schemaFields(type: MessageType): { required: string[]; optional: string[] } {
+  const definition = def(type);
+  const variants = (definition["oneOf"] as Json[] | undefined) ?? [definition];
+  const first = fields(variants[0] ?? {});
+  const all = new Set(variants.flatMap((variant) => fields(variant).all));
+  return {
+    required: first.required,
+    optional: [...all].filter((f) => !first.required.includes(f)),
+  };
+}
+
+describe("the vendored schema", () => {
+  it("matches the sha256 recorded in the source file", () => {
+    expect(createHash("sha256").update(schemaBytes).digest("hex")).toBe(source["sha256"]);
+  });
+
+  it("is byte-for-byte core's file when BASTPROXY_CORE_DIR points at a core checkout", (ctx) => {
+    const core = process.env["BASTPROXY_CORE_DIR"];
+    if (core === undefined || core === "") ctx.skip();
+    const theirs = readFileSync(join(core ?? "", ...(source["path"] as string).split("/")));
+    expect(theirs.equals(schemaBytes)).toBe(true);
+  });
+
+  it("is the protocol version the client speaks", () => {
+    expect((def("version") as Json)["const"]).toBe(PROTOCOL_VERSION);
+    expect((def("hello")["properties"] as Record<string, Json>)["protocol"]?.["const"]).toBe(
+      PROTOCOL_VERSION,
+    );
+  });
+
+  it("lists the server and client message types", () => {
+    expect(sorted(refNames("serverMessage"))).toEqual(sorted(SERVER_MESSAGE_TYPES));
+    expect(sorted(refNames("clientMessage"))).toEqual(sorted(CLIENT_MESSAGE_TYPES));
+  });
+
+  it("lists the error codes, call reasons and close codes", () => {
+    expect(sorted(def("errorCode")["enum"] as string[])).toEqual(sorted(ERROR_CODES));
+    expect(sorted(def("callReason")["enum"] as string[])).toEqual(sorted(CALL_REASONS));
+    const closeCodes = (def("closeCode")["oneOf"] as { const: number }[]).map((c) => c.const);
+    expect(sorted(closeCodes)).toEqual(sorted(CLOSE_CODES));
+  });
+
+  it.each([...SERVER_MESSAGE_TYPES, ...CLIENT_MESSAGE_TYPES])(
+    "has the fields of %s",
+    (type: MessageType) => {
+      const expected = schemaFields(type);
+      expect(sorted(MESSAGE_FIELDS[type].required)).toEqual(sorted(expected.required));
+      expect(sorted(MESSAGE_FIELDS[type].optional)).toEqual(sorted(expected.optional));
+    },
+  );
+});
