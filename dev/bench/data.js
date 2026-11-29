@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795983754883,
+  "lastUpdate": 1795985720938,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -649,6 +649,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.391835729383656e-7",
             "extra": "mean: 1.294773796115811 usec\nrounds: 83999"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "35778de63c923c81a0f835072002bd5427e0aa09",
+          "message": "feat: ship the built client as a release zip and in the wheel (merges PR #24, addresses #8)\n\nThe wheel now carries the built web bundle under bastproxy_webclient/web\nthrough a hatchling build hook (hatch_build.py), and the sdist carries\nsrc/web/dist so a wheel built from it still has the bundle. A wheel\nbuild without a bundle fails. assets_dir() returns the installed bundle\ndirectory. doit web_zip writes bastproxy-webclient-<version>.zip, and\nthe release workflow builds the web app first and attaches the zip, the\nwheel and the sdist to the GitHub release. The docs describe both\ninstalls and ADR-0001 records the decision.\n\nAddresses #8\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T20:54:42Z",
+          "tree_id": "7fa5ff13d7637d1bf2a2f316a6ebbd2bee6d89c6",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/35778de63c923c81a0f835072002bd5427e0aa09"
+        },
+        "date": 1795985720404,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8139792.1766302725,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1532882342020296e-8",
+            "extra": "mean: 122.85325943223063 nsec\nrounds: 83036"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8436299.351232018,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0559960411074053e-8",
+            "extra": "mean: 118.53538599883397 nsec\nrounds: 86491"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5417782.332273671,
+            "unit": "iter/sec",
+            "range": "stddev: 2.1537909998582866e-8",
+            "extra": "mean: 184.57736739311412 nsec\nrounds: 55424"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2127639.6314978492,
+            "unit": "iter/sec",
+            "range": "stddev: 6.746165730764814e-8",
+            "extra": "mean: 470.0044054434182 nsec\nrounds: 198847"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 448745.8893223428,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7879028520786758e-7",
+            "extra": "mean: 2.228432669344589 usec\nrounds: 46233"
           }
         ]
       }
