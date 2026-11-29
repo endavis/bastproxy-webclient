@@ -18,15 +18,29 @@ records the layout.
 
 ## Setup
 
-Install the Node version in `.nvmrc` (for example `nvm install`), then:
+No Node install is needed. `doit` downloads the version in `.nvmrc` itself:
 
 ```bash
-uv run doit web_install   # npm ci, from src/web/package-lock.json
+uv run doit web_node      # downloads the pinned Node into .cache/node/<version>/
+uv run doit web_install   # npm ci, from src/web/package-lock.json (runs web_node first)
 uv run doit web_build     # builds src/web/dist/ and checks it against the CSP
 ```
 
-`web_install` fails, naming `.nvmrc`, when `npm` is missing. The web checks never skip quietly: a
-skipped check would let `doit check` pass without checking the app.
+`web_node` fetches the official build for the version in `.nvmrc` and this platform from
+`https://nodejs.org/dist/`, checks it against that release's checksum file before opening it, and
+unpacks it under the gitignored `.cache/node/<version>/`. It does nothing when that version is
+already there, and a changed `.nvmrc` downloads the new one on the next run. Linux and macOS (x64
+and arm64) and Windows (x64 and arm64) are supported; another platform fails with a message.
+
+Every `web_*` task runs npm with that Node's `bin` directory first on `PATH`, for the task only, so
+npm scripts and their child processes use it too. A system Node is never used and nothing system-wide
+changes. A failed download, a missing checksum line or a checksum mismatch fails the task and never
+falls back to a system Node: the web checks never skip quietly, because a skipped check would let
+`doit check` pass without checking the app. `.nvmrc` must hold an exact version such as `22.23.5`.
+
+The cache is kept by `doit cleanup`, to avoid downloading about 30 MB again. Delete `.cache/node/`
+to remove it. CI still sets up Node from `.nvmrc` with `actions/setup-node` for its npm cache; the
+web tasks use the downloaded Node there too, so CI and local runs use the same version.
 
 ## One check per Python check
 

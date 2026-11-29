@@ -8,6 +8,7 @@ without it. CI installs it in the coverage job, so they run there.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
+from doit.action import CmdAction
 
 from tools.doit import web
 from tools.doit.build import _unexpected_app_members
@@ -36,6 +38,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WEB_ROOT = REPO_ROOT / "src" / "web"
 
 WEB_TASKS: dict[str, Callable[[], dict[str, Any]]] = {
+    "web_node": web.task_web_node,
     "web_install": web.task_web_install,
     "web_lint": web.task_web_lint,
     "web_format": web.task_web_format,
@@ -48,6 +51,17 @@ WEB_TASKS: dict[str, Callable[[], dict[str, Any]]] = {
     "web_sbom": web.task_web_sbom,
     "web_build": web.task_web_build,
 }
+
+
+def _commands(task: dict[str, Any]) -> list[str]:
+    """Return the shell command of each string or ``CmdAction`` action of ``task``."""
+    commands: list[str] = []
+    for action in task["actions"]:
+        if isinstance(action, str):
+            commands.append(action)
+        elif isinstance(action, CmdAction) and isinstance(action.action, str):
+            commands.append(action.action)
+    return commands
 
 
 class TestWiring:
@@ -80,32 +94,35 @@ class TestWiring:
     def test_check_still_starts_with_env_check(self) -> None:
         assert task_check()["task_dep"][0] == "env_check"
 
-    @pytest.mark.parametrize("name", [n for n in WEB_TASKS if n != "web_install"])
+    @pytest.mark.parametrize("name", [n for n in WEB_TASKS if n not in ("web_install", "web_node")])
     def test_every_web_task_depends_on_web_install(self, name: str) -> None:
         assert "web_install" in WEB_TASKS[name]()["task_dep"]
 
     def test_web_install_is_cached_on_the_manifest_and_lockfile(self) -> None:
         task = web.task_web_install()
-        assert task["file_dep"] == ["src/web/package.json", "src/web/package-lock.json"]
+        assert task["file_dep"] == [
+            ".nvmrc",
+            "src/web/package.json",
+            "src/web/package-lock.json",
+        ]
         assert task["targets"] == ["src/web/node_modules/.package-lock.json"]
-        assert any("npm" in a and " ci" in a for a in task["actions"] if isinstance(a, str))
-        assert web._require_npm in task["actions"]
+        assert any("npm" in a and " ci" in a for a in _commands(task))
+        assert "web_node" in task["task_dep"]
 
     @pytest.mark.parametrize("name", list(WEB_TASKS))
     def test_commands_have_no_single_quote(self, name: str) -> None:
         """cmd.exe does not read single quotes."""
-        for action in WEB_TASKS[name]()["actions"]:
-            if isinstance(action, str):
-                assert "'" not in action
+        for command in _commands(WEB_TASKS[name]()):
+            assert "'" not in command
 
     def test_scripts_the_tasks_run_exist_in_package_json(self) -> None:
         import json
 
         scripts = json.loads((WEB_ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]
         for name in WEB_TASKS:
-            for action in WEB_TASKS[name]()["actions"]:
-                if isinstance(action, str) and " run " in action:
-                    assert action.split(" run ", 1)[1] in scripts
+            for command in _commands(WEB_TASKS[name]()):
+                if " run " in command:
+                    assert command.split(" run ", 1)[1] in scripts
 
     def test_build_checks_its_output(self) -> None:
         assert WEB_TASKS["web_build"]()["actions"][-1] is web._check_build_output
@@ -116,19 +133,262 @@ class TestWiring:
         assert "src/web/dist" in inspect.getsource(task_cleanup)
 
 
-class TestRequireNpm:
-    def test_missing_npm_exits_with_a_hint_naming_nvmrc(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        monkeypatch.setattr(shutil, "which", lambda _name: None)
-        with pytest.raises(SystemExit) as raised:
-            web._require_npm()
-        assert raised.value.code == 1
-        assert ".nvmrc" in capsys.readouterr().out
+VERSION = "22.23.5"
 
-    def test_present_npm_passes(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
-        web._require_npm()
+
+def _tar_archive(path: Path, name: str, extra: tuple[str, bytes] | None = None) -> None:
+    """Write a gzip tar shaped like a Node release: ``<name>/bin/node`` and ``npm``."""
+    import io
+    import tarfile
+
+    with tarfile.open(path, "w:gz") as tar:
+        for member, data in [(f"{name}/bin/node", b"node"), (f"{name}/bin/npm", b"npm")]:
+            info = tarfile.TarInfo(member)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+        if extra is not None:
+            info = tarfile.TarInfo(extra[0])
+            info.size = len(extra[1])
+            tar.addfile(info, io.BytesIO(extra[1]))
+
+
+class _FakeNodejsOrg:
+    """Stands in for ``web._download``: serves a release's archive and ``SHASUMS256.txt``."""
+
+    def __init__(self, tmp_path: Path, *, extension: str = "tar.gz", good_sum: bool = True) -> None:
+        self.tmp_path = tmp_path
+        self.extension = extension
+        self.good_sum = good_sum
+        self.listed = True
+        self.fail = False
+        self.urls: list[str] = []
+
+    def __call__(self, url: str, dest: Path) -> None:
+        import hashlib
+
+        self.urls.append(url)
+        if self.fail:
+            raise web.NodeError(f"Downloading {url} failed: boom")
+        version = url.split("/v")[1].split("/")[0]
+        name = f"node-v{version}-linux-x64"
+        archive = self.tmp_path / f"served-{version}.{self.extension}"
+        if not archive.exists():
+            if self.extension == "zip":
+                with zipfile.ZipFile(archive, "w") as zf:
+                    zf.writestr(f"{name}/node.exe", "node")
+            else:
+                _tar_archive(archive, name)
+        if url.endswith("SHASUMS256.txt"):
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            if not self.good_sum:
+                digest = "0" * 64
+            line = f"{digest}  {name}.{self.extension}\n" if self.listed else "abc  other.tar.gz\n"
+            dest.write_text(line, encoding="utf-8")
+        else:
+            dest.write_bytes(archive.read_bytes())
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A scratch repository root holding ``.nvmrc`` and Linux x64 as the platform."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / ".nvmrc").write_text(f"{VERSION}\n", encoding="utf-8")
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(web, "_node_platform", lambda: ("linux", "x64", "tar.gz"))
+    monkeypatch.setattr(sys, "platform", "linux")
+    return root
+
+
+@pytest.fixture
+def served(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _FakeNodejsOrg:
+    fake = _FakeNodejsOrg(tmp_path)
+    monkeypatch.setattr(web, "_download", fake)
+    return fake
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fakes use the POSIX bin layout")
+class TestNode:
+    """The pinned Node: download, checksum, cache, version change and use by every task."""
+
+    def test_downloads_unpacks_and_provides_the_pinned_node(
+        self, repo: Path, served: _FakeNodejsOrg
+    ) -> None:
+        home = web._ensure_node()
+        assert home == Path(".cache/node") / VERSION
+        assert (repo / home / "bin" / "node").read_bytes() == b"node"
+        assert served.urls == [
+            f"https://nodejs.org/dist/v{VERSION}/SHASUMS256.txt",
+            f"https://nodejs.org/dist/v{VERSION}/node-v{VERSION}-linux-x64.tar.gz",
+        ]
+
+    def test_second_run_downloads_nothing(self, repo: Path, served: _FakeNodejsOrg) -> None:
+        web._ensure_node()
+        served.urls.clear()
+        web._ensure_node()
+        assert served.urls == []
+
+    def test_changed_nvmrc_selects_the_new_version(
+        self, repo: Path, served: _FakeNodejsOrg
+    ) -> None:
+        web._ensure_node()
+        (repo / ".nvmrc").write_text("v24.1.0\n", encoding="utf-8")
+        home = web._ensure_node()
+        assert home == Path(".cache/node/24.1.0")
+        assert (repo / home / "bin" / "node").is_file()
+        assert (repo / ".cache/node" / VERSION / "bin" / "node").is_file()
+        assert web._node_env()["PATH"].startswith(str((repo / home / "bin").resolve()))
+
+    def test_checksum_mismatch_fails_and_unpacks_nothing(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(web, "_download", _FakeNodejsOrg(tmp_path, good_sum=False))
+        with pytest.raises(web.NodeError, match="Integrity check failed"):
+            web._ensure_node()
+        assert not (repo / ".cache/node" / VERSION).exists()
+        assert list((repo / ".cache/node").iterdir()) == []
+
+    def test_missing_checksum_line_fails(self, repo: Path, served: _FakeNodejsOrg) -> None:
+        served.listed = False
+        with pytest.raises(web.NodeError, match="no checksum for"):
+            web._ensure_node()
+
+    def test_failed_download_fails_without_falling_back(
+        self, repo: Path, served: _FakeNodejsOrg
+    ) -> None:
+        served.fail = True
+        with pytest.raises(web.NodeError, match="failed"):
+            web._ensure_node()
+        assert not (repo / ".cache/node" / VERSION).exists()
+
+    def test_provide_node_action_fails_with_a_message(
+        self, repo: Path, served: _FakeNodejsOrg, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        served.fail = True
+        assert web._provide_node() is False
+        assert "Could not provide the pinned Node" in capsys.readouterr().out
+
+    def test_provide_node_action_succeeds(self, repo: Path, served: _FakeNodejsOrg) -> None:
+        assert web._provide_node() is True
+
+    def test_unsafe_tar_member_is_refused(self, repo: Path, tmp_path: Path) -> None:
+        archive = tmp_path / "bad.tar.gz"
+        _tar_archive(archive, "n", extra=("../escape", b"x"))
+        with pytest.raises(web.NodeError, match="unsafe member"):
+            web._unpack(archive, "tar.gz", tmp_path / "out")
+        assert not (tmp_path / "escape").exists()
+
+    def test_unsafe_zip_member_is_refused(self, tmp_path: Path) -> None:
+        archive = tmp_path / "bad.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("../escape", "x")
+        with pytest.raises(web.NodeError, match="unsafe member"):
+            web._unpack(archive, "zip", tmp_path / "out")
+        assert not (tmp_path / "escape").exists()
+
+    def test_every_web_task_runs_npm_with_the_pinned_node_first_on_path(self, repo: Path) -> None:
+        expected = str((repo / ".cache/node" / VERSION / "bin").resolve())
+        for name, factory in WEB_TASKS.items():
+            for action in factory()["actions"]:
+                if isinstance(action, CmdAction):
+                    env = action.pkwargs.get("env")
+                    assert env is not None, name
+                    assert env["PATH"].split(os.pathsep)[0] == expected, name
+
+    def test_system_path_is_kept_after_the_pinned_node(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("PATH", "/usr/local/bin")
+        assert web._node_env()["PATH"].endswith(os.pathsep + "/usr/local/bin")
+
+    def test_web_install_depends_on_web_node(self) -> None:
+        assert "web_node" in web.task_web_install()["task_dep"]
+
+    def test_windows_zip_end_to_end(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(sys, "platform", "win32")
+        monkeypatch.setattr(web, "_node_platform", lambda: ("win", "x64", "zip"))
+        archive = tmp_path / f"served-{VERSION}.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr(f"node-v{VERSION}-win-x64/node.exe", "node")
+
+        def serve_win(url: str, dest: Path) -> None:
+            import hashlib
+
+            if url.endswith("SHASUMS256.txt"):
+                digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+                dest.write_text(f"{digest}  node-v{VERSION}-win-x64.zip\n", encoding="utf-8")
+            else:
+                dest.write_bytes(archive.read_bytes())
+
+        monkeypatch.setattr(web, "_download", serve_win)
+        home = web._ensure_node()
+        assert (repo / home / "node.exe").is_file()
+        assert web._node_bin_dir(VERSION) == home
+
+
+class TestNodeVersion:
+    @pytest.mark.parametrize(
+        ("text", "expected"), [("22.23.5\n", "22.23.5"), ("v20.1.0", "20.1.0")]
+    )
+    def test_reads_the_pin(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str, expected: str
+    ) -> None:
+        (tmp_path / ".nvmrc").write_text(text, encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        assert web._node_version() == expected
+
+    @pytest.mark.parametrize("text", ["22", "lts/*", "22.23", "node", ""])
+    def test_an_unusable_pin_is_an_error_at_task_load_time(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+    ) -> None:
+        (tmp_path / ".nvmrc").write_text(text, encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        with pytest.raises(web.NodeError, match="exact Node version"):
+            web.task_web_install()
+
+    def test_a_missing_nvmrc_is_an_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        with pytest.raises(web.NodeError, match="Cannot read"):
+            web._node_version()
+
+
+class TestNodePlatform:
+    @pytest.mark.parametrize(
+        ("system", "machine", "expected"),
+        [
+            ("linux", "x86_64", ("linux", "x64", "tar.gz")),
+            ("linux", "aarch64", ("linux", "arm64", "tar.gz")),
+            ("darwin", "x86_64", ("darwin", "x64", "tar.gz")),
+            ("darwin", "arm64", ("darwin", "arm64", "tar.gz")),
+            ("win32", "AMD64", ("win", "x64", "zip")),
+            ("win32", "ARM64", ("win", "arm64", "zip")),
+        ],
+    )
+    def test_the_build_is_chosen_for_the_platform(
+        self, system: str, machine: str, expected: tuple[str, str, str]
+    ) -> None:
+        assert web._node_platform(system, machine) == expected
+
+    def test_an_unsupported_system_is_a_clear_error(self) -> None:
+        with pytest.raises(web.NodeError, match="No Node build is chosen for platform"):
+            web._node_platform("freebsd14", "x86_64")
+
+    def test_an_unsupported_architecture_is_a_clear_error(self) -> None:
+        with pytest.raises(web.NodeError, match="architecture"):
+            web._node_platform("linux", "riscv64")
+
+
+class TestRebuildable:
+    def test_the_node_cache_and_node_modules_are_rebuildable(self) -> None:
+        from tools.doit.git import _project_rebuildable
+
+        names = _project_rebuildable(REPO_ROOT / "pyproject.toml")
+        assert ".cache" in names
+        assert "node_modules" in names
 
 
 _CLEAN_INDEX = (

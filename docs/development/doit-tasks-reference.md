@@ -505,7 +505,8 @@ The Svelte web app under `src/web/` has one task per check. Each wraps an npm sc
 
 | Task | npm script | Python counterpart |
 | :--- | :--- | :--- |
-| `web_install` | `npm ci` (cached on `package.json` and `package-lock.json`) | `uv sync` |
+| `web_node` | Downloads the Node version in `.nvmrc` into `.cache/node/<version>/`, checked against the release's checksum file; does nothing when it is there | none |
+| `web_install` | `npm ci` (cached on `.nvmrc`, `package.json` and `package-lock.json`); runs `web_node` first | `uv sync` |
 | `web_lint` | `lint` (ESLint) | `lint` |
 | `web_format` | `format` (Prettier) | `format` |
 | `web_format_check` | `format:check` | `format_check` |
@@ -517,7 +518,9 @@ The Svelte web app under `src/web/` has one task per check. Each wraps an npm sc
 | `web_sbom` | `sbom` (CycloneDX) | `sbom` |
 | `web_build` | `build` (Vite), then a check of the output against the CSP | `wheel_check` |
 
-`web_install` fails, naming `.nvmrc`, when `npm` is missing.
+Every `web_*` task runs npm with the Node from `web_node` first on `PATH`, for that task only. A
+failed download or a checksum mismatch fails the task; there is no fallback to a system Node. See
+[Web client](web-client.md#setup).
 
 ---
 
