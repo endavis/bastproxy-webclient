@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795985720938,
+  "lastUpdate": 1795986287230,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -708,6 +708,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7879028520786758e-7",
             "extra": "mean: 2.228432669344589 usec\nrounds: 46233"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "81774186a06ae7832b0ba256f7d09c232c48beaa",
+          "message": "fix: the web client page scrolls past the input line into white space (merges PR #25, addresses #23)\n\nfix: the web client page no longer scrolls past the input line\n\nThe width probe in OutputPanel was position: absolute with no top or\nleft, so it sat at its static position below the last output line,\noutside the scroller's clip, and grew the document to the height of the\nscrollback. Pin it to the top-left corner so it adds no height, and give\nhtml and body the terminal's black background.\n\nAdd a Playwright test that the document does not grow taller than the\nwindow once output overflows.\n\nAddresses #23\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T21:04:07Z",
+          "tree_id": "5c2f16541b24a59e97f4555feb572b59a5b51eef",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/81774186a06ae7832b0ba256f7d09c232c48beaa"
+        },
+        "date": 1795986286525,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 15594200.835163241,
+            "unit": "iter/sec",
+            "range": "stddev: 6.9933096001326926e-9",
+            "extra": "mean: 64.12640253709621 nsec\nrounds: 152463"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 15684878.62566648,
+            "unit": "iter/sec",
+            "range": "stddev: 6.830573315676163e-9",
+            "extra": "mean: 63.755673465245444 nsec\nrounds: 162629"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11744620.72126184,
+            "unit": "iter/sec",
+            "range": "stddev: 7.346269836019052e-9",
+            "extra": "mean: 85.14536345900494 nsec\nrounds: 121183"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4449809.118039434,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2933605784218886e-8",
+            "extra": "mean: 224.72874082306603 nsec\nrounds: 45490"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 842521.431063889,
+            "unit": "iter/sec",
+            "range": "stddev: 1.003984803916677e-7",
+            "extra": "mean: 1.1869134281097822 usec\nrounds: 88285"
           }
         ]
       }
