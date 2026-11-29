@@ -402,3 +402,22 @@ def task_web_build() -> dict[str, Any]:
     task = _web_task("build")
     task["actions"] = [*task["actions"], _check_build_output]
     return task
+
+
+def task_web_browsers() -> dict[str, Any]:
+    """Install the Chromium the browser smoke test (``web_e2e``) runs in.
+
+    Manual and not part of ``check``, so nothing downloads silently. It installs into Playwright's
+    user cache, without ``--with-deps``: system libraries are the user's to install (CI does it).
+    """
+    return _web_task("browsers")
+
+
+def task_web_e2e() -> dict[str, Any]:
+    """Run the browser smoke test against the built app (Playwright, Chromium).
+
+    Fails, naming ``web_browsers``, when Chromium is not installed; it never skips.
+    """
+    task = _web_task("e2e")
+    task["task_dep"] = ["web_install", "web_build"]
+    return task

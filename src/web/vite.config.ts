@@ -13,10 +13,22 @@ export default defineConfig({
     cssCodeSplit: false,
     modulePreload: { polyfill: false },
   },
+  // The preview the browser smoke test runs against sends the proxy's client policy, so a runtime
+  // violation (an inline style, a data: URL) fails the test. Source: CLIENT_CSP in bastproxy core,
+  // src/bastproxy/plugins/core/web/libs/_http.py (core commit a8ee7a9a). style-src is stricter
+  // here: the proxy allows 'unsafe-inline' styles, this app must not need them.
+  preview: {
+    headers: {
+      "Content-Security-Policy":
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src 'self'; font-src 'self'",
+    },
+  },
   // Svelte's server build has no `mount`; the component tests need its browser build.
   ...(process.env["VITEST"] ? { resolve: { conditions: ["browser"] } } : {}),
   test: {
     environment: "jsdom",
+    // palette.test.ts reads colours.css as text; vitest otherwise hands back an empty string.
+    css: { include: [/colours\.css/] },
     include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
     coverage: {
       provider: "v8",

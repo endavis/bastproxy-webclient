@@ -50,6 +50,8 @@ WEB_TASKS: dict[str, Callable[[], dict[str, Any]]] = {
     "web_licenses": web.task_web_licenses,
     "web_sbom": web.task_web_sbom,
     "web_build": web.task_web_build,
+    "web_browsers": web.task_web_browsers,
+    "web_e2e": web.task_web_e2e,
 }
 
 
@@ -91,6 +93,23 @@ class TestWiring:
         assert "web_install" in deps
         assert deps.index("web_build") > deps.index("web_install")
 
+    def test_check_runs_the_browser_smoke_test_after_the_build(self) -> None:
+        deps = task_check()["task_dep"]
+        assert deps.index("web_e2e") > deps.index("web_build")
+
+    def test_e2e_depends_on_install_and_build(self) -> None:
+        assert web.task_web_e2e()["task_dep"] == ["web_install", "web_build"]
+
+    def test_check_never_downloads_a_browser(self) -> None:
+        assert "web_browsers" not in task_check()["task_dep"]
+
+    def test_browsers_installs_chromium_without_system_dependencies(self) -> None:
+        import json
+
+        scripts = json.loads((WEB_ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]
+        assert scripts["browsers"] == "playwright install chromium"
+        assert scripts["e2e"] == "playwright test"
+
     def test_check_still_starts_with_env_check(self) -> None:
         assert task_check()["task_dep"][0] == "env_check"
 
@@ -131,6 +150,11 @@ class TestWiring:
         import inspect
 
         assert "src/web/dist" in inspect.getsource(task_cleanup)
+
+    def test_cleanup_removes_the_browser_test_output(self) -> None:
+        import inspect
+
+        assert "src/web/test-results" in inspect.getsource(task_cleanup)
 
 
 VERSION = "22.23.5"
@@ -389,6 +413,7 @@ class TestRebuildable:
         names = _project_rebuildable(REPO_ROOT / "pyproject.toml")
         assert ".cache" in names
         assert "node_modules" in names
+        assert "test-results" in names
 
 
 _CLEAN_INDEX = (
@@ -552,7 +577,7 @@ def app(tmp_path: Path) -> Path:
     shutil.copytree(
         WEB_ROOT,
         target,
-        ignore=shutil.ignore_patterns("node_modules", "dist", "coverage"),
+        ignore=shutil.ignore_patterns("node_modules", "dist", "coverage", "test-results"),
     )
     (target / "node_modules").symlink_to(WEB_ROOT / "node_modules", target_is_directory=True)
     return target

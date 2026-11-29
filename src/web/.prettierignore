@@ -3,3 +3,5 @@ coverage
 node_modules
 package-lock.json
 src/lib/protocol/socket-v1.schema.json
+src/lib/terminal/colours.css
+test-results

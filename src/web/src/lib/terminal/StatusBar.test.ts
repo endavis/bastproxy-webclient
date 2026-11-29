@@ -1,0 +1,69 @@
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import type { ConnectionState } from "../protocol";
+import StatusBar from "./StatusBar.svelte";
+
+let target: HTMLDivElement;
+let app: ReturnType<typeof mount> | undefined;
+
+function render(change: Partial<ConnectionState>, helloSeen = false): string {
+  const state: ConnectionState = {
+    status: "connecting",
+    message: null,
+    proxy: null,
+    topics: [],
+    retryInMs: null,
+    viewOnly: false,
+    ...change,
+  };
+  app = mount(StatusBar, { target, props: { state, helloSeen } });
+  flushSync();
+  return target.textContent ?? "";
+}
+
+beforeEach(() => {
+  target = document.createElement("div");
+  document.body.append(target);
+});
+
+afterEach(() => {
+  if (app) void unmount(app);
+  app = undefined;
+  target.remove();
+});
+
+describe("StatusBar", () => {
+  it.each([
+    [{ status: "connecting" }, "Connecting"],
+    [{ status: "open", proxy: "9.9" }, "Connected to proxy 9.9"],
+    [{ status: "open" }, "Connected"],
+    [{ status: "reconnecting", retryInMs: 1500 }, "Reconnecting in 2 s"],
+    [{ status: "reconnecting" }, "Reconnecting"],
+    [{ status: "update-client" }, "Update the web client"],
+    [{ status: "session-ended" }, "Session ended"],
+    [{ status: "closed" }, "Disconnected"],
+  ] satisfies [Partial<ConnectionState>, string][])("shows %j", (change, expected) => {
+    expect(render(change)).toContain(expected);
+  });
+
+  it("shows the message", () => {
+    expect(render({ message: "The proxy is shutting down." })).toContain("shutting down");
+  });
+
+  it("shows the login notice when the session ended", () => {
+    expect(render({ status: "session-ended" }, true)).toContain("#bp.core.web.login");
+  });
+
+  it("shows the login notice when reconnecting before any hello", () => {
+    expect(render({ status: "reconnecting" }, false)).toContain("#bp.core.web.login");
+  });
+
+  it("shows no login notice when reconnecting after a hello", () => {
+    expect(render({ status: "reconnecting" }, true)).not.toContain("#bp.core.web.login");
+  });
+
+  it("shows no login notice while open", () => {
+    expect(render({ status: "open" }, true)).not.toContain("#bp.core.web.login");
+  });
+});

@@ -1,0 +1,105 @@
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import InputLine from "./InputLine.svelte";
+
+let target: HTMLDivElement;
+let app: ReturnType<typeof mount> | undefined;
+
+function render(send: (text: string) => boolean, viewOnly = false): HTMLInputElement {
+  app = mount(InputLine, { target, props: { send, viewOnly } });
+  flushSync();
+  const input = target.querySelector("input");
+  if (!input) throw new Error("no input");
+  return input;
+}
+
+function press(input: HTMLInputElement, key: string): void {
+  input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  flushSync();
+}
+
+function type(input: HTMLInputElement, value: string): void {
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+}
+
+beforeEach(() => {
+  target = document.createElement("div");
+  document.body.append(target);
+});
+
+afterEach(() => {
+  if (app) void unmount(app);
+  app = undefined;
+  target.remove();
+});
+
+describe("InputLine", () => {
+  it("has an input with a label", () => {
+    const input = render(() => true);
+    expect(target.querySelector(`label[for="${input.id}"]`)).not.toBeNull();
+  });
+
+  it("sends on Enter and clears", () => {
+    const sent: string[] = [];
+    const input = render((text) => (sent.push(text), true));
+    type(input, "look");
+    press(input, "Enter");
+    expect(sent).toEqual(["look"]);
+    expect(input.value).toBe("");
+  });
+
+  it("keeps the text and says so when the send fails", () => {
+    const input = render(() => false);
+    type(input, "look");
+    press(input, "Enter");
+    expect(input.value).toBe("look");
+    expect(target.querySelector('[role="status"]')?.textContent).toContain("Not sent");
+  });
+
+  it("clears the notice after a send that works", () => {
+    let ok = false;
+    const input = render(() => ok);
+    type(input, "look");
+    press(input, "Enter");
+    ok = true;
+    press(input, "Enter");
+    expect(target.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it("walks the history with the arrows and keeps the draft", () => {
+    const input = render(() => true);
+    for (const text of ["one", "two"]) {
+      type(input, text);
+      press(input, "Enter");
+    }
+    type(input, "draft");
+    press(input, "ArrowUp");
+    expect(input.value).toBe("two");
+    press(input, "ArrowUp");
+    expect(input.value).toBe("one");
+    press(input, "ArrowUp");
+    expect(input.value).toBe("one");
+    press(input, "ArrowDown");
+    expect(input.value).toBe("two");
+    press(input, "ArrowDown");
+    expect(input.value).toBe("draft");
+    press(input, "ArrowDown");
+    expect(input.value).toBe("draft");
+  });
+
+  it("ignores other keys", () => {
+    const input = render(() => true);
+    type(input, "a");
+    press(input, "x");
+    expect(input.value).toBe("a");
+  });
+
+  it("is disabled with a notice when view only", () => {
+    const input = render(() => true, true);
+    expect(input.disabled).toBe(true);
+    expect(target.querySelector('[role="status"]')?.textContent).toContain("view only");
+  });
+});

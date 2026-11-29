@@ -31,7 +31,7 @@ export interface SocketLike {
 type ConnectionStatus =
   "connecting" | "open" | "reconnecting" | "update-client" | "session-ended" | "closed";
 
-interface ConnectionState {
+export interface ConnectionState {
   status: ConnectionStatus;
   /** What to tell the user about the last close or error, else null. */
   message: string | null;
@@ -41,6 +41,8 @@ interface ConnectionState {
   topics: readonly string[];
   /** The wait before the next attempt while status is reconnecting, else null. */
   retryInMs: number | null;
+  /** True after a view_only error: this client may watch but not send. Cleared by hello. */
+  viewOnly: boolean;
 }
 
 export interface ConnectionOptions {
@@ -119,6 +121,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     proxy: null,
     topics: [],
     retryInMs: null,
+    viewOnly: false,
   });
   const lines = createLineStore(options.maxLines ?? 5000);
   const topicStates = createTopicStore();
@@ -207,6 +210,7 @@ export function createConnection(options: ConnectionOptions): Connection {
   }
 
   function handleError(message: ErrorMessage): void {
+    if (message.code === "view_only") patch({ viewOnly: true });
     if (message.id !== undefined) {
       const call = pending.get(message.id);
       if (call !== undefined) {
@@ -252,6 +256,7 @@ export function createConnection(options: ConnectionOptions): Connection {
           proxy: message.proxy,
           topics: message.topics,
           retryInMs: null,
+          viewOnly: false,
         });
         for (const topic of wanted) send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
         return;
