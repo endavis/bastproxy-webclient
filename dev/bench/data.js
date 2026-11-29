@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795978631170,
+  "lastUpdate": 1795979025939,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -413,6 +413,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.973036646921149e-7",
             "extra": "mean: 2.2452447566284617 usec\nrounds: 46020"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bee56ef2b50f17451bfe501bc7ffcc49ccbbfb06",
+          "message": "chore(deps): Bump jsdom from 29.1.1 to 31.0.1 in /src/web (merges PR #15)\n\nBumps [jsdom](https://github.com/jsdom/jsdom) from 29.1.1 to 31.0.1.\n- [Release notes](https://github.com/jsdom/jsdom/releases)\n- [Commits](https://github.com/jsdom/jsdom/compare/v29.1.1...v31.0.1)\n\n---\nupdated-dependencies:\n- dependency-name: jsdom\n  dependency-version: 31.0.1\n  dependency-type: direct:development\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-11-29T19:03:03Z",
+          "tree_id": "653be026a6c437b807339d67c131b9d3ed86a26a",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/bee56ef2b50f17451bfe501bc7ffcc49ccbbfb06"
+        },
+        "date": 1795979025318,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8156114.831678584,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1883533225793248e-8",
+            "extra": "mean: 122.6073958787303 nsec\nrounds: 84589"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8429245.009471837,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5038698011088147e-8",
+            "extra": "mean: 118.63458695011386 nsec\nrounds: 88246"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5489848.505180259,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7208109605587876e-8",
+            "extra": "mean: 182.15438897018615 nsec\nrounds: 57264"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2095304.2410717774,
+            "unit": "iter/sec",
+            "range": "stddev: 8.034850023473193e-8",
+            "extra": "mean: 477.2576604381262 nsec\nrounds: 196464"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 452388.79021335073,
+            "unit": "iter/sec",
+            "range": "stddev: 7.245706890904159e-7",
+            "extra": "mean: 2.210488017460359 usec\nrounds: 47419"
           }
         ]
       }
