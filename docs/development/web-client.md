@@ -13,8 +13,26 @@ tags:
 
 This is a Python template project with a JavaScript app in it. The app lives in `src/web/`: Vite,
 Svelte 5 and TypeScript. The Python package under `src/bastproxy_webclient/` does not import it, and
-the wheel does not carry its sources. [ADR-0001](../decisions/0001-keep-the-web-app-in-srcweb-inside-the-python-template-project.md)
+the wheel carries only its built output, never its sources. [ADR-0001](../decisions/0001-keep-the-web-app-in-srcweb-inside-the-python-template-project.md)
 records the layout.
+
+## Shipping the build
+
+`doit web_build` writes `src/web/dist/`. Two files carry it to users (issue #8):
+
+- **The wheel and sdist** hold it as `bastproxy_webclient/web/`. `hatch_build.py`, a hatch build
+  hook configured in `[tool.hatch.build.hooks.custom.force-include]` of `pyproject.toml`, adds the
+  directory to the wheel and fails the build, naming `doit web_build`, when it is missing. The
+  sdist lists `src/web/dist/` under `artifacts`, because `uv build` builds the wheel from the sdist
+  and Node cannot run there. The hook skips editable installs, so `uv sync` and `uv run` work in a
+  checkout with no build. `doit build`, `publish` and `wheel_check` run `web_build` first.
+  `bastproxy_webclient.assets_dir()` returns the installed directory.
+- **The release zip** `dist/bastproxy-webclient-<version>.zip` comes from `doit web_zip`, which
+  runs `web_build` first. Everything sits under one `bastproxy-webclient/` folder. The release
+  workflow attaches it to the GitHub release beside the wheel, sdist and SBOMs.
+
+[Installation](../getting-started/installation.md#install-the-web-client) shows both installs and
+the `clientdir` setting.
 
 ## Setup
 
@@ -58,6 +76,7 @@ Each web check is the counterpart of a Python one, and runs inside the matching 
 | pip-licenses | `scripts/check-licenses.mjs` with an allowlist | `web_licenses` |
 | cyclonedx-bom | `@cyclonedx/cyclonedx-npm`, to `tmp/sbom-web.json` | `web_sbom` |
 | `wheel_check` | `vite build`, then a CSP check of the output | `web_build` |
+| (none) | The release zip of the built app | `web_zip` |
 | (none) | Playwright smoke test in Chromium against the built app | `web_e2e` |
 
 `doit format_check`, `lint`, `type_check`, `deadcode`, `audit`, `licenses`, `sbom` and `test` depend
@@ -104,7 +123,8 @@ while resolving the Vitest peer dependencies. `npm ci`, which `web_install` runs
 scan root for the Python tools. `pyproject.toml` excludes `src/web` from ruff (also with
 `force-exclude`, for pre-commit), mypy, bandit, vulture, codespell and pyright. Coverage measures
 only `bastproxy_webclient` and `tools`, mutmut mutates only the package, and the wheel packages
-only `src/bastproxy_webclient`. `doit wheel_check` also fails when the wheel holds web app files.
+only `src/bastproxy_webclient`, plus the built output the build hook adds as `web/`.
+`doit wheel_check` fails when the wheel holds web app sources or no built output.
 `tests/test_python_tool_excludes.py` runs each tool and confirms it skips the app.
 
 ## Tests

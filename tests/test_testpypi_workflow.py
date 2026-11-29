@@ -127,3 +127,17 @@ class TestWheelCheckOrdering:
         assert wheel_check_index < dist_upload_index, (
             "wheel_check must run before the dist artifact is uploaded"
         )
+
+
+class TestWebBundle:
+    """The wheel carries the built web app, so the web app is built before `uv build` (#8)."""
+
+    def test_node_and_web_build_come_before_uv_build(self) -> None:
+        steps = _steps_for_job("build")
+
+        def index(needle: str, key: str) -> int:
+            return next(i for i, s in enumerate(steps) if needle in str(s.get(key, "")))
+
+        node = index("actions/setup-node", "uses")
+        assert steps[node]["with"]["node-version-file"] == ".nvmrc"
+        assert node < index("doit web_build", "run") < index("uv build", "run")

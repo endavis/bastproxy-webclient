@@ -557,6 +557,76 @@ class TestUnexpectedAppMembers:
         ]
 
 
+class TestWebZip:
+    """``web_zip`` packs the built bundle for a release (#8)."""
+
+    @staticmethod
+    def _dist(root: Path) -> Path:
+        dist = root / "dist"
+        (dist / "assets").mkdir(parents=True)
+        (dist / "index.html").write_text("<html>", encoding="utf-8")
+        (dist / "assets" / "app.js").write_text("1", encoding="utf-8")
+        return dist
+
+    def test_depends_on_the_web_build(self) -> None:
+        assert web.task_web_zip()["task_dep"] == ["web_build"]
+
+    def test_zip_name_holds_the_version(self) -> None:
+        assert web._zip_name("1.2.3") == "bastproxy-webclient-1.2.3.zip"
+
+    def test_everything_is_under_one_top_folder(self, tmp_path: Path) -> None:
+        destination = tmp_path / "out" / "x.zip"
+
+        result = web._write_bundle_zip(self._dist(tmp_path), destination)
+
+        assert result == destination
+        with zipfile.ZipFile(destination) as zf:
+            assert sorted(zf.namelist()) == [
+                "bastproxy-webclient/assets/app.js",
+                "bastproxy-webclient/index.html",
+            ]
+
+    def test_missing_index_html_is_an_error(self, tmp_path: Path) -> None:
+        (tmp_path / "dist").mkdir()
+
+        with pytest.raises(FileNotFoundError, match="web_build"):
+            web._write_bundle_zip(tmp_path / "dist", tmp_path / "x.zip")
+
+    def test_task_writes_the_zip_named_by_version_option(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        self._dist(tmp_path / "src" / "web")
+        action = web.task_web_zip()["actions"][0]
+
+        assert action("9.9.9") is True
+
+        assert (tmp_path / "dist" / "bastproxy-webclient-9.9.9.zip").is_file()
+
+    def test_task_uses_the_installed_version_without_the_option(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        self._dist(tmp_path / "src" / "web")
+        monkeypatch.setattr(web, "_project_version", lambda: "4.5.6")
+
+        assert web.task_web_zip()["actions"][0]("") is True
+
+        assert (tmp_path / "dist" / "bastproxy-webclient-4.5.6.zip").is_file()
+
+    def test_task_fails_without_a_bundle(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+
+        assert web.task_web_zip()["actions"][0]("1.0.0") is False
+
+    def test_project_version_is_the_installed_one(self) -> None:
+        from importlib import metadata
+
+        assert web._project_version() == metadata.version("bastproxy-webclient")
+
+
 # --- planted violations: the real npm scripts, on a copy of the app -----------------------------
 
 _NODE_READY = (

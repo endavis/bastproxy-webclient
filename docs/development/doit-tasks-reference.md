@@ -518,6 +518,7 @@ The Svelte web app under `src/web/` has one task per check. Each wraps an npm sc
 | `web_licenses` | `licenses` (allowlist) | `licenses` |
 | `web_sbom` | `sbom` (CycloneDX) | `sbom` |
 | `web_build` | `build` (Vite), then a check of the output against the CSP | `wheel_check` |
+| `web_zip` | none; zips `src/web/dist/` to `dist/bastproxy-webclient-<version>.zip` (`--version` overrides the installed package version); runs `web_build` first | none |
 | `web_e2e` | `e2e` (Playwright in Chromium, against `vite preview` of `dist/`); runs `web_build` first; part of `check`; fails naming `web_browsers` when Chromium is missing | none |
 | `web_browsers` | `browsers` (`playwright install chromium`); manual, not part of `check` | none |
 
@@ -1474,6 +1475,7 @@ doit build
 ```
 
 **What it does:**
+- Runs `web_build` first: the wheel and sdist carry the built web app (issue #8)
 - Builds source distribution and wheel
 - Output in `dist/` directory
 
@@ -1499,7 +1501,10 @@ doit wheel_check --dist=dist
 - Builds a wheel (or reuses the single `*.whl` in `--dist`). It builds from a temporary clone of
   the working tree, uncommitted changes included, so the version hook rewrites the clone's
   `_version.py` and not the one in `src/`
+- Runs `web_build` first, and copies the built `src/web/dist/` into the clone
 - Confirms `py.typed` is in the wheel
+- Confirms every `force-include` destination of the build hook (the web bundle) has files
+  in the wheel
 - Installs it into an isolated venv and imports the package, confirming it was loaded from the
   venv rather than the source tree
 - Runs every `[project.scripts]` entry with `--help`

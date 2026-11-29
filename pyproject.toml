@@ -72,6 +72,11 @@ bastproxy-webclient = "bastproxy_webclient.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/bastproxy_webclient"]
 
+# `uv build` builds the wheel from the sdist, where Node cannot run, so the sdist carries the
+# built web app too. `artifacts` does not fail when it is absent.
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/web/dist/"]
+
 [tool.hatch.version]
 source = "vcs"
 tag-pattern = "^(?:v|d)(?P<version>.+)$"
@@ -79,6 +84,16 @@ fallback-version = "0.0.0"
 
 [tool.hatch.build.hooks.vcs]
 version-file = "src/bastproxy_webclient/_version.py"
+
+# The built web app ships inside the package as `bastproxy_webclient/web/` (#8). `hatch_build.py`
+# adds it to the wheel and fails the build when it is missing (run `doit web_build` first). It is
+# a hook and not hatch's `force-include`, because `force-include` also applies to the editable
+# install that `uv sync` and `uv run` make, which then fails in any checkout without a build.
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
+[tool.hatch.build.hooks.custom.force-include]
+"src/web/dist" = "bastproxy_webclient/web"
 
 [tool.ruff]
 line-length = 100

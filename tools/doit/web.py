@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from html.parser import HTMLParser
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -421,3 +422,68 @@ def task_web_e2e() -> dict[str, Any]:
     task = _web_task("e2e")
     task["task_dep"] = ["web_install", "web_build"]
     return task
+
+
+ZIP_TOP_FOLDER = "bastproxy-webclient"
+ZIP_DIR = "dist"
+
+
+def _project_version() -> str:
+    """Return the installed ``bastproxy-webclient`` version (the VCS version hatch-vcs wrote)."""
+    return metadata.version("bastproxy-webclient")
+
+
+def _zip_name(version: str) -> str:
+    """Return the release zip's file name for ``version``."""
+    return f"{ZIP_TOP_FOLDER}-{version}.zip"
+
+
+def _write_bundle_zip(dist: Path, destination: Path) -> Path:
+    """Zip the built bundle ``dist`` to ``destination``, everything under ``bastproxy-webclient/``.
+
+    Raises:
+        FileNotFoundError: When ``dist`` holds no ``index.html``, so no bundle was built.
+    """
+    if not (dist / "index.html").is_file():
+        raise FileNotFoundError(f"{dist} holds no index.html; run `doit web_build` first.")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in sorted(dist.rglob("*")):
+            if path.is_file():
+                arcname = f"{ZIP_TOP_FOLDER}/{path.relative_to(dist).as_posix()}"
+                zf.write(path, arcname)
+    return destination
+
+
+def task_web_zip() -> dict[str, Any]:
+    """Zip the built web app to ``dist/bastproxy-webclient-<version>.zip`` for a release.
+
+    Options:
+        --version: The version in the file name; the installed package version when omitted.
+    """
+
+    def make_zip(version: str) -> bool:
+        console = Console()
+        try:
+            destination = _write_bundle_zip(
+                Path(WEB_DIR) / "dist", Path(ZIP_DIR) / _zip_name(version or _project_version())
+            )
+        except (FileNotFoundError, metadata.PackageNotFoundError) as exc:
+            console.print("[bold red]web_zip failed:[/bold red]", verbatim(str(exc)))
+            return False
+        console.print("Wrote", verbatim(str(destination)))
+        return True
+
+    return {
+        "actions": [make_zip],
+        "params": [
+            {
+                "name": "version",
+                "long": "version",
+                "default": "",
+                "help": "Version for the zip name (default: the installed package version).",
+            },
+        ],
+        "task_dep": ["web_build"],
+        "title": title_with_actions,
+    }
