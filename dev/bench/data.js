@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795986287230,
+  "lastUpdate": 1795987741425,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -767,6 +767,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.003984803916677e-7",
             "extra": "mean: 1.1869134281097822 usec\nrounds: 88285"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "13984d1c54cd3877435ae80e9450a088acdc5c8e",
+          "message": "fix: the web client's text is readable on black, with axe and layout checks (merges PR #27, addresses #26)\n\nThe page text outside the output panel inherited the browser's black\nagainst the black background from #23. html and body now set the output\npanel's text colour.\n\nAdd browser regression checks to web_e2e (and so doit check): axe-core\non connected, not logged in, view-only and scrolled-up states, with no\nrule disabled and an inconclusive color-contrast result failing too, and\nlayout invariants at desktop and phone widths. The scrolled output log\nbecomes keyboard focusable, which axe requires of a scrollable region.\nAdd @axe-core/playwright 4.14.1 (MPL-2.0) as a dev dependency.\n\nAddresses #26\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T21:28:22Z",
+          "tree_id": "8d22e9fc6703a6531db400c447ac7c6d4a6baa44",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/13984d1c54cd3877435ae80e9450a088acdc5c8e"
+        },
+        "date": 1795987740833,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10161175.068905354,
+            "unit": "iter/sec",
+            "range": "stddev: 1.108042892085247e-8",
+            "extra": "mean: 98.41381466402865 nsec\nrounds: 103477"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10250821.740216345,
+            "unit": "iter/sec",
+            "range": "stddev: 9.23930929456159e-9",
+            "extra": "mean: 97.5531547950706 nsec\nrounds: 104254"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7987930.7808644185,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2354527020196573e-8",
+            "extra": "mean: 125.1888664828646 nsec\nrounds: 82319"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2935856.7219346436,
+            "unit": "iter/sec",
+            "range": "stddev: 4.6389056199246836e-8",
+            "extra": "mean: 340.6160772522404 nsec\nrounds: 191645"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 566201.9899760563,
+            "unit": "iter/sec",
+            "range": "stddev: 3.2020700179456445e-7",
+            "extra": "mean: 1.7661541600061992 usec\nrounds: 61298"
           }
         ]
       }
