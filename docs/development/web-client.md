@@ -197,6 +197,7 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 | :--- | :--- |
 | `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom, a "Jump to newest" button after scrolling up, and the character-grid measurement |
 | `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
+| `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
 | `StatusBar.svelte` | The connection status, the connection message and the login notice |
 | `palette.ts`, `colours.css` | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ |
 | `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize` |
@@ -213,6 +214,18 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 - **Window size.** The client sends `cols` and `rows` when the status becomes `open` and when the
   window resizes, measured from a hidden 10-character span in the output font. A size equal to the last
   one sent is not sent again; the record clears when the status leaves `open`, so a reconnect sends it.
+
+## Focus
+
+The input line keeps the keyboard unless text is being selected. `lib/terminal/focus.ts` holds all of
+it: `keepFocus` (a Svelte attachment on the input) focuses it on mount and listens on the document for a
+primary-button `click` and for a printable `keydown` with no Ctrl, Cmd or Alt (AltGr counts as typing),
+and `focusInput()` is the one call that returns focus (a later menu or dialog calls it when it closes).
+`focusInput()` does nothing when the input is disabled (view only), already focused, or text is
+selected. A click on a text control and a key pressed on an input, textarea, select, button or link are
+left alone. `App.svelte` calls `focusInput()` each time the connection becomes `open`, so a reconnect
+refocuses. The output panel keeps `tabindex="0"` so it can be scrolled by keyboard; Tab and the arrows
+are not redirected. `e2e/focus.spec.ts` covers this in Chromium.
 
 ## Browser smoke test
 

@@ -102,4 +102,97 @@ describe("InputLine", () => {
     expect(input.disabled).toBe(true);
     expect(target.querySelector('[role="status"]')?.textContent).toContain("view only");
   });
+  describe("focus", () => {
+    function click(element: Element, init: MouseEventInit = {}): void {
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0, ...init }));
+    }
+
+    function outside(): HTMLDivElement {
+      const div = document.createElement("div");
+      div.tabIndex = 0;
+      div.textContent = "output";
+      document.body.append(div);
+      div.focus();
+      return div;
+    }
+
+    it("focuses the input when it mounts", () => {
+      const input = render(() => true);
+      expect(document.activeElement).toBe(input);
+    });
+
+    it("returns focus after a plain click elsewhere", () => {
+      const input = render(() => true);
+      const div = outside();
+      expect(document.activeElement).toBe(div);
+      click(div);
+      expect(document.activeElement).toBe(input);
+      div.remove();
+    });
+
+    it("keeps focus where it is while text is selected", () => {
+      const input = render(() => true);
+      const div = outside();
+      window.getSelection()?.selectAllChildren(div);
+      click(div);
+      expect(document.activeElement).toBe(div);
+      window.getSelection()?.removeAllRanges();
+      expect(input.disabled).toBe(false);
+      div.remove();
+    });
+
+    it("ignores a right click", () => {
+      render(() => true);
+      const div = outside();
+      click(div, { button: 2 });
+      expect(document.activeElement).toBe(div);
+      div.remove();
+    });
+
+    it("leaves another text control alone", () => {
+      render(() => true);
+      const other = document.createElement("input");
+      document.body.append(other);
+      other.focus();
+      click(other);
+      expect(document.activeElement).toBe(other);
+      other.remove();
+    });
+
+    it("moves a typed character to the input", () => {
+      const input = render(() => true);
+      const div = outside();
+      div.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+      expect(document.activeElement).toBe(input);
+      div.remove();
+    });
+
+    it("does not move focus for Ctrl+C or Tab", () => {
+      render(() => true);
+      const div = outside();
+      div.dispatchEvent(new KeyboardEvent("keydown", { key: "c", ctrlKey: true, bubbles: true }));
+      div.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      expect(document.activeElement).toBe(div);
+      div.remove();
+    });
+
+    it("does not take focus when view only", () => {
+      const input = render(() => true, true);
+      const div = outside();
+      click(div);
+      expect(document.activeElement).toBe(div);
+      expect(input.disabled).toBe(true);
+      div.remove();
+    });
+
+    it("stops listening after unmount", () => {
+      render(() => true);
+      void unmount(app as ReturnType<typeof mount>);
+      app = undefined;
+      const div = outside();
+      click(div);
+      expect(document.activeElement).toBe(div);
+      div.remove();
+    });
+  });
 });
