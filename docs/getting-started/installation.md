@@ -32,6 +32,35 @@ pip install bastproxy-webclient
 uv pip install bastproxy-webclient
 ```
 
+## Install the Web Client
+
+The package ships the built web client, and every release attaches the same files as a zip. The
+proxy serves the client from its `clientdir` setting, so point `clientdir` at the built files.
+
+### From the release zip
+
+Download `bastproxy-webclient-<version>.zip` from the
+[GitHub release](https://github.com/endavis/bastproxy-webclient/releases) and unzip it into the
+proxy's profile (`BASTPROXY_HOME`):
+
+```bash
+unzip bastproxy-webclient-<version>.zip -d "$BASTPROXY_HOME"
+```
+
+The zip holds one folder, `bastproxy-webclient/`, with `index.html` and `assets/`. Set `clientdir`
+to `bastproxy-webclient` (relative to `BASTPROXY_HOME`) or to its absolute path.
+
+### From the Python package
+
+```bash
+pip install bastproxy-webclient
+python -c "from bastproxy_webclient import assets_dir; print(assets_dir())"
+```
+
+Set `clientdir` to the absolute path that prints. `assets_dir()` raises `FileNotFoundError` when the
+package carries no bundle, which happens in an editable install of a source checkout; there use
+`src/web/dist` after `doit web_build`.
+
 ## Install from Source
 
 ### Clone the Repository

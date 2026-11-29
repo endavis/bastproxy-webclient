@@ -8,6 +8,7 @@ import sys
 import tempfile
 import tomllib
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +19,13 @@ from .base import verbatim
 
 
 def task_build() -> dict[str, Any]:
-    """Build package."""
+    """Build package.
+
+    Builds the web app first: the wheel force-includes ``src/web/dist`` (issue #8).
+    """
     return {
         "actions": ["uv build"],
+        "task_dep": ["web_build"],
         "title": title_with_actions,
     }
 
@@ -52,9 +57,10 @@ def _run_uv_publish() -> bool:
 
 
 def task_publish() -> dict[str, Any]:
-    """Build and publish package to PyPI."""
+    """Build and publish package to PyPI (builds the web app first, issue #8)."""
     return {
         "actions": ["uv build", _run_uv_publish],
+        "task_dep": ["web_build"],
         "title": title_with_actions,
     }
 
@@ -97,6 +103,36 @@ def _import_name(pyproject: dict[str, Any]) -> str:
 
     project_name = str(pyproject.get("project", {}).get("name", ""))
     return project_name.replace("-", "_")
+
+
+def _force_include(pyproject: dict[str, Any]) -> dict[str, str]:
+    """Return the build hook's ``force-include`` table, source path -> destination in the wheel.
+
+    ``hatch_build.py`` reads ``[tool.hatch.build.hooks.custom.force-include]``. Backslashes become
+    ``/`` and a trailing ``/`` is dropped so the paths compare with zip members.
+    """
+    table = (
+        pyproject.get("tool", {})
+        .get("hatch", {})
+        .get("build", {})
+        .get("hooks", {})
+        .get("custom", {})
+        .get("force-include", {})
+    )
+    return {
+        str(source).replace("\\", "/").rstrip("/"): str(dest).replace("\\", "/").rstrip("/")
+        for source, dest in table.items()
+    }
+
+
+def _missing_forced_members(wheel_path: Path, pyproject: dict[str, Any]) -> list[str]:
+    """Return each ``force-include`` destination that has no member in the wheel, sorted."""
+    destinations = set(_force_include(pyproject).values())
+    with zipfile.ZipFile(wheel_path) as zf:
+        names = zf.namelist()
+    return sorted(
+        dest for dest in destinations if not any(name.startswith(f"{dest}/") for name in names)
+    )
 
 
 def _scripts(pyproject: dict[str, Any]) -> list[str]:
@@ -180,7 +216,7 @@ def _git(args: list[str], cwd: Path | None = None) -> str:
     return result.stdout
 
 
-def _snapshot_source_tree(dest: Path) -> None:
+def _snapshot_source_tree(dest: Path, extra_paths: Sequence[Path] = ()) -> None:
     """Copy the working tree into ``dest`` as a git repository at the same commit.
 
     Building in place lets the build backend's version hook rewrite generated,
@@ -193,6 +229,10 @@ def _snapshot_source_tree(dest: Path) -> None:
     same commit and tags, overlaid with every tracked and untracked,
     non-ignored file from the working tree so uncommitted changes are built.
     Nothing in the source repository, its index included, is written.
+
+    ``extra_paths`` are files or directories copied in as well even when git ignores them, such
+    as the built web app a wheel force-includes (``src/web/dist``). One that does not exist is
+    skipped, so the build itself reports it.
 
     Raises ``ValueError`` if any ``git`` command fails.
     """
@@ -207,6 +247,12 @@ def _snapshot_source_tree(dest: Path) -> None:
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target, follow_symlinks=False)
+    for extra in extra_paths:
+        if extra.is_dir():
+            shutil.copytree(extra, dest / extra, symlinks=True, dirs_exist_ok=True)
+        elif extra.is_file():
+            (dest / extra).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(extra, dest / extra, follow_symlinks=False)
     _git(["reset", "--quiet", head], cwd=dest)
 
 
@@ -239,7 +285,9 @@ def _check_wheel(dist: str) -> list[str]:
             dist_dir.mkdir()
             source_dir = tmp_dir / "source"
             try:
-                _snapshot_source_tree(source_dir)
+                _snapshot_source_tree(
+                    source_dir, [Path(source) for source in _force_include(pyproject)]
+                )
             except ValueError as exc:
                 return [f"could not snapshot the source tree to build from: {exc}"]
             build_result = subprocess.run(
@@ -268,6 +316,13 @@ def _check_wheel(dist: str) -> list[str]:
             failures.append(
                 f"{wheel_path.name} holds web app files that must not ship: "
                 + ", ".join(unexpected[:10])
+            )
+
+        missing_forced = _missing_forced_members(wheel_path, pyproject)
+        if missing_forced:
+            failures.append(
+                f"{wheel_path.name} holds nothing under: {', '.join(missing_forced)} "
+                "(a force-include destination; run `doit web_build` before building)"
             )
 
         venv_dir = tmp_dir / "venv"
@@ -357,8 +412,10 @@ def task_wheel_check() -> dict[str, Any]:
     the package, runs every ``[project.scripts]`` entry with ``--help``, and
     confirms ``py.typed`` shipped in the wheel — so a packaging regression
     (missing module, broken entry point, missing ``py.typed``) fails before it
-    reaches PyPI. See issue #837. A fresh wheel is built from a snapshot of the
-    working tree so the build never writes into the source tree (issue #937).
+    reaches PyPI. See issue #837. It also fails when a ``force-include`` destination (the web
+    bundle) has no files in the wheel, and it builds the web app first (issue #8). A fresh wheel
+    is built from a snapshot of the working tree so the build never writes into the source tree
+    (issue #937).
 
     Options:
         --dist: Directory containing an already-built wheel to check (e.g.
@@ -381,6 +438,7 @@ def task_wheel_check() -> dict[str, Any]:
 
     return {
         "actions": [run_wheel_check],
+        "task_dep": ["web_build"],
         "params": [
             {
                 "name": "dist",

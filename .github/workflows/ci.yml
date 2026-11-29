@@ -445,10 +445,6 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run doit audit
 
-      - name: Check the built wheel
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run doit wheel_check
-
       - name: Install web dependencies
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run doit web_install
@@ -457,6 +453,11 @@ jobs:
       - name: Build the web app
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run doit web_build
+
+      # After the web build: the wheel force-includes src/web/dist (#8).
+      - name: Check the built wheel
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run doit wheel_check
 
       # The browser smoke test runs in Chromium. CI installs it with its system libraries;
       # locally `doit web_browsers` installs the browser alone.

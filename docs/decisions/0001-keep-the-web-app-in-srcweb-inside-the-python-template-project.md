@@ -18,7 +18,8 @@ Accepted
 
 The web client is a Vite, Svelte 5 and TypeScript app in `src/web/`, inside the Python template project. The Python package (`src/bastproxy_webclient/`) and the app share one repository, one `doit check` and one CI run, and nothing else.
 
-- **Layout.** The app is a sibling of the package under `src/`. The wheel packages only `src/bastproxy_webclient`, so the app's sources and `node_modules` never ship in it. A later issue (#8) adds the built bundle to the wheel.
+- **Layout.** The app is a sibling of the package under `src/`. The wheel packages `src/bastproxy_webclient`, so the app's sources and `node_modules` never ship in it. The built `src/web/dist/` ships as `bastproxy_webclient/web/`, added by the build hook `hatch_build.py` (hatch's `force-include` also applies to editable installs, which then fail in a checkout with no build). A wheel build without `src/web/dist` fails naming `doit web_build`, and `build`, `publish` and `wheel_check` run `web_build` first. The sdist carries the built output too, because `uv build` builds the wheel from the sdist. `bastproxy_webclient.assets_dir()` returns the installed directory.
+- **A release zip.** `doit web_zip` writes `dist/bastproxy-webclient-<version>.zip`, everything under one `bastproxy-webclient/` folder. The release workflow builds the web app before packaging, uploads the zip as its own `web-zip` artifact (twine rejects it in `dist`) and attaches the zip, wheel, sdist and SBOMs to the GitHub release.
 - **One check per Python check.** ESLint, Prettier, `tsc` with `svelte-check`, Vitest with coverage thresholds, knip, `npm audit`, an npm license allowlist and an npm SBOM mirror ruff, ruff format, mypy, coverage, vulture, pip-audit, pip-licenses and cyclonedx-bom. Each runs inside the Python task it mirrors, so `doit check` covers the app. `web_install`, `web_build` and `web_e2e` are listed in `doit check` themselves.
 - **npm scripts hold the commands.** Each `web_*` doit task is a thin `npm --prefix "src/web" run <script>` wrapper in `tools/doit/web.py`. `web_install` runs `npm ci` and is cached on `package.json` and `package-lock.json`.
 - **doit provides the pinned Node.** The `web_node` task downloads the official Node build for the version in `.nvmrc` and the current platform from nodejs.org, checks it against that release's checksum file before opening it, and unpacks it into the gitignored `.cache/node/<version>/`. It does nothing when that version is already there, and a changed `.nvmrc` downloads the new one. Every `web_*` task runs npm with that Node first on `PATH` for the task only; nothing system-wide changes. A failed download or a checksum mismatch fails the task and never falls back to a system Node, so the web checks never skip quietly. This replaces the earlier decision that a developer installs Node and a missing `npm` fails `web_install`. CI and the daily check still set up Node from `.nvmrc` (for the npm cache); the web tasks use the downloaded Node there too, so both run the same version.
@@ -40,6 +41,7 @@ Providing the pinned Node and failing when it cannot be provided, instead of ski
 - Issue #7: add the Svelte web app under `src/web/` with doit tasks and CI
 - Issue #19: doit provides the pinned Node for the web tasks
 - Issue #10: add the output panel and input line, with the browser smoke test
+- Issue #8: ship the built client as a release zip and in the wheel
 
 ## Related Documentation
 

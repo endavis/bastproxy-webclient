@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import subprocess
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -25,12 +26,17 @@ from tools.doit import build as build_mod
 from tools.doit.build import (
     _check_wheel,
     _find_wheel,
+    _force_include,
     _import_name,
+    _missing_forced_members,
     _missing_py_typed,
     _scripts,
     _snapshot_source_tree,
     _venv_python,
     _venv_script,
+    task_build,
+    task_publish,
+    task_wheel_check,
 )
 
 
@@ -513,3 +519,97 @@ class TestPublish:
         monkeypatch.setenv("PYPI_TOKEN", "t")
         ok, _ = self._run(monkeypatch, returncode=1)
         assert ok is False
+
+
+_FORCED = {
+    "tool": {
+        "hatch": {
+            "build": {"hooks": {"custom": {"force-include": {"src/web/dist/": "foo_pkg\\web"}}}}
+        }
+    }
+}
+
+
+class TestForceInclude:
+    """The web bundle is a build-hook `force-include` that `wheel_check` verifies (#8)."""
+
+    def test_reads_the_hook_table_with_normalized_paths(self) -> None:
+        assert _force_include(_FORCED) == {"src/web/dist": "foo_pkg/web"}
+
+    def test_no_table_is_empty(self) -> None:
+        assert _force_include({}) == {}
+
+    def test_real_project_ships_the_bundle_inside_the_package(self) -> None:
+        pyproject = build_mod._load_pyproject(Path(__file__).parents[2] / "pyproject.toml")
+        assert _force_include(pyproject) == {"src/web/dist": "bastproxy_webclient/web"}
+
+    def test_destination_with_members_is_not_missing(self, tmp_path: Path) -> None:
+        wheel = tmp_path / "a.whl"
+        with zipfile.ZipFile(wheel, "w") as zf:
+            zf.writestr("foo_pkg/web/index.html", "x")
+
+        assert _missing_forced_members(wheel, _FORCED) == []
+
+    def test_destination_without_members_is_missing(self, tmp_path: Path) -> None:
+        wheel = tmp_path / "a.whl"
+        with zipfile.ZipFile(wheel, "w") as zf:
+            zf.writestr("foo_pkg/webby/index.html", "x")
+
+        assert _missing_forced_members(wheel, _FORCED) == ["foo_pkg/web"]
+
+    def test_check_wheel_reports_a_wheel_without_the_bundle(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        _write_pyproject(tmp_path)
+        with (tmp_path / "pyproject.toml").open("a", encoding="utf-8") as fh:
+            fh.write(
+                '\n[tool.hatch.build.hooks.custom.force-include]\n"web/dist" = "foo_pkg/web"\n'
+            )
+        dist_dir = tmp_path / "dist"
+        _build_wheel(dist_dir)
+
+        failures = _check_wheel(str(dist_dir))
+
+        assert any("foo_pkg/web" in failure for failure in failures)
+
+    @pytest.mark.parametrize("task", [task_build, task_publish, task_wheel_check])
+    def test_tasks_that_build_a_wheel_build_the_web_app_first(
+        self, task: Callable[[], dict[str, Any]]
+    ) -> None:
+        assert "web_build" in task()["task_dep"]
+
+
+class TestSnapshotExtraPaths:
+    """`_snapshot_source_tree` copies git-ignored force-include sources on request (#8)."""
+
+    def test_ignored_directory_is_copied_only_when_named(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = tmp_path / "repo"
+        (repo / "web" / "dist").mkdir(parents=True)
+        (repo / ".gitignore").write_text("dist/\n", encoding="utf-8")
+        (repo / "web" / "dist" / "index.html").write_text("x", encoding="utf-8")
+        _init_repo(repo)
+        monkeypatch.chdir(repo)
+
+        _snapshot_source_tree(tmp_path / "without")
+        _snapshot_source_tree(tmp_path / "with", [Path("web/dist"), Path("absent")])
+
+        assert not (tmp_path / "without" / "web" / "dist").exists()
+        assert (tmp_path / "with" / "web" / "dist" / "index.html").read_text(
+            encoding="utf-8"
+        ) == "x"
+        assert not (tmp_path / "with" / "absent").exists()
+
+    def test_ignored_file_is_copied(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / ".gitignore").write_text("gen.txt\n", encoding="utf-8")
+        (repo / "gen.txt").write_text("g", encoding="utf-8")
+        _init_repo(repo)
+        monkeypatch.chdir(repo)
+
+        _snapshot_source_tree(tmp_path / "snap", [Path("gen.txt")])
+
+        assert (tmp_path / "snap" / "gen.txt").read_text(encoding="utf-8") == "g"

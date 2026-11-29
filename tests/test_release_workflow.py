@@ -61,11 +61,11 @@ class TestBuildArtifactsSeparation:
     """SBOMs must not be in the dist artifact (issue #665)."""
 
     def test_dist_and_sbom_are_separate_uploads(self) -> None:
-        """build job must have two upload-artifact steps: 'dist' and 'sbom'."""
+        """build job uploads 'dist', 'sbom' and the 'web-zip' (issue #8) as separate artifacts."""
         uploads = _upload_steps_for_job("build")
         names = sorted(str(s.get("with", {}).get("name", "")) for s in uploads)
-        assert names == ["dist", "sbom"], (
-            f"build job must upload exactly 'dist' and 'sbom' artifacts; got {names}"
+        assert names == ["dist", "sbom", "web-zip"], (
+            f"build job must upload exactly 'dist', 'sbom' and 'web-zip' artifacts; got {names}"
         )
 
     def test_dist_artifact_excludes_sbom(self) -> None:
@@ -129,3 +129,45 @@ class TestWheelCheckOrdering:
             "wheel_check must run before the dist artifact — built from the same "
             "dist/ directory — is uploaded"
         )
+
+
+def _index(steps: list[dict[Any, Any]], needle: str, key: str = "run") -> int:
+    for index, step in enumerate(steps):
+        if needle in str(step.get(key, "")):
+            return index
+    raise AssertionError(f"no step with {needle!r} in {key!r}")
+
+
+class TestWebBundle:
+    """The release builds the web app, zips it and attaches the files (issue #8)."""
+
+    def test_node_is_set_up_from_nvmrc_before_the_web_build(self) -> None:
+        steps = _steps_for_job("build")
+        node = _index(steps, "actions/setup-node", key="uses")
+        assert steps[node]["with"]["node-version-file"] == ".nvmrc"
+        assert node < _index(steps, "doit web_build")
+
+    def test_web_app_is_built_before_packaging(self) -> None:
+        steps = _steps_for_job("build")
+        assert _index(steps, "doit web_build") < _index(steps, "uv build")
+
+    def test_zip_is_made_after_the_build_and_uploaded(self) -> None:
+        steps = _steps_for_job("build")
+        assert _index(steps, "doit web_build") < _index(steps, "doit web_zip")
+        upload = next(s for s in _upload_steps_for_job("build") if s["with"]["name"] == "web-zip")
+        assert "bastproxy-webclient-" in str(upload["with"]["path"])
+        assert ".zip" in str(upload["with"]["path"])
+
+    def test_zip_stays_out_of_the_dist_artifact(self) -> None:
+        dist = next(s for s in _upload_steps_for_job("build") if s["with"]["name"] == "dist")
+        assert ".zip" not in str(dist["with"]["path"])
+
+    def test_release_attaches_zip_wheel_sdist_and_sboms(self) -> None:
+        steps = _steps_for_job("github-release")
+        downloaded = {
+            s["with"]["name"] for s in steps if "download-artifact" in str(s.get("uses", ""))
+        }
+        assert {"sbom", "web-zip", "dist"} <= downloaded
+        command = str(steps[_index(steps, "gh release upload")]["run"])
+        for asset in ("*.zip", "dist/*.whl", "dist/*.tar.gz", "sbom.json", "sbom.xml"):
+            assert asset in command

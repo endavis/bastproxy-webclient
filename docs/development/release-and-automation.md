@@ -287,6 +287,13 @@ that gets uploaded — installing it into a throwaway venv, importing it, and ru
 point, missing `py.typed`) fails the build step rather than reaching PyPI. See
 [`wheel_check`](doit-tasks-reference.md#wheel_check).
 
+The wheel and sdist carry the built web app (`src/web/dist`), so the `build` job sets up Node from
+`.nvmrc` and runs `doit web_build` before `uv build`, and `testpypi.yml` does the same. The release
+`build` job then runs `doit web_zip` and uploads `dist/bastproxy-webclient-<version>.zip` as a
+separate `web-zip` artifact: twine would reject it in the `dist` artifact. The `github-release`
+job attaches the zip, the wheel, the sdist and the SBOMs to the release. See
+[Web client](web-client.md#shipping-the-build).
+
 ## GitHub Environments & Trusted Publishing
 
 The release and TestPyPI publish workflows (`.github/workflows/release.yml`
@@ -685,7 +692,7 @@ SBOMs are automatically generated and attached to every GitHub release:
 
 1. During the **build** job, `cyclonedx-py` generates both JSON and XML SBOMs
 2. The SBOM files are uploaded as a separate `sbom` artifact (the `dist` artifact is wheels + sdist only, so twine in the publish jobs does not reject the SBOM files as `InvalidDistribution`)
-3. After publishing to PyPI, the **github-release** job downloads the `sbom` artifact and attaches both SBOMs to the GitHub release as downloadable assets
+3. After publishing to PyPI, the **github-release** job downloads the `sbom`, `web-zip` and `dist` artifacts and attaches both SBOMs, the web client zip, the wheel and the sdist to the GitHub release as downloadable assets
 
 Users can download the SBOM from the GitHub release page for any version.
 
