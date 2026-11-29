@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795977315760,
+  "lastUpdate": 1795978631170,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -354,6 +354,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3064874086812812e-7",
             "extra": "mean: 1.60255772640736 usec\nrounds: 64629"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "370176356131ba5a8b3232d150ea120e30777346",
+          "message": "chore: move the Node pin to 22.23.5 so jsdom 31 installs (merges PR #18, addresses #17)\n\njsdom 31.0.1 requires Node ^22.22.2, and engine-strict made npm ci refuse\nit on the pinned 22.22.1. Pin 22.23.5, the newest Node 22 release, in\n.nvmrc and in the engines entry of package.json and package-lock.json.\n\nAddresses #17\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T18:56:35Z",
+          "tree_id": "5db24b3ea5936bcd999acc9286f7c01a3a810eff",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/370176356131ba5a8b3232d150ea120e30777346"
+        },
+        "date": 1795978630559,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8070792.298588237,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3366384577630755e-8",
+            "extra": "mean: 123.9035726610041 nsec\nrounds: 79403"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8357347.598282568,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3170001734025453e-8",
+            "extra": "mean: 119.65518823286705 nsec\nrounds: 84948"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5043879.931346505,
+            "unit": "iter/sec",
+            "range": "stddev: 5.2778255452335714e-8",
+            "extra": "mean: 198.2600723275032 nsec\nrounds: 55857"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2098996.6706763585,
+            "unit": "iter/sec",
+            "range": "stddev: 7.55242296553069e-8",
+            "extra": "mean: 476.4180972606167 nsec\nrounds: 185529"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 445385.74115261936,
+            "unit": "iter/sec",
+            "range": "stddev: 1.973036646921149e-7",
+            "extra": "mean: 2.2452447566284617 usec\nrounds: 46020"
           }
         ]
       }
