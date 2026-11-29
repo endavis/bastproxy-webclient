@@ -6,7 +6,7 @@
   "description": "The Svelte web app of bastproxy-webclient",
   "license": "MIT",
   "engines": {
-    "node": ">=22.22.1"
+    "node": ">=22.23.5"
   },
   "scripts": {
     "build": "vite build",
