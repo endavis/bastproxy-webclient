@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795979025939,
+  "lastUpdate": 1795980723441,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -472,6 +472,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 7.245706890904159e-7",
             "extra": "mean: 2.210488017460359 usec\nrounds: 47419"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "080c6af7e113c02c94c1a9f00a3ff3681bbf571d",
+          "message": "feat: doit provides the pinned Node for the web tasks (merges PR #20, addresses #19)\n\nfeat: doit provides the pinned Node for the web tasks (addresses #19)\n\nA new web_node task downloads the official Node build for the version in\n.nvmrc, checks it against the release's SHASUMS256.txt, and unpacks it\nunder the gitignored .cache/node/<version>/. It is cached by version, so\na second run downloads nothing and a changed .nvmrc fetches the new one.\nEvery web_* npm command runs with that Node's bin directory first on PATH\nfor the task only; nothing system-wide changes. A failed download or a\nchecksum mismatch fails the task and never falls back to a system Node.\n\nArchives are chosen for linux and darwin (x64, arm64) and windows; unpacking\nrefuses members outside the target. Standard library only.\n\nThe worktree rebuildable list gains .cache and node_modules so doit\npr_merge can remove a worktree that has run a web task.\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-29T19:31:31Z",
+          "tree_id": "51fe33b6063d58aec9b43e268ed487ae98b66286",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/080c6af7e113c02c94c1a9f00a3ff3681bbf571d"
+        },
+        "date": 1795980723102,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8205217.148441199,
+            "unit": "iter/sec",
+            "range": "stddev: 1.198556042437541e-8",
+            "extra": "mean: 121.87367889343145 nsec\nrounds: 84732"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8360715.3757268125,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2453088013514231e-8",
+            "extra": "mean: 119.60698995964421 nsec\nrounds: 86949"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5419964.962392235,
+            "unit": "iter/sec",
+            "range": "stddev: 1.833358629918824e-8",
+            "extra": "mean: 184.50303773894237 nsec\nrounds: 55301"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2020221.01510094,
+            "unit": "iter/sec",
+            "range": "stddev: 3.974509844465656e-7",
+            "extra": "mean: 494.995345818653 nsec\nrounds: 198453"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 452108.0217982526,
+            "unit": "iter/sec",
+            "range": "stddev: 2.636638904591093e-7",
+            "extra": "mean: 2.211860776153707 usec\nrounds: 47104"
           }
         ]
       }
