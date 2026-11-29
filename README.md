@@ -49,7 +49,7 @@ Key documentation files:
 ### Prerequisites
 
 - Python 3.12+
-- Node, at the version in `.nvmrc` (for the web app under `src/web/`; install with `nvm install`)
+- No Node install: `doit` downloads the version in `.nvmrc` for the web app under `src/web/` (see [Web client](docs/development/web-client.md))
 - [uv](https://github.com/astral-sh/uv) - Fast Python package installer
 - [direnv](https://direnv.net/) - Automatic environment variable loading (optional but recommended)
 

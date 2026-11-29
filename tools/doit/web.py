@@ -3,45 +3,234 @@
 Each task is a thin wrapper over an npm script in ``src/web/package.json``, so the tool commands
 live in one place and the same ones run from ``npm`` and from ``doit``. Every task depends on
 ``web_install``, which runs ``npm ci`` and is cached by doit on the manifest and the lockfile.
+``web_install`` depends on ``web_node``, which downloads the Node version in ``.nvmrc`` into
+``.cache/node/``; every npm command runs with that Node first on ``PATH``.
 
 Commands use double quotes only, because ``cmd.exe`` does not read single quotes.
 """
 
+import os
+import platform
+import re
 import shutil
 import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.request
+import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
+from doit.action import CmdAction
 from doit.tools import title_with_actions
 from rich.console import Console
 
 from .base import verbatim
+from .install_tools import IntegrityError, verify_download
 
 WEB_DIR = "src/web"
+NVMRC = ".nvmrc"
+NODE_CACHE = Path(".cache") / "node"
+NODE_DIST_URL = "https://nodejs.org/dist"
 _NODE_MODULES_MARKER = f"{WEB_DIR}/node_modules/.package-lock.json"
 _URL_ATTRIBUTES = frozenset({"src", "href", "action", "poster", "srcset"})
 _BLOCKED_URL_PREFIXES = ("http:", "https:", "data:", "javascript:", "//", "/")
+_VERSION_PATTERN = re.compile(r"v?(\d+\.\d+\.\d+)")
+_ARCHITECTURES = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}
+_DOWNLOAD_TIMEOUT_SECONDS = 120
+_DOWNLOAD_CHUNK = 1024 * 1024
 
 
-def _require_npm() -> None:
-    """Fail with a hint naming ``.nvmrc`` when ``npm`` is not on the path.
+class NodeError(RuntimeError):
+    """The pinned Node could not be provided; the web tasks never fall back to another Node."""
 
-    The web checks never skip quietly: a missing Node would let ``doit check`` pass without
-    checking the web app.
+
+def _node_version() -> str:
+    """Return the Node version pinned in ``.nvmrc`` as ``X.Y.Z``.
+
+    Raises:
+        NodeError: When ``.nvmrc`` is missing or does not hold an exact ``X.Y.Z`` version.
     """
-    if shutil.which("npm") is None:
-        console = Console()
-        console.print(
-            "[bold red]npm was not found.[/bold red] The web app needs Node: install the "
-            "version in .nvmrc (for example with `nvm install`) and run the task again."
+    try:
+        text = Path(NVMRC).read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise NodeError(f"Cannot read {NVMRC}: {exc}") from exc
+    match = _VERSION_PATTERN.fullmatch(text)
+    if match is None:
+        raise NodeError(
+            f"{NVMRC} must hold an exact Node version such as 22.23.5 (an optional leading "
+            f"'v' is allowed); it holds {text!r}."
         )
-        sys.exit(1)
+    return match.group(1)
 
 
-def _npm_run(script: str) -> str:
-    """Return the command that runs the npm script ``script`` in ``src/web/``."""
-    return f'npm --prefix "{WEB_DIR}" run {script}'
+def _node_platform(system: str | None = None, machine: str | None = None) -> tuple[str, str, str]:
+    """Return the ``(os, arch, archive extension)`` of the Node build for this machine.
+
+    Args:
+        system: ``sys.platform`` value; the running platform when omitted.
+        machine: ``platform.machine()`` value; the running machine when omitted.
+
+    Raises:
+        NodeError: For a platform or architecture nodejs.org has no build for here.
+    """
+    system = sys.platform if system is None else system
+    machine = platform.machine() if machine is None else machine
+    arch = _ARCHITECTURES.get(machine.lower())
+    if system.startswith("linux"):
+        node_os, extension = "linux", "tar.gz"
+    elif system == "darwin":
+        node_os, extension = "darwin", "tar.gz"
+    elif system in ("win32", "cygwin"):
+        node_os, extension = "win", "zip"
+    else:
+        raise NodeError(
+            f"No Node build is chosen for platform {system!r}; install the version in {NVMRC} "
+            "yourself on a supported platform (Linux, macOS or Windows)."
+        )
+    if arch is None:
+        raise NodeError(
+            f"No Node build is chosen for architecture {machine!r} on {system!r} "
+            "(supported: x64 and arm64)."
+        )
+    return node_os, arch, extension
+
+
+def _node_home(version: str) -> Path:
+    """Return the directory the Node ``version`` is unpacked into."""
+    return NODE_CACHE / version
+
+
+def _node_bin_dir(version: str) -> Path:
+    """Return the directory holding ``node`` and ``npm`` for ``version``.
+
+    Windows archives keep them at the top; the others keep them in ``bin``.
+    """
+    home = _node_home(version)
+    return home if sys.platform == "win32" else home / "bin"
+
+
+def _node_executable(version: str) -> Path:
+    """Return the path ``node`` has once ``version`` is unpacked."""
+    return _node_bin_dir(version) / ("node.exe" if sys.platform == "win32" else "node")
+
+
+def _node_env() -> dict[str, str]:
+    """Return the environment for npm: the pinned Node's ``bin`` directory first on ``PATH``.
+
+    Built for the web task's own commands only, so nothing system-wide changes and npm scripts
+    and their child processes find the same ``node``.
+    """
+    env = dict(os.environ)
+    bin_dir = str(_node_bin_dir(_node_version()).resolve())
+    env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def _download(url: str, dest: Path) -> None:
+    """Download ``url`` to ``dest``.
+
+    Raises:
+        NodeError: When the download fails.
+    """
+    try:
+        with (
+            urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as response,  # nosec B310  # fixed https nodejs.org URL; integrity via SHASUMS256.txt
+            dest.open("wb") as out,
+        ):
+            shutil.copyfileobj(response, out, _DOWNLOAD_CHUNK)
+    except (urllib.error.URLError, OSError) as exc:
+        raise NodeError(f"Downloading {url} failed: {exc}") from exc
+
+
+def _expected_sha256(shasums: str, archive: str) -> str:
+    """Return the digest ``shasums`` lists for ``archive``.
+
+    Raises:
+        NodeError: When the release's checksum file has no line for ``archive``.
+    """
+    for line in shasums.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].lstrip("*") == archive:
+            return parts[0]
+    raise NodeError(f"The release's SHASUMS256.txt has no checksum for {archive}.")
+
+
+def _unpack(archive: Path, extension: str, dest: Path) -> None:
+    """Unpack ``archive`` into ``dest``, refusing members that would land outside it."""
+    if extension == "zip":
+        root = dest.resolve()
+        with zipfile.ZipFile(archive) as zf:
+            for member in zf.namelist():
+                if not (root / member).resolve().is_relative_to(root):
+                    raise NodeError(f"{archive.name} holds an unsafe member: {member}")
+            zf.extractall(dest)  # nosec B202  # every member checked against dest above
+    else:
+        with tarfile.open(archive, "r:gz") as tar:
+            try:
+                tar.extractall(dest, filter="data")
+            except tarfile.FilterError as exc:
+                raise NodeError(f"{archive.name} holds an unsafe member: {exc}") from exc
+
+
+def _ensure_node() -> Path:
+    """Provide the pinned Node under ``.cache/node/<version>/`` and return its home.
+
+    Does nothing when that version is already there. Otherwise downloads the official build
+    for this platform, checks it against the release's ``SHASUMS256.txt`` before opening it,
+    and unpacks it beside the final directory, so an interrupted run leaves no half-made one.
+
+    Raises:
+        NodeError: On a failed download, a missing checksum line, a checksum mismatch or an
+            unusable ``.nvmrc``. There is no fallback to a system Node.
+    """
+    version = _node_version()
+    home = _node_home(version)
+    if _node_executable(version).is_file():
+        return home
+    node_os, arch, extension = _node_platform()
+    base = f"{NODE_DIST_URL}/v{version}"
+    name = f"node-v{version}-{node_os}-{arch}"
+    archive_name = f"{name}.{extension}"
+    NODE_CACHE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=NODE_CACHE, prefix=".tmp-") as tmp:
+        work = Path(tmp)
+        shasums_path = work / "SHASUMS256.txt"
+        _download(f"{base}/SHASUMS256.txt", shasums_path)
+        expected = _expected_sha256(shasums_path.read_text(encoding="utf-8"), archive_name)
+        archive = work / archive_name
+        url = f"{base}/{archive_name}"
+        _download(url, archive)
+        try:
+            verify_download(archive, url, expected)
+        except IntegrityError as exc:
+            raise NodeError(str(exc)) from exc
+        unpacked = work / "unpacked"
+        _unpack(archive, extension, unpacked)
+        shutil.rmtree(home, ignore_errors=True)
+        (unpacked / name).replace(home)
+    if not _node_executable(version).is_file():
+        raise NodeError(f"{archive_name} did not unpack a node executable into {home}.")
+    return home
+
+
+def _provide_node() -> bool:
+    """Run :func:`_ensure_node` as a doit action: print a clear message and fail on an error."""
+    try:
+        home = _ensure_node()
+    except NodeError as exc:
+        console = Console()
+        console.print("[bold red]Could not provide the pinned Node:[/bold red]", verbatim(str(exc)))
+        return False
+    Console().print("Node", verbatim(str(_node_version())), "is ready in", verbatim(str(home)))
+    return True
+
+
+def _npm_run(script: str) -> CmdAction:
+    """Return the action running the npm script ``script`` in ``src/web/`` with the pinned Node."""
+    return CmdAction(f'npm --prefix "{WEB_DIR}" run {script}', env=_node_env())
 
 
 def _web_task(script: str) -> dict[str, Any]:
@@ -129,11 +318,21 @@ def _check_build_output() -> None:
     console.print("[bold green]✓ web build fits the CSP.[/bold green]")
 
 
+def task_web_node() -> dict[str, Any]:
+    """Download the Node version in ``.nvmrc`` into ``.cache/node/`` (cached by version)."""
+    return {
+        "actions": [_provide_node],
+        "title": title_with_actions,
+        "verbosity": 2,
+    }
+
+
 def task_web_install() -> dict[str, Any]:
     """Install the web app's npm dependencies from the lockfile (``npm ci``)."""
     return {
-        "actions": [_require_npm, f'npm --prefix "{WEB_DIR}" ci'],
-        "file_dep": [f"{WEB_DIR}/package.json", f"{WEB_DIR}/package-lock.json"],
+        "actions": [CmdAction(f'npm --prefix "{WEB_DIR}" ci', env=_node_env())],
+        "file_dep": [NVMRC, f"{WEB_DIR}/package.json", f"{WEB_DIR}/package-lock.json"],
+        "task_dep": ["web_node"],
         "targets": [_NODE_MODULES_MARKER],
         "title": title_with_actions,
         "verbosity": 2,
@@ -173,7 +372,9 @@ def task_web_deadcode() -> dict[str, Any]:
 def task_web_audit() -> dict[str, Any]:
     """Audit the web app's npm dependencies for known vulnerabilities (moderate and above)."""
     return {
-        "actions": [f'npm --prefix "{WEB_DIR}" audit --audit-level=moderate'],
+        "actions": [
+            CmdAction(f'npm --prefix "{WEB_DIR}" audit --audit-level=moderate', env=_node_env())
+        ],
         "task_dep": ["web_install"],
         "title": title_with_actions,
         "verbosity": 2,

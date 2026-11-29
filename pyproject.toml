@@ -162,6 +162,12 @@ module = [
 ]
 ignore_missing_imports = true
 
+# Ignored directories a worktree can rebuild (doit web_node, doit web_install), so
+# `doit pr_merge` can remove it. A name is one path part: `node_modules` matches
+# src/web/node_modules (a name holding `/` is rejected, ADR-9031).
+[tool.pyproject-template.worktree]
+rebuildable = [".cache", "node_modules"]
+
 [tool.pytest.ini_options]
 minversion = "8.0"
 # pytest-benchmark reads its settings only from these flags, never from a pyproject table (#879).
