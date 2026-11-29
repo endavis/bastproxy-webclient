@@ -36,6 +36,7 @@ from tools.doit.testing import task_test
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEB_ROOT = REPO_ROOT / "src" / "web"
+PATH_KEY = "PATH"
 
 WEB_TASKS: dict[str, Callable[[], dict[str, Any]]] = {
     "web_node": web.task_web_node,
@@ -511,6 +512,86 @@ class TestCheckBuildOutput:
         monkeypatch.chdir(tmp_path)
         web._check_build_output()
         assert "fits the CSP" in capsys.readouterr().out
+
+
+class TestBuildVersion:
+    def test_build_env_carries_the_project_version(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(web, "_node_env", lambda: {PATH_KEY: "node"})
+        monkeypatch.setattr(web, "_project_version", lambda: "1.2.3")
+        env = web._build_env()
+        assert env["BASTPROXY_WEBCLIENT_VERSION"] == "1.2.3"
+        assert env["PATH"] == "node"
+
+    def test_build_env_omits_the_version_when_not_installed(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def missing() -> str:
+            raise web.metadata.PackageNotFoundError("bastproxy-webclient")
+
+        monkeypatch.setattr(web, "_node_env", lambda: {PATH_KEY: "node"})
+        monkeypatch.setattr(web, "_project_version", missing)
+        assert "BASTPROXY_WEBCLIENT_VERSION" not in web._build_env()
+
+    def test_web_build_runs_npm_with_the_version_then_both_checks(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(web, "_node_env", lambda: {PATH_KEY: "node"})
+        monkeypatch.setattr(web, "_project_version", lambda: "4.5.6")
+        actions = web.task_web_build()["actions"]
+        first = actions[0]
+        assert isinstance(first, CmdAction)
+        assert first.action == f'npm --prefix "{web.WEB_DIR}" run build'
+        assert first.pkwargs["env"]["BASTPROXY_WEBCLIENT_VERSION"] == "4.5.6"
+        assert actions[1:] == [web._check_build_version, web._check_build_output]
+
+    def test_bundle_with_the_version_passes(self, tmp_path: Path) -> None:
+        (tmp_path / "assets").mkdir()
+        (tmp_path / "assets" / "index-abc.js").write_text('const v="1.2.3";', encoding="utf-8")
+        assert web._bundle_version_failures(tmp_path, "1.2.3") == []
+
+    def test_bundle_without_the_version_fails(self, tmp_path: Path) -> None:
+        (tmp_path / "assets").mkdir()
+        (tmp_path / "assets" / "index-abc.js").write_text('const v="dev";', encoding="utf-8")
+        failures = web._bundle_version_failures(tmp_path, "1.2.3")
+        assert len(failures) == 1
+        assert "1.2.3" in failures[0]
+
+    def test_check_exits_non_zero_when_the_bundle_lacks_the_version(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        assets = tmp_path / "src" / "web" / "dist" / "assets"
+        assets.mkdir(parents=True)
+        (assets / "index.js").write_text('const v="dev";', encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(web, "_build_env", lambda: {"BASTPROXY_WEBCLIENT_VERSION": "1.2.3"})
+        with pytest.raises(SystemExit) as raised:
+            web._check_build_version()
+        assert raised.value.code == 1
+        assert "1.2.3" in capsys.readouterr().out
+
+    def test_check_passes_when_the_bundle_has_the_version(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        assets = tmp_path / "src" / "web" / "dist" / "assets"
+        assets.mkdir(parents=True)
+        (assets / "index.js").write_text('const v="1.2.3";', encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(web, "_build_env", lambda: {"BASTPROXY_WEBCLIENT_VERSION": "1.2.3"})
+        web._check_build_version()
+        assert "carries the client version" in capsys.readouterr().out
+
+    def test_check_does_nothing_without_a_version(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        monkeypatch.setattr(web, "_build_env", lambda: {})
+        web._check_build_version()
+        assert capsys.readouterr().out == ""
 
 
 def _wheel(path: Path, members: list[str]) -> Path:

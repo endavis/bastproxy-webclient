@@ -41,22 +41,44 @@ export function takesKeys(target: EventTarget | null): boolean {
   );
 }
 
-/** Return focus to the input line, unless there is none, it is disabled, focused or text is selected. */
+/** True when the target is inside a region that keeps its own focus (the menu bar, a dialog). */
+export function ownsFocus(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-owns-focus]") !== null;
+}
+
+function overlayOpen(): boolean {
+  return document.querySelector('dialog[open], [role="menu"]') !== null;
+}
+
+/** Return focus to the input line, unless there is none, it is disabled, focused, text is selected or an overlay is open. */
 export function focusInput(): void {
   const input = registered;
-  if (input === null || input.disabled || document.activeElement === input || hasSelection()) {
+  if (
+    input === null ||
+    overlayOpen() ||
+    input.disabled ||
+    document.activeElement === input ||
+    hasSelection()
+  ) {
     return;
   }
   input.focus();
 }
 
 function onclick(event: MouseEvent): void {
-  if (event.button !== 0 || takesText(event.target)) return;
+  if (event.button !== 0 || ownsFocus(event.target) || takesText(event.target)) return;
   focusInput();
 }
 
 function onkeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || !isTypingKey(event) || takesKeys(event.target)) return;
+  if (
+    event.defaultPrevented ||
+    !isTypingKey(event) ||
+    ownsFocus(event.target) ||
+    takesKeys(event.target)
+  ) {
+    return;
+  }
   focusInput();
 }
 

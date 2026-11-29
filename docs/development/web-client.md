@@ -188,8 +188,9 @@ pass.
 
 ## Terminal view
 
-`App.svelte` is the terminal view on the protocol client: a status bar, the output panel and the input
-line. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location) })` and
+`App.svelte` is the terminal view on the protocol client: a menu bar (Help, then About), the output
+panel, the input line and the status bar below it. The title stays in the page as a visually hidden
+`h1`. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location) })` and
 passes it to `App` as the required `connection` prop; `App` calls `connect()` when it mounts and
 `close()` when it unmounts. Tests give it a connection on a fake socket.
 
@@ -198,6 +199,8 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 | `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom, a "Jump to newest" button after scrolling up, and the character-grid measurement |
 | `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
 | `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
+| `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves |
+| `../menu/AboutDialog.svelte` | A native `<dialog>` opened with `showModal()`: client version, proxy version, the two repository links and an x close button; Escape and a click on the backdrop close it |
 | `StatusBar.svelte` | The connection status, the connection message and the login notice |
 | `palette.ts`, `colours.css` | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ |
 | `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize` |
@@ -211,6 +214,10 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
   ended session closes with 4001. The status bar then tells the user to run `#bp.core.web.login` and
   open the link it replies with. It does so on `session-ended`, and on `reconnecting` when no `hello`
   has arrived since the page loaded.
+- **Client version.** `doit web_build` passes the installed package version (the hatch-vcs version) to
+  npm as `BASTPROXY_WEBCLIENT_VERSION`; `vite.config.ts` bakes it in as `__CLIENT_VERSION__` and
+  `lib/version.ts` exports it. A plain `npm run build` or a test run shows `dev`. After the build,
+  `web_build` fails when no script in `dist/assets/` holds the version string.
 - **Window size.** The client sends `cols` and `rows` when the status becomes `open` and when the
   window resizes, measured from a hidden 10-character span in the output font. A size equal to the last
   one sent is not sent again; the record clears when the status leaves `open`, so a reconnect sends it.
@@ -220,9 +227,12 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 The input line keeps the keyboard unless text is being selected. `lib/terminal/focus.ts` holds all of
 it: `keepFocus` (a Svelte attachment on the input) focuses it on mount and listens on the document for a
 primary-button `click` and for a printable `keydown` with no Ctrl, Cmd or Alt (AltGr counts as typing),
-and `focusInput()` is the one call that returns focus (a later menu or dialog calls it when it closes).
-`focusInput()` does nothing when the input is disabled (view only), already focused, or text is
-selected. A click on a text control and a key pressed on an input, textarea, select, button or link are
+and `focusInput()` is the one call that returns focus (the menu and About dialog call it when they close).
+`focusInput()` does nothing when the input is disabled (view only), already focused, text is
+selected, or a `dialog[open]` or `[role=menu]` is in the page. A region marked `data-owns-focus` (the
+menu bar and the dialog) keeps its own focus: `ownsFocus()` makes the document click and key handlers
+ignore it. Escape in the menu moves the focus to the Help button; when About closes the focus goes to
+the input, or to Help in a view-only session. A click on a text control and a key pressed on an input, textarea, select, button or link are
 left alone. `App.svelte` calls `focusInput()` each time the connection becomes `open`, so a reconnect
 refocuses. The output panel keeps `tabindex="0"` so it can be scrolled by keyboard; Tab and the arrows
 are not redirected. `e2e/focus.spec.ts` covers this in Chromium.
@@ -236,13 +246,16 @@ checks coloured output, that `<b>world</b>` stays literal, the `.prompt` line, t
 `{"v":1,"type":"input","text":"look"}`, that `cols` is sent and gets smaller when the viewport narrows,
 and that no `pageerror` or console error (including a CSP violation) occurs.
 
-`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on four states: connected with output and a
-prompt, not logged in (close code 4001), view only, and scrolled up with the "Jump to newest" button.
+`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on six states: connected with output and a
+prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
+Help menu open (without output, since axe cannot judge text a popup covers) and the About dialog open.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
-sideways, that the input line sits inside the window at the bottom, and that the output panel fills
-the space between the header or status bar and the input line. `e2e/socket.ts` holds the mock frame
+sideways, that the input line sits inside the window with the status bar below it at the bottom, and that the
+output panel fills the space between the header and the input line, also with the Help menu and the
+About dialog open. `e2e/menu.spec.ts` covers About's contents, closing it (x, Escape, backdrop) with the
+focus returning to the input, the keyboard-only flow, and the focus rules above. `e2e/socket.ts` holds the mock frame
 builders these tests share.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with

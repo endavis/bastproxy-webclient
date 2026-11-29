@@ -63,3 +63,29 @@ test("axe finds nothing when scrolled up with the jump button", async ({ page })
   await expect(page.getByRole("button", { name: "Jump to newest" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with the Help menu open", async ({ page }) => {
+  // The menu covers the top of the output, and axe cannot judge the contrast of text a popup
+  // covers, so this page has no output lines.
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Help" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with the About dialog open", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(output("a line of output", { record: "r1" }));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("a line of output");
+  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "About" }).click();
+  await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});

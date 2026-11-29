@@ -1,0 +1,115 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { hello, output } from "./socket";
+
+async function open(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(output("first line of output", { record: "r1" }));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await expect(page.getByLabel("Command")).toBeFocused();
+}
+
+async function openAbout(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "About" }).click();
+  await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
+}
+
+test("About shows both versions and both repository links", async ({ page }) => {
+  await open(page);
+  await openAbout(page);
+  const dialog = page.getByRole("dialog", { name: "About" });
+  await expect(dialog).toContainText("Web client");
+  await expect(dialog).toContainText("9.9");
+  const links = dialog.getByRole("link");
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toHaveAttribute(
+    "href",
+    "https://github.com/endavis/bastproxy-webclient",
+  );
+  await expect(links.nth(1)).toHaveAttribute("href", "https://github.com/endavis/bastproxy");
+  for (const index of [0, 1]) {
+    await expect(links.nth(index)).toHaveAttribute("target", "_blank");
+    await expect(links.nth(index)).toHaveAttribute("rel", "noopener noreferrer");
+  }
+});
+
+test("the x button closes About and the focus returns to the input", async ({ page }) => {
+  await open(page);
+  await openAbout(page);
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+});
+
+test("Escape closes About and the focus returns to the input", async ({ page }) => {
+  await open(page);
+  await openAbout(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+});
+
+test("a click on the backdrop closes About and the focus returns to the input", async ({
+  page,
+}) => {
+  await open(page);
+  await openAbout(page);
+  await page.mouse.click(2, 2);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+});
+
+test("the menu and About work with the keyboard alone", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("log")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Help" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "About" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+});
+
+test("typing while About is open is not sent to the input", async ({ page }) => {
+  await open(page);
+  await openAbout(page);
+  await page.keyboard.type("look");
+  await expect(page.getByLabel("Command")).toHaveValue("");
+  await expect(page.getByLabel("Command")).not.toBeFocused();
+});
+
+test("Escape in the menu closes it and the focus goes to Help", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Help" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Help" })).toBeFocused();
+});
+
+test("a click inside the dialog does not move the focus to the input", async ({ page }) => {
+  await open(page);
+  await openAbout(page);
+  await page.getByRole("heading", { name: "About" }).click();
+  await expect(page.getByLabel("Command")).not.toBeFocused();
+  await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
+});
+
+test("a click on the output with the menu open closes the menu and focuses the input", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Help" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.getByRole("log").click({ position: { x: 5, y: 150 } });
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+});
