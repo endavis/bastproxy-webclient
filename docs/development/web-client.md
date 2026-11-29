@@ -77,7 +77,7 @@ Each web check is the counterpart of a Python one, and runs inside the matching 
 | cyclonedx-bom | `@cyclonedx/cyclonedx-npm`, to `tmp/sbom-web.json` | `web_sbom` |
 | `wheel_check` | `vite build`, then a CSP check of the output | `web_build` |
 | (none) | The release zip of the built app | `web_zip` |
-| (none) | Playwright smoke test in Chromium against the built app | `web_e2e` |
+| (none) | Playwright smoke, accessibility (axe-core) and layout tests in Chromium against the built app | `web_e2e` |
 
 `doit format_check`, `lint`, `type_check`, `deadcode`, `audit`, `licenses`, `sbom` and `test` depend
 on their web task, so `doit check` runs them all. `doit check` also lists `web_install`,
@@ -108,8 +108,9 @@ license. The allowlist is `MIT`, `MIT-0`, `ISC`, `Apache-2.0`, `BSD-2-Clause`, `
 `0BSD`, `BlueOak-1.0.0`, `CC0-1.0`, `CC-BY-3.0`, `CC-BY-4.0` and `MPL-2.0`, each approved by the
 repo admin. A license outside it is a decision for the repo admin, not an edit to the list. `MIT-0`
 comes in with `jsdom` through `@csstools/*`, and `CC-BY-3.0` is the license-data package
-`spdx-exceptions`. Two packages are MPL-2.0, a file-level copyleft license, and both are used
-at build time only: `eslint-plugin-no-unsanitized` and `lightningcss` (a dependency of Vite). Every
+`spdx-exceptions`. Four packages are MPL-2.0, a file-level copyleft license, and none ships in the
+built app: `eslint-plugin-no-unsanitized` and `lightningcss` (a dependency of Vite) are used at build
+time, and `@axe-core/playwright` and `axe-core` (the browser accessibility test) at test time. Every
 npm package is a `devDependency`, pinned to an exact version.
 
 ## Regenerating the lockfile
@@ -221,6 +222,15 @@ what the proxy serves). `vite.config.ts` gives the preview the proxy's `/webclie
 checks coloured output, that `<b>world</b>` stays literal, the `.prompt` line, that typing `look` sends
 `{"v":1,"type":"input","text":"look"}`, that `cols` is sent and gets smaller when the viewport narrows,
 and that no `pageerror` or console error (including a CSP violation) occurs.
+
+`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on four states: connected with output and a
+prompt, not logged in (close code 4001), view only, and scrolled up with the "Jump to newest" button.
+No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
+"incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
+`e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
+sideways, that the input line sits inside the window at the bottom, and that the output panel fills
+the space between the header or status bar and the input line. `e2e/socket.ts` holds the mock frame
+builders these tests share.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
 `uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system

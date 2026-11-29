@@ -73,6 +73,7 @@
   }
   :global(html, body) {
     background: #000;
+    color: #e5e5e5;
   }
   main {
     display: flex;

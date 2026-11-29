@@ -43,6 +43,11 @@ describe("OutputPanel", () => {
     expect(span?.hasAttribute("style")).toBe(false);
   });
 
+  it("is reachable by keyboard so the scrollable log can be scrolled", () => {
+    render({ lines: [line("hi")] });
+    expect(target.querySelector('[role="log"]')?.getAttribute("tabindex")).toBe("0");
+  });
+
   it("shows text as text, never as HTML", () => {
     render({ lines: [line("<b>world</b><img src=x onerror=alert(1)>")] });
     expect(target.querySelector(".line b")).toBeNull();
