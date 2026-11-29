@@ -192,4 +192,19 @@ describe("App", () => {
     last().serverClose(1006);
     expect(target.textContent).not.toContain("#bp.core.web.login");
   });
+
+  it("returns focus to the input when the connection opens again", () => {
+    render(makeConnection());
+    last().hello();
+    const input = target.querySelector("input");
+    if (!input) throw new Error("no input");
+    const output = target.querySelector<HTMLElement>('[role="log"]');
+    if (!output) throw new Error("no output");
+    output.focus();
+    expect(document.activeElement).toBe(output);
+    last().serverClose(1006);
+    vi.advanceTimersByTime(60_000);
+    last().hello();
+    expect(document.activeElement).toBe(input);
+  });
 });

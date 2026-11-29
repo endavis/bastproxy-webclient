@@ -3,6 +3,7 @@
 
   import type { Connection, ConnectionState } from "./lib/protocol";
   import type { OutputLine } from "./lib/protocol/types";
+  import { focusInput } from "./lib/terminal/focus";
   import InputLine from "./lib/terminal/InputLine.svelte";
   import OutputPanel from "./lib/terminal/OutputPanel.svelte";
   import type { GridSize } from "./lib/terminal/size";
@@ -37,6 +38,10 @@
     return () => {
       for (const stop of stops) stop();
     };
+  });
+
+  $effect(() => {
+    if (connState?.status === "open") focusInput();
   });
 
   $effect(() => {

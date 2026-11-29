@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepFocus } from "./focus";
   import { createHistory } from "./history";
 
   let {
@@ -45,6 +46,7 @@
     disabled={viewOnly}
     bind:value={text}
     {onkeydown}
+    {@attach keepFocus}
   />
   {#if viewOnly}
     <p role="status">This session is view only: it can watch but not send.</p>
