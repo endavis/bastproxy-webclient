@@ -362,7 +362,7 @@ jobs:
     needs: setup
     if: ${{ needs.setup.outputs.matrix != '{"include":[]}' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       # uv builds .venv from .python-version unless told otherwise (#1261).
       UV_PYTHON: ${{ needs.setup.outputs.newest }}
@@ -457,6 +457,17 @@ jobs:
       - name: Build the web app
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run doit web_build
+
+      # The browser smoke test runs in Chromium. CI installs it with its system libraries;
+      # locally `doit web_browsers` installs the browser alone.
+      - name: Install Chromium
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: src/web
+        run: npx --no playwright install --with-deps chromium
+
+      - name: Run the browser smoke test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run doit web_e2e
 
   ci-complete:
     if: always()

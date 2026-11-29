@@ -273,6 +273,7 @@ doit check
 - `test`
 - `web_install`
 - `web_build`
+- `web_e2e`
 
 ### `env_check`
 
@@ -517,6 +518,8 @@ The Svelte web app under `src/web/` has one task per check. Each wraps an npm sc
 | `web_licenses` | `licenses` (allowlist) | `licenses` |
 | `web_sbom` | `sbom` (CycloneDX) | `sbom` |
 | `web_build` | `build` (Vite), then a check of the output against the CSP | `wheel_check` |
+| `web_e2e` | `e2e` (Playwright in Chromium, against `vite preview` of `dist/`); runs `web_build` first; part of `check`; fails naming `web_browsers` when Chromium is missing | none |
+| `web_browsers` | `browsers` (`playwright install chromium`); manual, not part of `check` | none |
 
 Every `web_*` task runs npm with the Node from `web_node` first on `PATH`, for that task only. A
 failed download or a checksum mismatch fails the task; there is no fallback to a system Node. See

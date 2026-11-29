@@ -85,7 +85,8 @@ def task_check() -> dict[str, Any]:
     The web app's counterparts run inside the matching Python task: ``format_check``, ``lint``,
     ``type_check``, ``deadcode``, ``audit`` and ``test`` each depend on their ``web_*`` task.
     ``web_install`` and ``web_build`` are listed here because no Python task has them as a
-    counterpart; ``web_build`` also checks the build against the proxy's CSP.
+    counterpart; ``web_build`` also checks the build against the proxy's CSP. ``web_e2e`` runs the
+    browser smoke test on that build and fails, naming ``web_browsers``, when Chromium is missing.
 
     ``env_check`` runs first (#1033): it warns, without failing, when the
     environment has drifted from ``uv.lock``, replacing the
@@ -108,6 +109,7 @@ def task_check() -> dict[str, Any]:
             "test",
             "web_install",
             "web_build",
+            "web_e2e",
         ],
         "title": title_with_actions,
     }

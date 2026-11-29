@@ -57,6 +57,14 @@ jobs:
           print("uv runs Python " + v + ", requested " + want);
           sys.exit(0 if v == want else 1)'
 
+      # `doit check` runs the browser smoke test, which needs Chromium and the web dependencies.
+      - name: Install web dependencies
+        run: uv run doit web_install
+
+      - name: Install Chromium
+        working-directory: src/web
+        run: npx --no playwright install --with-deps chromium
+
       # --continue runs every task after a failure, so a second failure is not
       # hidden behind the first. The log feeds the failing-task list below (#952).
       - name: Run doit check

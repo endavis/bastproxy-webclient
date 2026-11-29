@@ -407,3 +407,33 @@ describe("other errors", () => {
     expect(get(conn.state).message).toBe("view_only: this session is view only");
   });
 });
+
+describe("view-only", () => {
+  it("starts false", () => {
+    const { conn } = opened();
+    expect(get(conn.state).viewOnly).toBe(false);
+  });
+
+  it("is set by a view_only error", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "error", code: "view_only", message: "no" });
+    expect(get(conn.state).viewOnly).toBe(true);
+  });
+
+  it("is set by a view_only error that rejects a call", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.call("x");
+    socket.receive({ type: "error", code: "view_only", message: "no", for: "call", id: 1 });
+    await expect(promise).rejects.toMatchObject({ reason: "view_only" });
+    expect(get(conn.state).viewOnly).toBe(true);
+  });
+
+  it("is cleared by the hello of a reconnect", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "error", code: "view_only", message: "no" });
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(60000);
+    last().hello();
+    expect(get(conn.state).viewOnly).toBe(false);
+  });
+});

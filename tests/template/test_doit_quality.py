@@ -203,6 +203,7 @@ class TestTaskCheck:
             "audit",
             "web_install",
             "web_build",
+            "web_e2e",
             "spell_check",
             "wheel_check",
             "docs_build",

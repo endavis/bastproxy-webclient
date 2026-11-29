@@ -54,6 +54,7 @@ def task_cleanup() -> dict[str, Any]:
             "build",
             "dist",
             "src/web/dist",
+            "src/web/test-results",
             ".eggs",
             "__pycache__",
             ".pytest_cache",

@@ -166,7 +166,7 @@ ignore_missing_imports = true
 # `doit pr_merge` can remove it. A name is one path part: `node_modules` matches
 # src/web/node_modules (a name holding `/` is rejected, ADR-9031).
 [tool.pyproject-template.worktree]
-rebuildable = [".cache", "node_modules"]
+rebuildable = [".cache", "node_modules", "test-results"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

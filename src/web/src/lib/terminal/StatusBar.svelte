@@ -1,0 +1,50 @@
+<script lang="ts">
+  import type { ConnectionState } from "../protocol";
+
+  let { state, helloSeen }: { state: ConnectionState; helloSeen: boolean } = $props();
+
+  const text = $derived.by((): string => {
+    switch (state.status) {
+      case "connecting":
+        return "Connecting";
+      case "open":
+        return state.proxy === null ? "Connected" : `Connected to proxy ${state.proxy}`;
+      case "reconnecting":
+        return state.retryInMs === null
+          ? "Reconnecting"
+          : `Reconnecting in ${Math.ceil(state.retryInMs / 1000)} s`;
+      case "update-client":
+        return "Update the web client";
+      case "session-ended":
+        return "Session ended";
+      case "closed":
+        return "Disconnected";
+    }
+  });
+
+  const needsLogin = $derived(
+    state.status === "session-ended" || (state.status === "reconnecting" && !helloSeen),
+  );
+</script>
+
+<div class="status" role="status">
+  <span class="state">{text}</span>
+  {#if state.message !== null}
+    <span class="message">{state.message}</span>
+  {/if}
+  {#if needsLogin}
+    <span class="login">
+      Not logged in? Run <code>#bp.core.web.login</code> in the proxy and open the link it replies with.
+    </span>
+  {/if}
+</div>
+
+<style>
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.85rem;
+  }
+</style>

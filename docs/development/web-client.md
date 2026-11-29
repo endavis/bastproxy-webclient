@@ -58,10 +58,11 @@ Each web check is the counterpart of a Python one, and runs inside the matching 
 | pip-licenses | `scripts/check-licenses.mjs` with an allowlist | `web_licenses` |
 | cyclonedx-bom | `@cyclonedx/cyclonedx-npm`, to `tmp/sbom-web.json` | `web_sbom` |
 | `wheel_check` | `vite build`, then a CSP check of the output | `web_build` |
+| (none) | Playwright smoke test in Chromium against the built app | `web_e2e` |
 
 `doit format_check`, `lint`, `type_check`, `deadcode`, `audit`, `licenses`, `sbom` and `test` depend
-on their web task, so `doit check` runs them all. `doit check` also lists `web_install` and
-`web_build`, which no Python task covers. The tool commands live in the `scripts` of
+on their web task, so `doit check` runs them all. `doit check` also lists `web_install`,
+`web_build` and `web_e2e`, which no Python task covers. The tool commands live in the `scripts` of
 `src/web/package.json`; each task is `npm --prefix "src/web" run <script>`. See the
 [Doit Tasks Reference](doit-tasks-reference.md#web-tasks).
 
@@ -113,7 +114,7 @@ app, plant one violation (a lint error, an unformatted file, a type error, `inne
 a file under the coverage threshold, an unused export) and run the real npm script; a clean copy is
 the control. They need `src/web/node_modules` and skip without it. The CI `coverage` job installs it.
 
-Component tests use Svelte 5 `mount` in jsdom, without `@testing-library/svelte`.
+Component tests use Svelte 5 `mount` in jsdom, without `@testing-library/svelte`. Vitest includes only `src/**/*.test.ts` and `scripts/**/*.test.mjs`; the browser test in `e2e/` is Playwright's.
 
 ## Socket protocol client
 
@@ -163,3 +164,48 @@ BASTPROXY_CORE_DIR=/path/to/bastproxy uv run doit web_test
 To re-vendor: copy [core's schema](https://github.com/endavis/bastproxy/blob/main/src/bastproxy/plugins/core/web/schema/socket-v1.schema.json)
 over the copy, update `commit` and `sha256` in the source file, then update `types.ts` until the schema tests
 pass.
+
+## Terminal view
+
+`App.svelte` is the terminal view on the protocol client: a status bar, the output panel and the input
+line. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location) })` and
+passes it to `App` as the required `connection` prop; `App` calls `connect()` when it mounts and
+`close()` when it unmounts. Tests give it a connection on a fake socket.
+
+| File (`src/lib/terminal/`) | Holds |
+| :--- | :--- |
+| `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom, a "Jump to newest" button after scrolling up, and the character-grid measurement |
+| `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
+| `StatusBar.svelte` | The connection status, the connection message and the login notice |
+| `palette.ts`, `colours.css` | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ |
+| `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize` |
+
+- **Colours.** A span gets CSS classes (`fg-N`, `bg-N`, `bold`) from `colours.css`. There are no inline
+  styles and no `{@html}`: span text goes in only through `{span.text}`, so `<b>` in MUD output stays
+  literal text. The proxy already sends spans, so nothing parses ANSI.
+- **View only.** `ConnectionState.viewOnly` is true after any `view_only` error, including one that
+  rejects a call, and false after a `hello`. The input is disabled with a notice while it is true.
+- **Login.** Without a session `/ws` answers 401, which the page sees as a close before any `hello`; an
+  ended session closes with 4001. The status bar then tells the user to run `#bp.core.web.login` and
+  open the link it replies with. It does so on `session-ended`, and on `reconnecting` when no `hello`
+  has arrived since the page loaded.
+- **Window size.** The client sends `cols` and `rows` when the status becomes `open` and when the
+  window resizes, measured from a hidden 10-character span in the output font. A size equal to the last
+  one sent is not sent again; the record clears when the status leaves `open`, so a reconnect sends it.
+
+## Browser smoke test
+
+`e2e/smoke.spec.ts` is a Playwright test in Chromium against `vite preview` of `dist/` (so it tests
+what the proxy serves). `vite.config.ts` gives the preview the proxy's `/webclient/` CSP
+(`style-src 'self'`), and `page.routeWebSocket` mocks `/ws`, so no WebSocket server is needed. The test
+checks coloured output, that `<b>world</b>` stays literal, the `.prompt` line, that typing `look` sends
+`{"v":1,"type":"input","text":"look"}`, that `cols` is sent and gets smaller when the viewport narrows,
+and that no `pageerror` or console error (including a CSP violation) occurs.
+
+`web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
+`uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system
+libraries it needs (on Linux, install those with your package manager, or in CI use
+`npx --no playwright install --with-deps chromium`). `web_browsers` is not part of `check`, so nothing
+downloads silently. Without Chromium `web_e2e` fails with a message naming `uv run doit web_browsers`
+(`e2e/global-setup.ts`); it never skips. Playwright's output goes to `src/web/test-results/`, which
+`doit cleanup` removes.
