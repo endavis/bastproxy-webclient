@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { focusInput, hasSelection, isTypingKey, takesKeys, takesText } from "./focus";
+import {
+  focusInput,
+  hasSelection,
+  isTypingKey,
+  keepFocus,
+  ownsFocus,
+  takesKeys,
+  takesText,
+} from "./focus";
 
 function key(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
   return new KeyboardEvent("keydown", { key, ...init });
@@ -81,5 +89,71 @@ describe("focusInput", () => {
     expect(() => {
       focusInput();
     }).not.toThrow();
+  });
+});
+
+describe("ownsFocus", () => {
+  it("is true inside a data-owns-focus region and false elsewhere", () => {
+    const region = document.createElement("nav");
+    region.setAttribute("data-owns-focus", "");
+    const inside = document.createElement("button");
+    region.append(inside);
+    document.body.append(region);
+    expect(ownsFocus(inside)).toBe(true);
+    expect(ownsFocus(document.createElement("div"))).toBe(false);
+    expect(ownsFocus(null)).toBe(false);
+  });
+});
+
+describe("with an overlay open", () => {
+  function setup(): { input: HTMLInputElement; stop: () => void } {
+    const input = document.createElement("input");
+    document.body.append(input);
+    const cleanup = keepFocus(input);
+    input.blur();
+    return {
+      input,
+      stop: () => {
+        if (typeof cleanup === "function") cleanup();
+      },
+    };
+  }
+
+  it("focusInput leaves the focus alone while a menu is open", () => {
+    const { input, stop } = setup();
+    const menu = document.createElement("ul");
+    menu.setAttribute("role", "menu");
+    document.body.append(menu);
+    focusInput();
+    expect(document.activeElement).not.toBe(input);
+    menu.remove();
+    focusInput();
+    expect(document.activeElement).toBe(input);
+    stop();
+  });
+
+  it("focusInput leaves the focus alone while a dialog is open", () => {
+    const { input, stop } = setup();
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    focusInput();
+    expect(document.activeElement).not.toBe(input);
+    stop();
+  });
+
+  it("a click or a typed key inside an owning region does not move the focus", () => {
+    const { input, stop } = setup();
+    const region = document.createElement("nav");
+    region.setAttribute("data-owns-focus", "");
+    const inside = document.createElement("div");
+    region.append(inside);
+    document.body.append(region);
+    inside.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
+    inside.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    expect(document.activeElement).not.toBe(input);
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
+    expect(document.activeElement).toBe(input);
+    stop();
   });
 });

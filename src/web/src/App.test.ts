@@ -208,3 +208,80 @@ describe("App", () => {
     expect(document.activeElement).toBe(input);
   });
 });
+
+describe("App menu bar and About dialog", () => {
+  beforeEach(() => {
+    // jsdom has no showModal or close on a dialog.
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement): void {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  function help(): HTMLButtonElement {
+    const found = target.querySelector<HTMLButtonElement>("header button[aria-haspopup]");
+    if (!found) throw new Error("no Help button");
+    return found;
+  }
+
+  async function openAbout(): Promise<void> {
+    help().click();
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    target.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
+    flushSync();
+  }
+
+  it("has a Help menu in a menu bar and the status line after the input", () => {
+    render(makeConnection());
+    last().hello();
+    expect(target.querySelector('nav[aria-label="Menu bar"]')).not.toBeNull();
+    expect(help().textContent.trim()).toBe("Help");
+    const input = target.querySelector(".input-line");
+    const status = target.querySelector(".status");
+    expect(input?.nextElementSibling).toBe(status);
+  });
+
+  it("opens About with the proxy version from the hello", async () => {
+    render(makeConnection());
+    last().hello();
+    await openAbout();
+    const dialog = target.querySelector("dialog");
+    expect(dialog?.hasAttribute("open")).toBe(true);
+    expect(dialog?.textContent).toContain("9.9");
+  });
+
+  it("says not connected before any hello", async () => {
+    render(makeConnection());
+    await openAbout();
+    expect(target.querySelector("dialog")?.textContent).toContain("not connected");
+  });
+
+  it("returns the focus to the input when About closes", async () => {
+    render(makeConnection());
+    last().hello();
+    await openAbout();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
+    flushSync();
+    expect(target.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(target.querySelector("input"));
+  });
+
+  it("returns the focus to Help when About closes in a view-only session", async () => {
+    render(makeConnection());
+    last().hello();
+    last().receive({ type: "error", code: "view_only", message: "no" });
+    await openAbout();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
+    flushSync();
+    expect(document.activeElement).toBe(help());
+  });
+});

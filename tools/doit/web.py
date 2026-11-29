@@ -9,6 +9,7 @@ live in one place and the same ones run from ``npm`` and from ``doit``. Every ta
 Commands use double quotes only, because ``cmd.exe`` does not read single quotes.
 """
 
+import contextlib
 import os
 import platform
 import re
@@ -229,9 +230,16 @@ def _provide_node() -> bool:
     return True
 
 
-def _npm_run(script: str) -> CmdAction:
-    """Return the action running the npm script ``script`` in ``src/web/`` with the pinned Node."""
-    return CmdAction(f'npm --prefix "{WEB_DIR}" run {script}', env=_node_env())
+def _npm_run(script: str, env: dict[str, str] | None = None) -> CmdAction:
+    """Return the action running the npm script ``script`` in ``src/web/`` with the pinned Node.
+
+    Args:
+        script: The npm script name.
+        env: The environment to run it in; the pinned-Node environment when omitted.
+    """
+    return CmdAction(
+        f'npm --prefix "{WEB_DIR}" run {script}', env=_node_env() if env is None else env
+    )
 
 
 def _web_task(script: str) -> dict[str, Any]:
@@ -319,6 +327,42 @@ def _check_build_output() -> None:
     console.print("[bold green]✓ web build fits the CSP.[/bold green]")
 
 
+def _build_env() -> dict[str, str]:
+    """Return the npm environment for the build, with the client version in it.
+
+    ``BASTPROXY_WEBCLIENT_VERSION`` carries the installed package version, which ``vite.config.ts``
+    bakes into the bundle. It is left out when the package is not installed, so the bundle says
+    ``dev``.
+    """
+    env = _node_env()
+    with contextlib.suppress(metadata.PackageNotFoundError):
+        env["BASTPROXY_WEBCLIENT_VERSION"] = _project_version()
+    return env
+
+
+def _bundle_version_failures(dist: Path, version: str) -> list[str]:
+    """Return a failure when no script under ``dist/assets`` holds the string ``version``."""
+    scripts = sorted((dist / "assets").glob("*.js"))
+    if any(version in path.read_text(encoding="utf-8") for path in scripts):
+        return []
+    return [f"no script in {dist / 'assets'} holds the client version {version!r}"]
+
+
+def _check_build_version() -> None:
+    """Exit non-zero when the built bundle does not carry the version the build was given."""
+    version = _build_env().get("BASTPROXY_WEBCLIENT_VERSION")
+    if version is None:
+        return
+    failures = _bundle_version_failures(Path(WEB_DIR) / "dist", version)
+    console = Console()
+    if failures:
+        console.print("[bold red]web_build output lacks the client version:[/bold red]")
+        for failure in failures:
+            console.print("[red]-[/red]", verbatim(failure))
+        sys.exit(1)
+    console.print("[bold green]✓ web build carries the client version.[/bold green]")
+
+
 def task_web_node() -> dict[str, Any]:
     """Download the Node version in ``.nvmrc`` into ``.cache/node/`` (cached by version)."""
     return {
@@ -401,7 +445,11 @@ def task_web_sbom() -> dict[str, Any]:
 def task_web_build() -> dict[str, Any]:
     """Build the web app into ``src/web/dist`` and check the output fits the proxy's CSP."""
     task = _web_task("build")
-    task["actions"] = [*task["actions"], _check_build_output]
+    task["actions"] = [
+        _npm_run("build", env=_build_env()),
+        _check_build_version,
+        _check_build_output,
+    ]
     return task
 
 

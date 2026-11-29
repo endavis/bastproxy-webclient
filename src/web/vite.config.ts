@@ -6,6 +6,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   base: "./",
   plugins: [svelte()],
+  // `doit web_build` sets the version; a plain `npm run build` or a test run shows "dev".
+  define: {
+    __CLIENT_VERSION__: JSON.stringify(process.env["BASTPROXY_WEBCLIENT_VERSION"] || "dev"),
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,

@@ -3,6 +3,8 @@
 
   import type { Connection, ConnectionState } from "./lib/protocol";
   import type { OutputLine } from "./lib/protocol/types";
+  import AboutDialog from "./lib/menu/AboutDialog.svelte";
+  import Menu from "./lib/menu/Menu.svelte";
   import { focusInput } from "./lib/terminal/focus";
   import InputLine from "./lib/terminal/InputLine.svelte";
   import OutputPanel from "./lib/terminal/OutputPanel.svelte";
@@ -17,6 +19,24 @@
   let helloSeen = $state(false);
   let size: GridSize | null = $state(null);
   let sent: GridSize | null = null;
+  let aboutOpen = $state(false);
+  let help: Menu | undefined = $state();
+
+  const helpItems = [
+    {
+      label: "About",
+      select: () => {
+        aboutOpen = true;
+      },
+    },
+  ];
+
+  function closeAbout(): void {
+    aboutOpen = false;
+    focusInput();
+    // A view-only session has no input to focus: the Help button is where the user was.
+    if (document.activeElement !== document.getElementById("mud-input")) help?.focusButton();
+  }
 
   $effect(() => {
     connection.connect();
@@ -55,10 +75,12 @@
 </script>
 
 <main>
-  <header><h1>{title}</h1></header>
-  {#if connState}
-    <StatusBar state={connState} {helloSeen} />
-  {/if}
+  <header>
+    <h1 class="visually-hidden">{title}</h1>
+    <nav aria-label="Menu bar" data-owns-focus>
+      <Menu bind:this={help} label="Help" items={helpItems} />
+    </nav>
+  </header>
   <OutputPanel
     {lines}
     onsize={(value: GridSize) => {
@@ -69,6 +91,12 @@
     send={(text: string) => connection.sendInput(text)}
     viewOnly={connState?.viewOnly ?? false}
   />
+  {#if connState}
+    <StatusBar state={connState} {helloSeen} />
+  {/if}
+  {#if aboutOpen}
+    <AboutDialog proxy={connState?.proxy ?? null} onclose={closeAbout} />
+  {/if}
 </main>
 
 <style>
@@ -85,9 +113,14 @@
     flex-direction: column;
     height: 100%;
   }
-  h1 {
-    margin: 0;
-    padding: 0.25rem 0.5rem;
-    font-size: 1rem;
+  header {
+    padding: 0.125rem 0.5rem;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 </style>

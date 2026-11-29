@@ -12,6 +12,31 @@ const states: Record<string, (page: Page) => Promise<void>> = {
     await page.goto("/");
     await expect(page.getByRole("log")).toContainText("line 199");
   },
+  "the Help menu is open": async (page) => {
+    await page.routeWebSocket(/\/ws$/, (ws) => {
+      ws.send(hello());
+      for (let index = 0; index < 200; index += 1) {
+        ws.send(output(`line ${index}`, { record: `r${index}` }));
+      }
+    });
+    await page.goto("/");
+    await expect(page.getByRole("log")).toContainText("line 199");
+    await page.getByRole("button", { name: "Help" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+  },
+  "the About dialog is open": async (page) => {
+    await page.routeWebSocket(/\/ws$/, (ws) => {
+      ws.send(hello());
+      for (let index = 0; index < 200; index += 1) {
+        ws.send(output(`line ${index}`, { record: `r${index}` }));
+      }
+    });
+    await page.goto("/");
+    await expect(page.getByRole("log")).toContainText("line 199");
+    await page.getByRole("button", { name: "Help" }).click();
+    await page.getByRole("menuitem", { name: "About" }).click();
+    await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
+  },
   "not logged in": async (page) => {
     await page.routeWebSocket(/\/ws$/, (ws) => {
       ws.close({ code: 4001 });
@@ -54,10 +79,13 @@ for (const size of sizes) {
         expect(input.y).toBeGreaterThanOrEqual(0);
         expect(input.x).toBeGreaterThanOrEqual(0);
         expect(input.x + input.width).toBeLessThanOrEqual(page_.innerWidth);
-        expect(Math.abs(input.y + input.height - page_.innerHeight)).toBeLessThanOrEqual(1);
+        const status = await page.locator("div.status").boundingBox();
+        expect(status).not.toBeNull();
+        if (status === null) return;
+        expect(Math.abs(status.y - (input.y + input.height))).toBeLessThanOrEqual(1);
+        expect(Math.abs(status.y + status.height - page_.innerHeight)).toBeLessThanOrEqual(1);
 
-        const above = (await page.locator("div.status").count()) > 0 ? "div.status" : "header";
-        const bar = await page.locator(above).boundingBox();
+        const bar = await page.locator("header").boundingBox();
         const log = await page.getByRole("log").boundingBox();
         expect(bar).not.toBeNull();
         expect(log).not.toBeNull();
