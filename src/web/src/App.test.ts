@@ -372,7 +372,7 @@ describe("App data windows", () => {
     render(makeConnection());
     helloWith(last(), topics);
     await toggle(1);
-    target.querySelector<HTMLButtonElement>("section .title button")?.click();
+    target.querySelector<HTMLButtonElement>('section button[aria-label^="Close "]')?.click();
     await tick();
     flushSync();
     expect(target.querySelector("section")).toBeNull();
@@ -517,15 +517,27 @@ describe("App data windows", () => {
       expect(section()).toBeNull();
     });
 
-    it("turning Auto off, then closing, keeps the window closed on an update, and remembers it", async () => {
+    async function autoItem(): Promise<HTMLButtonElement> {
+      target.querySelector<HTMLButtonElement>("section button[aria-haspopup]")?.click();
+      await tick();
+      flushSync();
+      const item = target.querySelector<HTMLButtonElement>("section [role='menuitemcheckbox']");
+      if (!item) throw new Error("no Auto item");
+      return item;
+    }
+
+    it("turning Auto off in the window menu, then closing, keeps the window closed on an update, and remembers it", async () => {
       render(makeConnection());
       helloWith(last(), list, quest);
       last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
-      const auto = target.querySelector<HTMLButtonElement>("section button[aria-pressed]");
-      expect(auto?.getAttribute("aria-pressed")).toBe("true");
-      auto?.click();
+      const auto = await autoItem();
+      expect(auto.getAttribute("aria-checked")).toBe("true");
+      auto.click();
+      await tick();
       flushSync();
-      expect(auto?.getAttribute("aria-pressed")).toBe("false");
+      expect((await autoItem()).getAttribute("aria-checked")).toBe("false");
+      target.querySelector<HTMLButtonElement>("section button[aria-haspopup]")?.click();
+      flushSync();
       target.querySelector<HTMLButtonElement>('button[aria-label="Close Test quest"]')?.click();
       await tick();
       flushSync();
@@ -552,9 +564,7 @@ describe("App data windows", () => {
         open: true,
         autoOpen: false,
       });
-      expect(
-        target.querySelector("section button[aria-pressed]")?.getAttribute("aria-pressed"),
-      ).toBe("false");
+      expect((await autoItem()).getAttribute("aria-checked")).toBe("false");
     });
 
     it("a saved autoOpen of false suppresses opening in a fresh render", () => {
@@ -578,6 +588,140 @@ describe("App data windows", () => {
       helloWith(last(), list, quest);
       last().receive({ type: "update", topic: "test.quest", data: { hp: 3 } });
       expect(section()?.style.left).toBe("20px");
+    });
+
+    describe("hiding on empty data", () => {
+      const open = (): void => {
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+      };
+      const saved = (): unknown => JSON.parse(localStorage.getItem(key("test.quest")) ?? "{}");
+
+      it.each([[null], [[]], [{}]])(
+        "an update of %j hides the window and the next data reopens it",
+        async (data) => {
+          render(makeConnection());
+          helloWith(last(), list, quest);
+          open();
+          expect(section()).not.toBeNull();
+          last().receive({ type: "update", topic: "test.quest", data });
+          await tick();
+          flushSync();
+          expect(section()).toBeNull();
+          expect(saved()).toMatchObject({ open: false });
+          expect(sentOf("unsubscribe").filter((m) => m["topic"] === "test.quest")).toEqual([]);
+          open();
+          expect(section()).not.toBeNull();
+          expect(saved()).toMatchObject({ open: true });
+        },
+      );
+
+      it("an empty snapshot hides a window restored as open", async () => {
+        localStorage.setItem(
+          key("test.quest"),
+          JSON.stringify({ open: true, x: 5, y: 6, width: 250, height: 150 }),
+        );
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        expect(section()).not.toBeNull();
+        last().receive({ type: "snapshot", topic: "test.quest", data: null });
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+        expect(saved()).toMatchObject({ open: false });
+      });
+
+      it("a non-empty snapshot keeps a restored window open", async () => {
+        localStorage.setItem(
+          key("test.quest"),
+          JSON.stringify({ open: true, x: 5, y: 6, width: 250, height: 150 }),
+        );
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        last().receive({ type: "snapshot", topic: "test.quest", data: { hp: 1 } });
+        await tick();
+        flushSync();
+        expect(section()).not.toBeNull();
+      });
+
+      it("a hand-opened empty window stays until the next change, then hides on empty data", async () => {
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        last().receive({ type: "snapshot", topic: "test.quest", data: null });
+        await toggle(0);
+        last().receive({ type: "snapshot", topic: "test.quest", data: null });
+        await tick();
+        flushSync();
+        expect(section()).not.toBeNull();
+        last().receive({ type: "update", topic: "test.quest", data: null });
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+      });
+
+      it("closing a hand-opened window releases the hold", async () => {
+        localStorage.setItem(
+          key("test.quest"),
+          JSON.stringify({ open: false, x: 5, y: 6, width: 250, height: 150 }),
+        );
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        await toggle(0);
+        await toggle(0);
+        expect(section()).toBeNull();
+        await toggle(0);
+        expect(section()).not.toBeNull();
+      });
+
+      it("with Auto off, an empty update does not hide an open window", async () => {
+        localStorage.setItem(
+          key("test.quest"),
+          JSON.stringify({ open: true, x: 5, y: 6, width: 250, height: 150, autoOpen: false }),
+        );
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        last().receive({ type: "update", topic: "test.quest", data: null });
+        last().receive({ type: "snapshot", topic: "test.quest", data: null });
+        await tick();
+        flushSync();
+        expect(section()).not.toBeNull();
+      });
+
+      it("without open_on_change an empty update does not hide an open window", async () => {
+        render(makeConnection());
+        helloWith(last(), list, { "test.quest": { title: "Q", open_on_change: false } });
+        await toggle(0);
+        last().receive({ type: "update", topic: "test.quest", data: null });
+        await tick();
+        flushSync();
+        expect(section()).not.toBeNull();
+      });
+
+      it("returns the focus to the input when the hidden window held it", async () => {
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        open();
+        target.querySelector<HTMLElement>("section .title")?.focus();
+        expect(section()?.contains(document.activeElement)).toBe(true);
+        last().receive({ type: "update", topic: "test.quest", data: null });
+        await tick();
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+        expect(document.activeElement).toBe(input());
+      });
+
+      it("leaves the focus alone when the hidden window did not hold it", async () => {
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        open();
+        const other = target.querySelector<HTMLButtonElement>("nav button[aria-haspopup]");
+        other?.focus();
+        last().receive({ type: "update", topic: "test.quest", data: null });
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+        expect(document.activeElement).toBe(other);
+      });
     });
 
     it("stops watching on unmount", () => {

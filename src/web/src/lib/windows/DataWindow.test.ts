@@ -121,7 +121,7 @@ describe("DataWindow", () => {
 
   it("closes with the close button", async () => {
     render();
-    target.querySelector<HTMLButtonElement>("button")?.click();
+    target.querySelector<HTMLButtonElement>('button[aria-label="Close test.alpha"]')?.click();
     await tick();
     expect(onclose).toHaveBeenCalled();
   });
@@ -198,8 +198,17 @@ describe("DataWindow with hints", () => {
     open_on_change: true,
   };
 
-  function autoButton(): HTMLButtonElement | null {
-    return target.querySelector<HTMLButtonElement>("button[aria-pressed]");
+  function menuButton(): HTMLButtonElement | null {
+    return target.querySelector<HTMLButtonElement>("button[aria-haspopup]");
+  }
+
+  async function openMenu(): Promise<HTMLButtonElement> {
+    menuButton()?.click();
+    await tick();
+    flushSync();
+    const item = target.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]');
+    if (!item) throw new Error("no Auto item");
+    return item;
   }
 
   it("uses the hinted title for the region, the bar, the group and the close button", () => {
@@ -230,28 +239,41 @@ describe("DataWindow with hints", () => {
     expect(target.querySelector("dt")?.textContent).toBe("hp");
   });
 
-  it("has no Auto button without open_on_change or without hints", () => {
+  it("has a window menu labelled by the title, and no pressed Auto button", () => {
+    render({ hints });
+    expect(menuButton()?.getAttribute("aria-label")).toBe("Menu for Test alpha");
+    expect(menuButton()?.textContent.trim()).toBe("Menu \u25be");
+    expect(target.querySelector("button[aria-pressed]")).toBeNull();
+    expect(section().getAttribute("data-window")).toBe("test.alpha");
+  });
+
+  it("disables the Auto item without open_on_change or without hints", async () => {
     render({ hints: { title: "T" } });
-    expect(autoButton()).toBeNull();
+    expect((await openMenu()).getAttribute("aria-disabled")).toBe("true");
     void unmount(app as ReturnType<typeof mount>);
     app = undefined;
     render();
-    expect(autoButton()).toBeNull();
+    expect((await openMenu()).getAttribute("aria-disabled")).toBe("true");
     expect(section().getAttribute("aria-label")).toBe("test.alpha");
   });
 
-  it("shows Auto as pressed by autoOpen, labelled by the title", () => {
+  it("checks the Auto item by autoOpen", async () => {
     render({ hints, autoOpen: true });
-    expect(autoButton()?.getAttribute("aria-pressed")).toBe("true");
-    expect(autoButton()?.getAttribute("aria-label")).toBe("Auto: open Test alpha on change");
-    expect(autoButton()?.textContent.trim()).toBe("Auto");
+    expect((await openMenu()).getAttribute("aria-checked")).toBe("true");
     void unmount(app as ReturnType<typeof mount>);
     app = undefined;
     render({ hints, autoOpen: false });
-    expect(autoButton()?.getAttribute("aria-pressed")).toBe("false");
+    expect((await openMenu()).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("calls ontoggleauto, refocuses the input and does not start a drag", () => {
+  it("does not toggle a disabled Auto item", async () => {
+    const ontoggleauto = vi.fn();
+    render({ hints: { title: "T" }, ontoggleauto });
+    (await openMenu()).click();
+    expect(ontoggleauto).not.toHaveBeenCalled();
+  });
+
+  it("calls ontoggleauto, refocuses the input and does not start a drag", async () => {
     const lineHost = document.createElement("div");
     document.body.append(lineHost);
     const line = mount(InputLine, {
@@ -262,13 +284,21 @@ describe("DataWindow with hints", () => {
     const input = lineHost.querySelector("input");
     const ontoggleauto = vi.fn();
     render({ hints, ontoggleauto });
-    const button = autoButton();
+    const button = menuButton();
     button?.focus();
     pointer(button as Element, "pointerdown", 150, 110);
     pointer(button as Element, "pointermove", 250, 210);
     pointer(button as Element, "pointerup", 250, 210);
     expect(onmove).not.toHaveBeenCalled();
-    button?.click();
+    const item = await openMenu();
+    pointer(item, "pointerdown", 150, 110);
+    pointer(item, "pointermove", 250, 210);
+    pointer(item, "pointerup", 250, 210);
+    expect(onmove).not.toHaveBeenCalled();
+    item.click();
+    await tick();
+    await tick();
+    flushSync();
     expect(ontoggleauto).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(input);
     void unmount(line);

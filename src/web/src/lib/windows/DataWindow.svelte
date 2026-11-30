@@ -4,6 +4,7 @@
 
   import type { ProviderHints } from "../protocol/hints";
   import type { TopicState } from "../protocol/stores";
+  import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
   import DataView from "./DataView.svelte";
   import HintedView from "./HintedView.svelte";
@@ -146,8 +147,21 @@
     onmove(current);
   }
 
-  function toggleAuto(): void {
+  const options = $derived([
+    {
+      label: "Auto open/hide",
+      checked: hints?.open_on_change === true && autoOpen,
+      disabled: hints?.open_on_change !== true,
+      select: () => {
+        void toggleAuto();
+      },
+    },
+  ]);
+
+  // The menu is still in the DOM until the next tick; focusInput refuses while it is.
+  async function toggleAuto(): Promise<void> {
     ontoggleauto();
+    await tick();
     focusInput();
   }
 
@@ -158,7 +172,7 @@
   }
 </script>
 
-<section bind:this={element} class="window" data-owns-focus aria-label={title}>
+<section bind:this={element} class="window" data-owns-focus data-window={topic} aria-label={title}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
   <div
     class="title"
@@ -167,9 +181,11 @@
     aria-label="{title} window: arrows move, Shift and arrows resize, Escape returns to the input"
     {onkeydown}
     onpointerdown={(event) => {
-      if (event.target === event.currentTarget || !(event.target instanceof HTMLButtonElement)) {
-        begin("move", event);
-      }
+      const onControl =
+        event.target instanceof Element &&
+        (event.target.closest('[role="menu"]') !== null ||
+          event.target instanceof HTMLButtonElement);
+      if (!onControl) begin("move", event);
     }}
     onpointermove={track}
     onpointerup={end}
@@ -177,16 +193,7 @@
   >
     <span class="name">{title}</span>
     <span class="buttons">
-      {#if hints?.open_on_change === true}
-        <button
-          type="button"
-          aria-pressed={autoOpen}
-          aria-label="Auto: open {title} on change"
-          onclick={toggleAuto}
-        >
-          Auto
-        </button>
-      {/if}
+      <Menu label="Menu ▾" name="Menu for {title}" align="end" items={options} />
       <button
         type="button"
         aria-label="Close {title}"
@@ -256,9 +263,6 @@
   .buttons {
     display: flex;
     gap: 0.25rem;
-  }
-  .title button[aria-pressed="true"] {
-    background: #3a4560;
   }
   .title button {
     font: inherit;

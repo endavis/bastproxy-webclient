@@ -141,3 +141,47 @@ test("axe finds nothing with a hinted data window open", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Test quest" })).toContainText("Time left");
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with a window menu open, closed and with Auto off", async ({ page }) => {
+  // The open list covers part of the window body, and axe cannot judge the contrast of text a
+  // popup covers, so the window has no data text (null, and no empty text in the hints).
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, null));
+      }
+    });
+    ws.send(
+      hello("9.9", ["test.quest"], {
+        "test.quest": {
+          title: "Test quest",
+          fields: [
+            { name: "target", label: "Target" },
+            { name: "ends", label: "Time left" },
+          ],
+          countdown: ["ends"],
+          open_on_change: true,
+        },
+      }),
+    );
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Test quest" }).click();
+  await expect(page.getByRole("region", { name: "Test quest" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Menu for Test quest" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+
+  await page.getByRole("menuitemcheckbox", { name: "Auto open/hide" }).click();
+  await page.getByRole("button", { name: "Menu for Test quest" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  expect(await violations(page)).toEqual([]);
+});

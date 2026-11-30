@@ -5,7 +5,19 @@
 
   type Item = { label: string; select: () => void; checked?: boolean; disabled?: boolean };
 
-  let { label, items }: { label: string; items: readonly Item[] } = $props();
+  let {
+    label,
+    items,
+    name,
+    align = "start",
+  }: {
+    label: string;
+    items: readonly Item[];
+    /** Accessible name for the button when the label alone does not say what it opens. */
+    name?: string;
+    /** Which edge of the button the list lines up with. */
+    align?: "start" | "end";
+  } = $props();
 
   const id = $props.id();
   const menuId = `menu-${id}`;
@@ -121,11 +133,12 @@
   }
 </script>
 
-<div class="menu" {onfocusout}>
+<div class="menu" class:end={align === "end"} {onfocusout}>
   <button
     bind:this={button}
     id={buttonId}
     type="button"
+    aria-label={name}
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls={menuId}
@@ -189,6 +202,10 @@
     list-style: none;
     background: #1a1a1a;
     border: 1px solid #888;
+  }
+  .end ul {
+    left: auto;
+    right: 0;
   }
   li button {
     display: block;

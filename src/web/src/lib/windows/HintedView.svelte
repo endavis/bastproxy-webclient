@@ -2,20 +2,11 @@
   import type { FieldHint, ProviderHints } from "../protocol/hints";
   import { formatRemaining, remainingSeconds } from "./countdown";
   import DataView from "./DataView.svelte";
+  import { isEmpty, isRecord } from "./empty";
 
   let { value, hints }: { value: unknown; hints: ProviderHints } = $props();
 
   let now = $state(Date.now());
-
-  function isRecord(item: unknown): item is Record<string, unknown> {
-    return typeof item === "object" && item !== null && !Array.isArray(item);
-  }
-
-  function isEmpty(item: unknown): boolean {
-    if (item === null || item === undefined) return true;
-    if (Array.isArray(item)) return item.length === 0;
-    return isRecord(item) && Object.keys(item).length === 0;
-  }
 
   function endTime(name: string, item: unknown): number | null {
     return (hints.countdown ?? []).includes(name) &&

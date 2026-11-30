@@ -84,10 +84,15 @@ export interface Connection {
   unsubscribe(topic: string): void;
   /**
    * Follow a topic without showing it: onupdate runs on each update that carries data (not on
-   * the snapshot). The returned function stops following. Keeps the topic subscribed on the
-   * proxy, alongside any subscribe of the same topic.
+   * the snapshot), with that data; onsnapshot, when given, runs on each snapshot with its data.
+   * Neither runs for an unavailable message. The returned function stops following. Keeps the
+   * topic subscribed on the proxy, alongside any subscribe of the same topic.
    */
-  watch(topic: string, onupdate: () => void): () => void;
+  watch(
+    topic: string,
+    onupdate: (data: unknown) => void,
+    onsnapshot?: (data: unknown) => void,
+  ): () => void;
 }
 
 /** The socket URL for the page that serves the client: same host, ws or wss. */
@@ -136,7 +141,10 @@ export function createConnection(options: ConnectionOptions): Connection {
   const lines = createLineStore(options.maxLines ?? 5000);
   const topicStates = createTopicStore();
   const wanted = new Set<string>();
-  const watchers = new Map<string, Set<() => void>>();
+  const watchers = new Map<
+    string,
+    Set<{ update: (data: unknown) => void; snapshot: ((data: unknown) => void) | undefined }>
+  >();
   const pending = new Map<CallId, PendingCall>();
 
   let socket: SocketLike | null = null;
@@ -292,8 +300,11 @@ export function createConnection(options: ConnectionOptions): Connection {
             data: message.data,
             unavailable: message.unavailable ?? null,
           });
-          if (message.type === "update" && message.unavailable === undefined) {
-            for (const listener of [...(watchers.get(message.topic) ?? [])]) listener();
+          if (message.unavailable === undefined) {
+            for (const listener of [...(watchers.get(message.topic) ?? [])]) {
+              if (message.type === "update") listener.update(message.data);
+              else listener.snapshot?.(message.data);
+            }
           }
         }
         return;
@@ -374,10 +385,22 @@ export function createConnection(options: ConnectionOptions): Connection {
       topicStates.drop(topic);
       send({ v: PROTOCOL_VERSION, type: "unsubscribe", topic });
     },
-    watch(topic: string, onupdate: () => void): () => void {
-      // A fresh function per call, so two watches of one topic stay apart in the set.
-      const listener = (): void => {
-        onupdate();
+    watch(
+      topic: string,
+      onupdate: (data: unknown) => void,
+      onsnapshot?: (data: unknown) => void,
+    ): () => void {
+      // A fresh object per call, so two watches of one topic stay apart in the set.
+      const listener = {
+        update: (data: unknown): void => {
+          onupdate(data);
+        },
+        snapshot:
+          onsnapshot === undefined
+            ? undefined
+            : (data: unknown): void => {
+                onsnapshot(data);
+              },
       };
       let listeners = watchers.get(topic);
       if (listeners === undefined) {
