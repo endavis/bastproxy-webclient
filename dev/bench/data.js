@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796070443138,
+  "lastUpdate": 1796071828187,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1062,6 +1062,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.114510732411323e-7",
             "extra": "mean: 2.211640007589705 usec\nrounds: 47441"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "516da883ba6c28bf3918e8c22155500363e07b35",
+          "message": "feat: movable data windows that show a proxy topic (merges PR #41, addresses #39)\n\nAdd a Window menu listing the topics from hello.topics as checkable\nitems. Selecting one opens a floating window that subscribes to the\ntopic and renders snapshot and update data generically, with waiting and\nunavailable states. Windows drag and resize by mouse and keyboard, stay\ninside the viewport, and keep open state, position and size per topic in\nlocalStorage, read and written defensively. Geometry is written through\nthe CSSOM so the CSP needs no inline styles. Focus stays on the input\nline. A topic_removed closes its window.\n\nAddresses #39\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-30T20:49:42Z",
+          "tree_id": "3a8ff0ac121e23c3d5e86c2aeeca9a297b14d382",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/516da883ba6c28bf3918e8c22155500363e07b35"
+        },
+        "date": 1796071827463,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 7310143.953181044,
+            "unit": "iter/sec",
+            "range": "stddev: 4.2493464727488273e-8",
+            "extra": "mean: 136.79621173052894 nsec\nrounds: 83389"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8291663.205467546,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1954232119322379e-8",
+            "extra": "mean: 120.60306541884107 nsec\nrounds: 84517"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5287235.843913054,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5772086205288842e-8",
+            "extra": "mean: 189.13474441493904 nsec\nrounds: 54072"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2099519.503334007,
+            "unit": "iter/sec",
+            "range": "stddev: 6.620065161099502e-8",
+            "extra": "mean: 476.29945728630486 nsec\nrounds: 184843"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 456604.01529755833,
+            "unit": "iter/sec",
+            "range": "stddev: 2.1408850567070868e-7",
+            "extra": "mean: 2.190081485263162 usec\nrounds: 47022"
           }
         ]
       }
