@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796055996576,
+  "lastUpdate": 1796070443138,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1003,6 +1003,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3145710148379947e-7",
             "extra": "mean: 1.2911357934893837 usec\nrounds: 83057"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d402385caff81c48bd3159c1cbdbc376fe3da902",
+          "message": "feat: give the menu bar its own background colour (merges PR #38, addresses #37)\n\nThe header had no background, so the page's black showed through and\nmatched the output window. Give it #1e2433 and a 1px bottom border, and\nadd an e2e check that the bar's colour differs from the output panel's.\n\nAddresses #37\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-30T20:26:42Z",
+          "tree_id": "e2db077147eb7e1db32d21ff1f2e89653c6bb4f1",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d402385caff81c48bd3159c1cbdbc376fe3da902"
+        },
+        "date": 1796070442329,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8123465.564862841,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2669664483415011e-8",
+            "extra": "mean: 123.1001709818763 nsec\nrounds: 84161"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 7906695.943871488,
+            "unit": "iter/sec",
+            "range": "stddev: 3.5595820975979564e-8",
+            "extra": "mean: 126.47507974239277 nsec\nrounds: 87093"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5231397.234004252,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9923382616913056e-8",
+            "extra": "mean: 191.15352080319335 nsec\nrounds: 53982"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2044933.2392626002,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5302228085098273e-7",
+            "extra": "mean: 489.0135192680415 nsec\nrounds: 199641"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 452153.1517644332,
+            "unit": "iter/sec",
+            "range": "stddev: 3.114510732411323e-7",
+            "extra": "mean: 2.211640007589705 usec\nrounds: 47441"
           }
         ]
       }
