@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795989957848,
+  "lastUpdate": 1796055996576,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -944,6 +944,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2816230806462106e-7",
             "extra": "mean: 1.2788122054787108 usec\nrounds: 84077"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9ede802eb826dc5c5f4dcdd2748127400f5ebca0",
+          "message": "chore: synchronize with pyproject-template c414996 (merges PR #36, addresses #35)\n\nSyncs the following template improvements (dde80f4...c414996; no sync\npoint was recorded, dde80f4 is the commit this project was created from):\n- endavis/pyproject-template#1338 (Dependabot runs Monday 00:01 UTC; the npm ecosystem moves with it)\n- endavis/pyproject-template#1345, #1350 (doit test sizes and divides xdist workers; ADR-9032)\n- endavis/pyproject-template#1346 (doit cleanup removes read-only files on Windows)\n- endavis/pyproject-template#1347 (template-sync: minor bumps in sync, majors via Dependabot)\n- endavis/pyproject-template#1348 (catch a malformed JUnit artifact in doit ci_timings)\n- endavis/pyproject-template#1349 (coverage job may need jobs besides setup)\n- dev-dependency floor bumps; cyclonedx-bom >=9.0.0 matches the lock\n\nKeeps the local web_test dependency of doit test and the src/web cleanup\nentries. Records c414996 as the sync point.\n\nAddresses #35\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sfDPSKXSDeDRHWmsx4\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-30T16:25:50Z",
+          "tree_id": "746482c581ecd54c2d3eaf1929391035609c32bb",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/9ede802eb826dc5c5f4dcdd2748127400f5ebca0"
+        },
+        "date": 1796055996136,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12382916.827889888,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0548142430999815e-8",
+            "extra": "mean: 80.75641740140841 nsec\nrounds: 129300"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13026063.96438142,
+            "unit": "iter/sec",
+            "range": "stddev: 9.182645627160677e-9",
+            "extra": "mean: 76.76916087118937 nsec\nrounds: 136463"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 10007211.470898774,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0742398335793902e-8",
+            "extra": "mean: 99.92793725884832 nsec\nrounds: 103983"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3401799.7569638817,
+            "unit": "iter/sec",
+            "range": "stddev: 4.118568260786255e-8",
+            "extra": "mean: 293.9620411086464 nsec\nrounds: 194138"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 774511.8716734131,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3145710148379947e-7",
+            "extra": "mean: 1.2911357934893837 usec\nrounds: 83057"
           }
         ]
       }
