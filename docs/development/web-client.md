@@ -151,7 +151,8 @@ UI: panels build on it. The protocol is described in the
 | `index.ts` | The public exports |
 
 `createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,
-`close`, `sendInput`, `sendCols`, `call` and `subscribe`/`unsubscribe`. `state.status` is one of:
+`close`, `sendInput`, `sendCols`, `call`, `subscribe`/`unsubscribe` and `watch`. `state.topicHints` holds
+the provider display hints of the last hello (below). `state.status` is one of:
 
 - `connecting`: a socket is open and the proxy's hello has not arrived.
 - `open`: hello arrived. Topics already subscribed are subscribed again.
@@ -167,6 +168,13 @@ and reconnect. A call rejects with a `CallError` whose `reason` is the proxy's r
 proxy removes is not subscribed again; an unknown topic gets an error state; a failed snapshot keeps
 the subscription. Output keeps the newest 5000 lines.
 
+`watch(topic, onupdate)` follows a topic without showing it, so a closed window can react: it
+subscribes on the proxy and calls `onupdate` on each `update` that carries data (not on the snapshot,
+not when `unavailable` is set), and returns a function that stops. It is kept apart from `subscribe`:
+the proxy subscription is the union of both, `unsubscribe` of a watched topic and a stop of a
+subscribed topic send nothing, and after a reconnect a watched topic is subscribed again only if the
+hello lists it. Data of a watched topic is kept, so a window opened by an update starts with it.
+
 ### The vendored schema
 
 `socket-v1.schema.json` is a byte-for-byte copy of core's JSON Schema, and
@@ -181,6 +189,10 @@ the `MESSAGE_FIELDS` table in `types.ts` against the schema, so a drift fails `d
 ```bash
 BASTPROXY_CORE_DIR=/path/to/bastproxy uv run doit web_test
 ```
+
+The hello's optional `topic_hints` is read by `protocol/hints.ts` (`parseTopicHints`), which keeps
+only the well-formed keys of each topic's hints and never rejects the hello: a bad hint costs the
+hint, not the connection. `schema.test.ts` checks `HINT_KEYS` against the schema's `providerHints`.
 
 To re-vendor: copy [core's schema](https://github.com/endavis/bastproxy/blob/main/src/bastproxy/plugins/core/web/schema/socket-v1.schema.json)
 over the copy, update `commit` and `sha256` in the source file, then update `types.ts` until the schema tests
@@ -238,9 +250,26 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy` and `applyRect` |
 | `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
 | `DataView.svelte` | The recursive renderer |
-| `DataWindow.svelte` | Title bar, close button, resize corner, the pending, ready, unavailable and error bodies |
+| `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero) and `formatRemaining` (`m:ss`, `h:mm:ss` from an hour) |
+| `HintedView.svelte` | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView` |
+| `DataWindow.svelte` | Title bar, Auto and close buttons, resize corner, the pending, ready, unavailable and error bodies |
 
-- **Persistence.** Each topic's `{open, x, y, width, height}` is kept under
+- **Provider hints.** The owner of a topic's data can send hints in the hello (core passes them on
+  unread; the client names no topic or field). `title` is the window title, the **Window** menu label,
+  the region's `aria-label` and the close button's label. With `fields`, `HintedView` shows those
+  fields in that order with those labels (a record as a list, an array of records as a table) and
+  hides the rest; listed fields a record lacks are skipped. Without `fields` the data's own keys are
+  the labels. A `countdown` field holding a finite number (epoch seconds) shows the time left; a
+  one-second timer runs only while some end time is in the future and is cleared at zero, on new
+  data and on teardown, and there is no `aria-live`. `empty` shows for `null`, `undefined`, `[]` and
+  `{}`. A topic without hints, or with only `title` or `open_on_change`, renders as before.
+- **Open on change.** For a topic with `open_on_change: true` the app `watch`es the topic while its
+  window is closed, and an update opens the window at its saved rect (else the next default one). It
+  never calls `focusInput()`, so typing is not interrupted. The window's **Auto** toggle button
+  (`aria-pressed`, shown only for such topics) turns this off per topic; the choice is `autoOpen` in the
+  topic's storage record, which `loadWindow` ignores when it is not a boolean. A topic with Auto off
+  is not watched.
+- **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen` once chosen) is kept under
   `bastproxy-webclient.window.<topic>`, validated field by field. After a `hello` the windows saved as
   open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
   Blocked or full storage only means nothing is remembered.
@@ -279,9 +308,10 @@ checks coloured output, that `<b>world</b>` stays literal, the `.prompt` line, t
 `{"v":1,"type":"input","text":"look"}`, that `cols` is sent and gets smaller when the viewport narrows,
 and that no `pageerror` or console error (including a CSP violation) occurs.
 
-`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on six states: connected with output and a
+`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on eight states: connected with output and a
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
-Help menu open (without output, since axe cannot judge text a popup covers) and the About dialog open.
+Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
+a data window open and a hinted data window open.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
@@ -292,8 +322,10 @@ focus returning to the input, the keyboard-only flow, and the focus rules above.
 builders these tests share. `e2e/windows.spec.ts` covers opening, updating and closing a window with the
 input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
 move and resize, reload persistence, blocked storage, `topic_removed` and the waiting and unavailable
-states, all asserting no page or console error; `a11y.spec.ts` and `layout.spec.ts` each add a state with a
-window open. `e2e/socket.ts` builds the `hello` (with topics), `snapshot`, `update` and `topic_removed` frames.
+states, all asserting no page or console error. It also covers hinted windows: one that opens on an update
+with labelled fields, the input still focused and a countdown (`page.clock`), the empty text, and Auto
+off surviving a close and a reload. `a11y.spec.ts` and `layout.spec.ts` each add a state with a
+window open. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
 `uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system

@@ -3,6 +3,7 @@ import { writable, type Writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TopicState } from "../protocol/stores";
+import InputLine from "../terminal/InputLine.svelte";
 import DataWindow from "./DataWindow.svelte";
 
 let target: HTMLDivElement;
@@ -15,10 +16,11 @@ const onclose = vi.fn();
 const onremoved = vi.fn();
 const rect = { x: 100, y: 100, width: 300, height: 200 };
 
-function render(): void {
+function render(extra: Record<string, unknown> = {}): void {
   app = mount(DataWindow, {
     target,
     props: {
+      ...extra,
       topic: "test.alpha",
       source: { subscribe, unsubscribe },
       rect,
@@ -186,5 +188,90 @@ describe("DataWindow", () => {
     onmove.mockClear();
     window.dispatchEvent(new Event("resize"));
     expect(onmove).not.toHaveBeenCalled();
+  });
+});
+
+describe("DataWindow with hints", () => {
+  const hints = {
+    title: "Test alpha",
+    fields: [{ name: "hp", label: "Hit points" }],
+    open_on_change: true,
+  };
+
+  function autoButton(): HTMLButtonElement | null {
+    return target.querySelector<HTMLButtonElement>("button[aria-pressed]");
+  }
+
+  it("uses the hinted title for the region, the bar, the group and the close button", () => {
+    render({ hints });
+    expect(section().getAttribute("aria-label")).toBe("Test alpha");
+    expect(title().querySelector(".name")?.textContent).toBe("Test alpha");
+    expect(title().getAttribute("aria-label")).toContain("Test alpha window");
+    expect(target.querySelector('button[aria-label="Close Test alpha"]')).not.toBeNull();
+  });
+
+  it("subscribes by the topic, not the title", () => {
+    render({ hints });
+    expect(subscribe).toHaveBeenCalledWith("test.alpha");
+  });
+
+  it("shows the data by the hints", () => {
+    render({ hints });
+    store.set({ status: "ready", data: { hp: 5, mp: 3 }, unavailable: null });
+    flushSync();
+    expect(target.querySelector(".body")?.textContent).toContain("Hit points");
+    expect(target.querySelector(".body")?.textContent).not.toContain("mp");
+  });
+
+  it("shows the generic view when the hints only have a title", () => {
+    render({ hints: { title: "Only title" } });
+    store.set({ status: "ready", data: { hp: 5 }, unavailable: null });
+    flushSync();
+    expect(target.querySelector("dt")?.textContent).toBe("hp");
+  });
+
+  it("has no Auto button without open_on_change or without hints", () => {
+    render({ hints: { title: "T" } });
+    expect(autoButton()).toBeNull();
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    render();
+    expect(autoButton()).toBeNull();
+    expect(section().getAttribute("aria-label")).toBe("test.alpha");
+  });
+
+  it("shows Auto as pressed by autoOpen, labelled by the title", () => {
+    render({ hints, autoOpen: true });
+    expect(autoButton()?.getAttribute("aria-pressed")).toBe("true");
+    expect(autoButton()?.getAttribute("aria-label")).toBe("Auto: open Test alpha on change");
+    expect(autoButton()?.textContent.trim()).toBe("Auto");
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    render({ hints, autoOpen: false });
+    expect(autoButton()?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("calls ontoggleauto, refocuses the input and does not start a drag", () => {
+    const lineHost = document.createElement("div");
+    document.body.append(lineHost);
+    const line = mount(InputLine, {
+      target: lineHost,
+      props: { send: () => true, viewOnly: false },
+    });
+    flushSync();
+    const input = lineHost.querySelector("input");
+    const ontoggleauto = vi.fn();
+    render({ hints, ontoggleauto });
+    const button = autoButton();
+    button?.focus();
+    pointer(button as Element, "pointerdown", 150, 110);
+    pointer(button as Element, "pointermove", 250, 210);
+    pointer(button as Element, "pointerup", 250, 210);
+    expect(onmove).not.toHaveBeenCalled();
+    button?.click();
+    expect(ontoggleauto).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(input);
+    void unmount(line);
+    lineHost.remove();
   });
 });

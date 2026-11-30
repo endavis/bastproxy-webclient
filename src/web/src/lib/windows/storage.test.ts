@@ -49,6 +49,23 @@ describe("loadWindow and saveWindow", () => {
     }
   });
 
+  it("round-trips the autoOpen choice and loads a record without it", () => {
+    const storage = memory();
+    saveWindow(storage, "test.alpha", { ...record, autoOpen: false });
+    expect(loadWindow(storage, "test.alpha")).toEqual({ ...record, autoOpen: false });
+    saveWindow(storage, "test.alpha", record);
+    expect(loadWindow(storage, "test.alpha")).toEqual(record);
+  });
+
+  it("ignores an autoOpen that is not a boolean without rejecting the record", () => {
+    const storage = memory();
+    storage.setItem(
+      "bastproxy-webclient.window.test.alpha",
+      JSON.stringify({ ...record, autoOpen: "no" }),
+    );
+    expect(loadWindow(storage, "test.alpha")).toEqual(record);
+  });
+
   it("swallows a throwing storage", () => {
     const storage = memory();
     vi.spyOn(storage, "getItem").mockImplementation(() => {

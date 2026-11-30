@@ -40,8 +40,8 @@ class MockSocket implements SocketLike {
     this.onclose?.(new CloseEvent("close", { code }));
   }
 
-  hello(topics: string[] = ["t1", "t2"], protocol = 1): void {
-    this.receive({ type: "hello", protocol, proxy: "9.9", connection: "c", topics });
+  hello(topics: string[] = ["t1", "t2"], protocol = 1, extra: Record<string, unknown> = {}): void {
+    this.receive({ type: "hello", protocol, proxy: "9.9", connection: "c", topics, ...extra });
   }
 }
 
@@ -397,6 +397,127 @@ describe("subscriptions", () => {
     expect(get(topic)).toEqual({ status: "pending" });
     socket.receive({ type: "update", topic: "t1", data: 1 });
     expect(get(topic)).toEqual({ status: "pending" });
+  });
+});
+
+describe("topic hints", () => {
+  it("is empty before a hello and when the hello has none", () => {
+    const conn = make();
+    expect(get(conn.state).topicHints).toEqual({});
+    conn.connect();
+    last().hello();
+    expect(get(conn.state).topicHints).toEqual({});
+  });
+
+  it("takes the hints of each hello, replacing the last", () => {
+    const conn = make();
+    conn.connect();
+    last().hello(["t1"], 1, { topic_hints: { t1: { title: "One" } } });
+    expect(get(conn.state).topicHints).toEqual({ t1: { title: "One" } });
+    last().hello(["t1"]);
+    expect(get(conn.state).topicHints).toEqual({});
+  });
+
+  it("opens even when topic_hints is malformed, keeping what is usable", () => {
+    const conn = make();
+    conn.connect();
+    last().hello(["t1", "t2"], 1, { topic_hints: { t1: { title: 5, empty: "none" }, t2: 7 } });
+    expect(get(conn.state).status).toBe("open");
+    expect(get(conn.state).topicHints).toEqual({ t1: { empty: "none" } });
+    last().hello(["t1"], 1, { topic_hints: "bad" });
+    expect(get(conn.state).status).toBe("open");
+    expect(get(conn.state).topicHints).toEqual({});
+  });
+});
+
+describe("watching topics", () => {
+  it("subscribes on the proxy and fires on an update, not on the snapshot", () => {
+    const { conn, socket } = opened();
+    const seen = vi.fn();
+    conn.watch("t1", seen);
+    expect(socket.sent).toEqual([{ v: 1, type: "subscribe", topic: "t1" }]);
+    socket.receive({ type: "snapshot", topic: "t1", data: 1 });
+    expect(seen).not.toHaveBeenCalled();
+    socket.receive({ type: "update", topic: "t1", data: 2 });
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not fire for an unavailable update or another topic", () => {
+    const { conn, socket } = opened();
+    const seen = vi.fn();
+    conn.watch("t1", seen);
+    socket.receive({ type: "update", topic: "t1", data: null, unavailable: "later" });
+    socket.receive({ type: "update", topic: "t2", data: 1 });
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  it("keeps the data it saw, for a subscribe that comes later", () => {
+    const { conn, socket } = opened();
+    conn.watch("t1", () => undefined);
+    socket.receive({ type: "update", topic: "t1", data: 7 });
+    expect(get(conn.subscribe("t1"))).toEqual({ status: "ready", data: 7, unavailable: null });
+  });
+
+  it("sends unsubscribe when the last watch stops, and no more calls", () => {
+    const { conn, socket } = opened();
+    const seen = vi.fn();
+    const stop = conn.watch("t1", seen);
+    stop();
+    expect(socket.sent[1]).toEqual({ v: 1, type: "unsubscribe", topic: "t1" });
+    stop();
+    expect(socket.sent).toHaveLength(2);
+    socket.receive({ type: "update", topic: "t1", data: 2 });
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  it("stays subscribed while another watch of the topic remains", () => {
+    const { conn, socket } = opened();
+    const stopA = conn.watch("t1", () => undefined);
+    const seen = vi.fn();
+    conn.watch("t1", seen);
+    stopA();
+    expect(socket.sent.filter((m) => m["type"] === "unsubscribe")).toEqual([]);
+    socket.receive({ type: "update", topic: "t1", data: 2 });
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing when a watch stops but the topic is subscribed", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    const stop = conn.watch("t1", () => undefined);
+    stop();
+    expect(socket.sent.filter((m) => m["type"] === "unsubscribe")).toEqual([]);
+    socket.receive({ type: "update", topic: "t1", data: 3 });
+    expect(get(conn.subscribe("t1"))).toMatchObject({ status: "ready", data: 3 });
+  });
+
+  it("sends nothing when a watched topic is unsubscribed", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    conn.watch("t1", () => undefined);
+    const before = socket.sent.length;
+    conn.unsubscribe("t1");
+    expect(socket.sent).toHaveLength(before);
+  });
+
+  it("resubscribes after a reconnect only when the hello lists the topic", () => {
+    const { conn, socket } = opened();
+    conn.watch("t1", () => undefined);
+    conn.watch("zz", () => undefined);
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello(["t1", "t2"]);
+    expect(last().sent).toEqual([{ v: 1, type: "subscribe", topic: "t1" }]);
+  });
+
+  it("resubscribes a topic both subscribed and watched once", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    conn.watch("t1", () => undefined);
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello();
+    expect(last().sent).toEqual([{ v: 1, type: "subscribe", topic: "t1" }]);
   });
 });
 

@@ -292,8 +292,15 @@ describe("App data windows", () => {
   const topics = ["test.alpha", "test.beta"];
   const key = (topic: string): string => `bastproxy-webclient.window.${topic}`;
 
-  function helloWith(socket: FakeSocket, list: string[]): void {
-    socket.receive({ type: "hello", protocol: 1, proxy: "9.9", connection: "c", topics: list });
+  function helloWith(socket: FakeSocket, list: string[], hints?: Record<string, unknown>): void {
+    socket.receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics: list,
+      ...(hints === undefined ? {} : { topic_hints: hints }),
+    });
   }
 
   function windowButton(): HTMLButtonElement {
@@ -431,5 +438,155 @@ describe("App data windows", () => {
     helloWith(last(), topics);
     await toggle(0);
     expect(target.querySelector("section")).not.toBeNull();
+  });
+
+  describe("provider hints", () => {
+    const quest = {
+      "test.quest": {
+        title: "Test quest",
+        fields: [{ name: "hp", label: "Hit points" }],
+        open_on_change: true,
+        empty: "No quest",
+      },
+    };
+    const list = ["test.quest", "test.plain"];
+
+    function section(): HTMLElement | null {
+      return target.querySelector("section");
+    }
+
+    function subscribesOf(topic: string): unknown[] {
+      return sentOf("subscribe").filter((message) => message["topic"] === topic);
+    }
+
+    function input(): HTMLInputElement {
+      const node = target.querySelector<HTMLInputElement>("#mud-input");
+      if (!node) throw new Error("no input line");
+      return node;
+    }
+
+    it("labels the Window menu item with the hinted title", async () => {
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      expect((await items()).map((node) => node.textContent.trim())).toEqual([
+        "Test quest",
+        "test.plain",
+      ]);
+    });
+
+    it("subscribes a closed window, and a snapshot does not open it", () => {
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      expect(subscribesOf("test.quest")).toHaveLength(1);
+      last().receive({ type: "snapshot", topic: "test.quest", data: null });
+      expect(section()).toBeNull();
+    });
+
+    it("does not subscribe a closed topic without hints", () => {
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      expect(subscribesOf("test.plain")).toEqual([]);
+    });
+
+    it("opens the window on an update and leaves the focus in the input", () => {
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      const field = input();
+      field.focus();
+      last().receive({ type: "update", topic: "test.quest", data: { hp: 4, mp: 1 } });
+      expect(section()?.getAttribute("aria-label")).toBe("Test quest");
+      expect(section()?.textContent).toContain("Hit points");
+      expect(document.activeElement).toBe(field);
+      expect(JSON.parse(localStorage.getItem(key("test.quest")) ?? "{}")).toMatchObject({
+        open: true,
+      });
+    });
+
+    it("shows the empty text for a null snapshot of an opened window", async () => {
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      last().receive({ type: "snapshot", topic: "test.quest", data: null });
+      await toggle(0);
+      expect(section()?.textContent).toContain("No quest");
+    });
+
+    it("does not open on an update of a topic without open_on_change", () => {
+      render(makeConnection());
+      helloWith(last(), list, { "test.quest": { title: "Q", open_on_change: false } });
+      last().receive({ type: "update", topic: "test.quest", data: { hp: 1 } });
+      expect(section()).toBeNull();
+    });
+
+    it("turning Auto off, then closing, keeps the window closed on an update, and remembers it", async () => {
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+      const auto = target.querySelector<HTMLButtonElement>("section button[aria-pressed]");
+      expect(auto?.getAttribute("aria-pressed")).toBe("true");
+      auto?.click();
+      flushSync();
+      expect(auto?.getAttribute("aria-pressed")).toBe("false");
+      target.querySelector<HTMLButtonElement>('button[aria-label="Close Test quest"]')?.click();
+      await tick();
+      flushSync();
+      expect(section()).toBeNull();
+      expect(JSON.parse(localStorage.getItem(key("test.quest")) ?? "{}")).toMatchObject({
+        open: false,
+        autoOpen: false,
+      });
+      expect(sentOf("unsubscribe").filter((m) => m["topic"] === "test.quest")).toHaveLength(1);
+      last().receive({ type: "update", topic: "test.quest", data: { hp: 3 } });
+      expect(section()).toBeNull();
+    });
+
+    it("opening from the menu keeps the Auto choice", async () => {
+      localStorage.setItem(
+        key("test.quest"),
+        JSON.stringify({ open: false, x: 5, y: 6, width: 250, height: 150, autoOpen: false }),
+      );
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      await toggle(0);
+      expect(section()).not.toBeNull();
+      expect(JSON.parse(localStorage.getItem(key("test.quest")) ?? "{}")).toMatchObject({
+        open: true,
+        autoOpen: false,
+      });
+      expect(
+        target.querySelector("section button[aria-pressed]")?.getAttribute("aria-pressed"),
+      ).toBe("false");
+    });
+
+    it("a saved autoOpen of false suppresses opening in a fresh render", () => {
+      localStorage.setItem(
+        key("test.quest"),
+        JSON.stringify({ open: false, x: 5, y: 6, width: 250, height: 150, autoOpen: false }),
+      );
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      expect(subscribesOf("test.quest")).toEqual([]);
+      last().receive({ type: "update", topic: "test.quest", data: { hp: 3 } });
+      expect(section()).toBeNull();
+    });
+
+    it("opens at the saved position when auto-opening", () => {
+      localStorage.setItem(
+        key("test.quest"),
+        JSON.stringify({ open: false, x: 20, y: 30, width: 250, height: 150 }),
+      );
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      last().receive({ type: "update", topic: "test.quest", data: { hp: 3 } });
+      expect(section()?.style.left).toBe("20px");
+    });
+
+    it("stops watching on unmount", () => {
+      render(makeConnection());
+      helloWith(last(), list, quest);
+      void unmount(app as ReturnType<typeof mount>);
+      app = undefined;
+      flushSync();
+      expect(sentOf("unsubscribe").filter((m) => m["topic"] === "test.quest")).toHaveLength(1);
+    });
   });
 });

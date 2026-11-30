@@ -6,19 +6,41 @@ interface Harness {
   received: Record<string, unknown>[];
   route: () => WebSocketRoute;
   problems: string[];
+  /** What the next subscribe is answered with: the proxy's current snapshot. */
+  setData: (value: unknown) => void;
 }
 
 const TOPICS = ["test.alpha", "test.beta"];
+const QUEST = "test.quest";
+const QUEST_HINTS = {
+  [QUEST]: {
+    title: "Test quest",
+    fields: [
+      { name: "target", label: "Target" },
+      { name: "ends", label: "Time left" },
+    ],
+    countdown: ["ends"],
+    open_on_change: true,
+    empty: "No test quest",
+  },
+};
 
 async function start(
   page: Page,
-  options: { answer?: boolean; blockStorage?: boolean } = {},
+  options: {
+    answer?: boolean;
+    blockStorage?: boolean;
+    hints?: Record<string, unknown>;
+    data?: unknown;
+    clockMs?: number;
+  } = {},
 ): Promise<Harness> {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(`console: ${message.text()}`);
   });
+  if (options.clockMs !== undefined) await page.clock.install({ time: options.clockMs });
   if (options.blockStorage) {
     await page.addInitScript(`Object.defineProperty(window, "localStorage", {
       get() {
@@ -27,6 +49,7 @@ async function start(
     });`);
   }
   const received: Record<string, unknown>[] = [];
+  let answer: unknown = "data" in options ? options.data : { hp: 10, items: ["a", "b"] };
   let current: WebSocketRoute | undefined;
   await page.routeWebSocket(/\/ws$/, (ws) => {
     current = ws;
@@ -34,10 +57,10 @@ async function start(
       const message = JSON.parse(String(data)) as Record<string, unknown>;
       received.push(message);
       if (message["type"] === "subscribe" && options.answer !== false) {
-        ws.send(snapshot(String(message["topic"]), { hp: 10, items: ["a", "b"] }));
+        ws.send(snapshot(String(message["topic"]), answer));
       }
     });
-    ws.send(hello("9.9", TOPICS));
+    ws.send(hello("9.9", options.hints === undefined ? TOPICS : [...TOPICS, QUEST], options.hints));
     ws.send(output("first line of output", { record: "r1" }));
   });
   await page.goto("/");
@@ -46,6 +69,9 @@ async function start(
   return {
     received,
     problems,
+    setData: (value: unknown) => {
+      answer = value;
+    },
     route: () => {
       if (current === undefined) throw new Error("no socket");
       return current;
@@ -235,5 +261,72 @@ test("a window waits for data and shows an unavailable snapshot", async ({ page 
   await expect(win(page, "test.alpha")).toContainText("Waiting for data");
   harness.route().send(snapshot("test.alpha", null, "the source is offline"));
   await expect(win(page, "test.alpha")).toContainText("Unavailable: the source is offline");
+  expect(harness.problems).toEqual([]);
+});
+
+test("a hinted window opens on an update, shows labelled fields and counts down", async ({
+  page,
+}) => {
+  const start0 = Date.UTC(2030, 0, 1);
+  const harness = await start(page, {
+    hints: QUEST_HINTS,
+    data: null,
+    clockMs: start0,
+  });
+  await page.clock.pauseAt(new Date(start0 + 5000));
+  await expect(win(page, "Test quest")).toBeHidden();
+  expect(ofType(harness, "subscribe")).toEqual([{ v: 1, type: "subscribe", topic: QUEST }]);
+
+  const ends = (start0 + 5000) / 1000 + 65;
+  const current = { target: "a test target", ends, hidden: "nope" };
+  harness.setData(current);
+  harness.route().send(update(QUEST, current));
+  const box = win(page, "Test quest");
+  await expect(box).toBeVisible();
+  await expect(box.getByText("Target", { exact: true })).toBeVisible();
+  await expect(box).toContainText("a test target");
+  await expect(box).not.toContainText("nope");
+  await expect(box.getByText("1:05")).toBeVisible();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.clock.runFor(1000);
+  await expect(box.getByText("1:04")).toBeVisible();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a hinted window shows its empty text for a null snapshot", async ({ page }) => {
+  const harness = await start(page, { hints: QUEST_HINTS, data: null });
+  await toggle(page, "Test quest");
+  await expect(win(page, "Test quest")).toContainText("No test quest");
+  expect(harness.problems).toEqual([]);
+});
+
+test("turning Auto off keeps a closed window closed on an update, also after a reload", async ({
+  page,
+}) => {
+  const harness = await start(page, { hints: QUEST_HINTS, data: null });
+  harness.setData({ target: "t", ends: 1 });
+  harness.route().send(update(QUEST, { target: "t", ends: 1 }));
+  await expect(win(page, "Test quest")).toBeVisible();
+  const auto = page.getByRole("button", { name: "Auto: open Test quest on change" });
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  await auto.click();
+  await expect(auto).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.getByRole("button", { name: "Close Test quest" }).click();
+  await expect(win(page, "Test quest")).toBeHidden();
+
+  harness.route().send(update(QUEST, { target: "t2", ends: 1 }));
+  await page.waitForTimeout(300);
+  await expect(win(page, "Test quest")).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  harness.route().send(update(QUEST, { target: "t3", ends: 1 }));
+  await page.waitForTimeout(300);
+  await expect(win(page, "Test quest")).toBeHidden();
+  await toggle(page, "Test quest");
+  await expect(
+    page.getByRole("button", { name: "Auto: open Test quest on change" }),
+  ).toHaveAttribute("aria-pressed", "false");
   expect(harness.problems).toEqual([]);
 });

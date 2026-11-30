@@ -1,5 +1,6 @@
 import { derived, get, writable, type Readable } from "svelte/store";
 
+import { parseTopicHints, type ProviderHints } from "./hints";
 import {
   createLineStore,
   createTopicStore,
@@ -39,6 +40,8 @@ export interface ConnectionState {
   proxy: string | null;
   /** The topics the proxy lists in the last hello. */
   topics: readonly string[];
+  /** The display hints of the last hello, by topic; a topic without hints is absent. */
+  topicHints: Readonly<Record<string, ProviderHints>>;
   /** The wait before the next attempt while status is reconnecting, else null. */
   retryInMs: number | null;
   /** True after a view_only error: this client may watch but not send. Cleared by hello. */
@@ -79,6 +82,12 @@ export interface Connection {
   call(command: string, args?: string | string[] | null): Promise<Reply>;
   subscribe(topic: string): Readable<TopicState>;
   unsubscribe(topic: string): void;
+  /**
+   * Follow a topic without showing it: onupdate runs on each update that carries data (not on
+   * the snapshot). The returned function stops following. Keeps the topic subscribed on the
+   * proxy, alongside any subscribe of the same topic.
+   */
+  watch(topic: string, onupdate: () => void): () => void;
 }
 
 /** The socket URL for the page that serves the client: same host, ws or wss. */
@@ -120,12 +129,14 @@ export function createConnection(options: ConnectionOptions): Connection {
     message: null,
     proxy: null,
     topics: [],
+    topicHints: {},
     retryInMs: null,
     viewOnly: false,
   });
   const lines = createLineStore(options.maxLines ?? 5000);
   const topicStates = createTopicStore();
   const wanted = new Set<string>();
+  const watchers = new Map<string, Set<() => void>>();
   const pending = new Map<CallId, PendingCall>();
 
   let socket: SocketLike | null = null;
@@ -133,6 +144,10 @@ export function createConnection(options: ConnectionOptions): Connection {
   let attempt = 0;
   let nextId = 1;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function isWatched(topic: string): boolean {
+    return (watchers.get(topic)?.size ?? 0) > 0;
+  }
 
   function patch(change: Partial<ConnectionState>): void {
     state.update((current) => ({ ...current, ...change }));
@@ -255,22 +270,31 @@ export function createConnection(options: ConnectionOptions): Connection {
           message: null,
           proxy: message.proxy,
           topics: message.topics,
+          topicHints: parseTopicHints(message.topic_hints),
           retryInMs: null,
           viewOnly: false,
         });
         for (const topic of wanted) send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
+        for (const topic of watchers.keys()) {
+          if (!wanted.has(topic) && message.topics.includes(topic)) {
+            send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
+          }
+        }
         return;
       case "output":
         lines.push({ spans: message.spans, prompt: message.prompt, record: message.record });
         return;
       case "snapshot":
       case "update":
-        if (wanted.has(message.topic)) {
+        if (wanted.has(message.topic) || isWatched(message.topic)) {
           topicStates.set(message.topic, {
             status: "ready",
             data: message.data,
             unavailable: message.unavailable ?? null,
           });
+          if (message.type === "update" && message.unavailable === undefined) {
+            for (const listener of [...(watchers.get(message.topic) ?? [])]) listener();
+          }
         }
         return;
       case "result":
@@ -346,8 +370,31 @@ export function createConnection(options: ConnectionOptions): Connection {
     },
     unsubscribe(topic: string): void {
       wanted.delete(topic);
+      if (isWatched(topic)) return;
       topicStates.drop(topic);
       send({ v: PROTOCOL_VERSION, type: "unsubscribe", topic });
+    },
+    watch(topic: string, onupdate: () => void): () => void {
+      // A fresh function per call, so two watches of one topic stay apart in the set.
+      const listener = (): void => {
+        onupdate();
+      };
+      let listeners = watchers.get(topic);
+      if (listeners === undefined) {
+        listeners = new Set();
+        watchers.set(topic, listeners);
+      }
+      listeners.add(listener);
+      send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
+      return (): void => {
+        const current = watchers.get(topic);
+        if (current === undefined || !current.delete(listener)) return;
+        if (current.size > 0) return;
+        watchers.delete(topic);
+        if (wanted.has(topic)) return;
+        topicStates.drop(topic);
+        send({ v: PROTOCOL_VERSION, type: "unsubscribe", topic });
+      };
     },
   };
 }

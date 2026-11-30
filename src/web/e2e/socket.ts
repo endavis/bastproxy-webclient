@@ -1,6 +1,10 @@
 // Frame builders shared by the browser tests that mock `/ws`.
 
-export const hello = (proxy = "9.9", topics: string[] = []): string =>
+export const hello = (
+  proxy = "9.9",
+  topics: string[] = [],
+  topicHints?: Record<string, unknown>,
+): string =>
   JSON.stringify({
     v: 1,
     type: "hello",
@@ -8,6 +12,7 @@ export const hello = (proxy = "9.9", topics: string[] = []): string =>
     proxy,
     connection: "c",
     topics,
+    ...(topicHints === undefined ? {} : { topic_hints: topicHints }),
   });
 
 export const output = (text: string, options: { prompt?: boolean; record: string }): string =>

@@ -2,9 +2,11 @@
   import { tick } from "svelte";
   import type { Readable } from "svelte/store";
 
+  import type { ProviderHints } from "../protocol/hints";
   import type { TopicState } from "../protocol/stores";
   import { focusInput } from "../terminal/focus";
   import DataView from "./DataView.svelte";
+  import HintedView from "./HintedView.svelte";
   import {
     applyRect,
     clampRect,
@@ -24,17 +26,29 @@
     topic,
     source,
     rect,
+    hints = null,
+    autoOpen = true,
     onmove,
     onclose,
     onremoved,
+    ontoggleauto = () => undefined,
   }: {
     topic: string;
     source: Source;
     rect: Rect;
+    hints?: ProviderHints | null;
+    autoOpen?: boolean;
+    ontoggleauto?: () => void;
     onmove: (rect: Rect) => void;
     onclose: () => void;
     onremoved: () => void;
   } = $props();
+
+  const title = $derived(hints?.title ?? topic);
+  const hinted = $derived(
+    hints !== null &&
+      (hints.fields !== undefined || hints.countdown !== undefined || hints.empty !== undefined),
+  );
 
   let topicState: TopicState = $state({ status: "pending" });
   let current: Rect = $derived(clampRect(rect, viewport()));
@@ -132,6 +146,11 @@
     onmove(current);
   }
 
+  function toggleAuto(): void {
+    ontoggleauto();
+    focusInput();
+  }
+
   async function close(): Promise<void> {
     onclose();
     await tick();
@@ -139,13 +158,13 @@
   }
 </script>
 
-<section bind:this={element} class="window" data-owns-focus aria-label={topic}>
+<section bind:this={element} class="window" data-owns-focus aria-label={title}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
   <div
     class="title"
     role="group"
     tabindex="0"
-    aria-label="{topic} window: arrows move, Shift and arrows resize, Escape returns to the input"
+    aria-label="{title} window: arrows move, Shift and arrows resize, Escape returns to the input"
     {onkeydown}
     onpointerdown={(event) => {
       if (event.target === event.currentTarget || !(event.target instanceof HTMLButtonElement)) {
@@ -156,16 +175,28 @@
     onpointerup={end}
     onpointercancel={end}
   >
-    <span class="name">{topic}</span>
-    <button
-      type="button"
-      aria-label="Close {topic}"
-      onclick={() => {
-        void close();
-      }}
-    >
-      ×
-    </button>
+    <span class="name">{title}</span>
+    <span class="buttons">
+      {#if hints?.open_on_change === true}
+        <button
+          type="button"
+          aria-pressed={autoOpen}
+          aria-label="Auto: open {title} on change"
+          onclick={toggleAuto}
+        >
+          Auto
+        </button>
+      {/if}
+      <button
+        type="button"
+        aria-label="Close {title}"
+        onclick={() => {
+          void close();
+        }}
+      >
+        ×
+      </button>
+    </span>
   </div>
   <div class="body">
     {#if topicState.status === "pending"}
@@ -176,7 +207,11 @@
       {#if topicState.unavailable !== null}
         <p class="note">Unavailable: {topicState.unavailable}</p>
       {:else}
-        <DataView value={topicState.data} />
+        {#if hinted && hints !== null}
+          <HintedView value={topicState.data} {hints} />
+        {:else}
+          <DataView value={topicState.data} />
+        {/if}
       {/if}
     {/if}
   </div>
@@ -217,6 +252,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .buttons {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .title button[aria-pressed="true"] {
+    background: #3a4560;
   }
   .title button {
     font: inherit;
