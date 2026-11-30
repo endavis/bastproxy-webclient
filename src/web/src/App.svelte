@@ -115,6 +115,8 @@
   }
   header {
     padding: 0.125rem 0.5rem;
+    background: #1e2433;
+    border-bottom: 1px solid #3a4560;
   }
   .visually-hidden {
     position: absolute;

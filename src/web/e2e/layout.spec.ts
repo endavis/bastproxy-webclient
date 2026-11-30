@@ -96,3 +96,14 @@ for (const size of sizes) {
     }
   });
 }
+
+test("the menu bar has its own background colour", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(output("a line", { record: "r1" }));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("a line");
+  await expect(page.locator("header")).toHaveCSS("background-color", "rgb(30, 36, 51)");
+  await expect(page.getByRole("log")).not.toHaveCSS("background-color", "rgb(30, 36, 51)");
+});
