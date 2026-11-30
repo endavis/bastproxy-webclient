@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { browserStorage, loadWindow, saveWindow } from "./storage";
+
+function memory(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => {
+      map.clear();
+    },
+    getItem: (key: string) => map.get(key) ?? null,
+    key: () => null,
+    removeItem: (key: string) => {
+      map.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+  };
+}
+
+const record = { open: true, x: 1, y: 2, width: 300, height: 200 };
+
+describe("loadWindow and saveWindow", () => {
+  it("round-trips a record", () => {
+    const storage = memory();
+    saveWindow(storage, "test.alpha", record);
+    expect(loadWindow(storage, "test.alpha")).toEqual(record);
+    expect(loadWindow(storage, "test.beta")).toBeNull();
+  });
+
+  it("returns null for malformed or wrongly typed values", () => {
+    const storage = memory();
+    const key = "bastproxy-webclient.window.test.alpha";
+    for (const raw of [
+      "not json",
+      "null",
+      "5",
+      JSON.stringify({ ...record, open: "yes" }),
+      JSON.stringify({ ...record, x: "1" }),
+      JSON.stringify({ ...record, width: null }),
+      JSON.stringify({ open: true }),
+    ]) {
+      storage.setItem(key, raw);
+      expect(loadWindow(storage, "test.alpha")).toBeNull();
+    }
+  });
+
+  it("swallows a throwing storage", () => {
+    const storage = memory();
+    vi.spyOn(storage, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    expect(loadWindow(storage, "test.alpha")).toBeNull();
+    expect(() => {
+      saveWindow(storage, "test.alpha", record);
+    }).not.toThrow();
+  });
+
+  it("does nothing without a storage", () => {
+    expect(loadWindow(null, "test.alpha")).toBeNull();
+    expect(() => {
+      saveWindow(null, "test.alpha", record);
+    }).not.toThrow();
+  });
+});
+
+describe("browserStorage", () => {
+  it("returns the storage, or null when the getter throws", () => {
+    expect(browserStorage()).not.toBeNull();
+    const spy = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    expect(browserStorage()).toBeNull();
+    spy.mockRestore();
+  });
+});

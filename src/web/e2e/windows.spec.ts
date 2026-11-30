@@ -1,0 +1,239 @@
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+
+import { hello, output, snapshot, topicRemoved, update } from "./socket";
+
+interface Harness {
+  received: Record<string, unknown>[];
+  route: () => WebSocketRoute;
+  problems: string[];
+}
+
+const TOPICS = ["test.alpha", "test.beta"];
+
+async function start(
+  page: Page,
+  options: { answer?: boolean; blockStorage?: boolean } = {},
+): Promise<Harness> {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  if (options.blockStorage) {
+    await page.addInitScript(`Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });`);
+  }
+  const received: Record<string, unknown>[] = [];
+  let current: WebSocketRoute | undefined;
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    current = ws;
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as Record<string, unknown>;
+      received.push(message);
+      if (message["type"] === "subscribe" && options.answer !== false) {
+        ws.send(snapshot(String(message["topic"]), { hp: 10, items: ["a", "b"] }));
+      }
+    });
+    ws.send(hello("9.9", TOPICS));
+    ws.send(output("first line of output", { record: "r1" }));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await expect(page.getByLabel("Command")).toBeFocused();
+  return {
+    received,
+    problems,
+    route: () => {
+      if (current === undefined) throw new Error("no socket");
+      return current;
+    },
+  };
+}
+
+const ofType = (harness: Harness, type: string): Record<string, unknown>[] =>
+  harness.received.filter((message) => message["type"] === type);
+
+async function toggle(page: Page, topic: string): Promise<void> {
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: topic }).click();
+}
+
+const win = (page: Page, topic: string) => page.getByRole("region", { name: topic });
+
+test("opening a window subscribes, shows updates and keeps the input focused; closing unsubscribes", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  await expect(win(page, "test.alpha")).toContainText("10");
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(ofType(harness, "subscribe")).toEqual([{ v: 1, type: "subscribe", topic: "test.alpha" }]);
+
+  harness.route().send(update("test.alpha", { hp: 42 }));
+  await expect(win(page, "test.alpha")).toContainText("42");
+
+  await page.getByRole("button", { name: "Close test.alpha" }).click();
+  await expect(win(page, "test.alpha")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(ofType(harness, "unsubscribe")).toEqual([
+    { v: 1, type: "unsubscribe", topic: "test.alpha" },
+  ]);
+  expect(harness.problems).toEqual([]);
+});
+
+test("the Window menu works with the keyboard, and unchecking closes the window", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Help" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Window" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemcheckbox", { name: "test.alpha" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(win(page, "test.beta")).toBeVisible();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  await toggle(page, "test.beta");
+  await expect(win(page, "test.beta")).toBeHidden();
+  expect(ofType(harness, "unsubscribe")).toEqual([
+    { v: 1, type: "unsubscribe", topic: "test.beta" },
+  ]);
+  expect(harness.problems).toEqual([]);
+});
+
+test("a window is dragged and resized with the mouse and stays inside the viewport", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  const before = await box.boundingBox();
+  if (before === null) throw new Error("no box");
+
+  const title = page.getByRole("group", { name: /test\.alpha window/ });
+  await title.hover();
+  const grip = await title.boundingBox();
+  if (grip === null) throw new Error("no title");
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 - 100, grip.y + grip.height / 2 + 100, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  const moved = await box.boundingBox();
+  if (moved === null) throw new Error("no box");
+  expect(Math.round(moved.x)).toBe(Math.round(before.x - 100));
+  expect(Math.round(moved.y)).toBe(Math.round(before.y + 100));
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  // Dragging far beyond the viewport stops at its edges.
+  await title.hover();
+  await page.mouse.down();
+  await page.mouse.move(5000, 5000, { steps: 5 });
+  await page.mouse.up();
+  const edge = await box.boundingBox();
+  const viewport = page.viewportSize();
+  if (edge === null || viewport === null) throw new Error("no box");
+  expect(Math.round(edge.x + edge.width)).toBeLessThanOrEqual(viewport.width);
+  expect(Math.round(edge.y + edge.height)).toBeLessThanOrEqual(viewport.height);
+
+  const corner = box.locator(".corner");
+  const cornerBox = await corner.boundingBox();
+  if (cornerBox === null) throw new Error("no corner");
+  await page.mouse.move(cornerBox.x + 5, cornerBox.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(cornerBox.x - 60, cornerBox.y - 40, { steps: 5 });
+  await page.mouse.up();
+  const smaller = await box.boundingBox();
+  if (smaller === null) throw new Error("no box");
+  expect(smaller.width).toBeLessThan(edge.width);
+  expect(smaller.height).toBeLessThan(edge.height);
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a window moves and resizes with the keyboard, and Escape returns to the input", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  const before = await box.boundingBox();
+  if (before === null) throw new Error("no box");
+
+  const title = page.getByRole("group", { name: /test\.alpha window/ });
+  await title.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowDown");
+  const moved = await box.boundingBox();
+  if (moved === null) throw new Error("no box");
+  expect(Math.round(moved.x)).toBe(Math.round(before.x - 10));
+  expect(Math.round(moved.y)).toBe(Math.round(before.y + 10));
+  await page.keyboard.press("Shift+ArrowRight");
+  const wider = await box.boundingBox();
+  if (wider === null) throw new Error("no box");
+  expect(Math.round(wider.width)).toBe(Math.round(before.width + 10));
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(harness.problems).toEqual([]);
+});
+
+test("an open window comes back after a reload with its position, and a closed one stays closed", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  await page.getByRole("group", { name: /test\.alpha window/ }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  const moved = await box.boundingBox();
+  if (moved === null) throw new Error("no box");
+  await toggle(page, "test.beta");
+  await page.getByRole("button", { name: "Close test.beta" }).click();
+
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  await expect(win(page, "test.beta")).toBeHidden();
+  const restored = await win(page, "test.alpha").boundingBox();
+  if (restored === null) throw new Error("no box");
+  expect(Math.round(restored.x)).toBe(Math.round(moved.x));
+  expect(Math.round(restored.y)).toBe(Math.round(moved.y));
+  expect(harness.problems).toEqual([]);
+});
+
+test("windows still work when the browser blocks storage", async ({ page }) => {
+  const harness = await start(page, { blockStorage: true });
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  expect(harness.problems).toEqual([]);
+});
+
+test("a removed topic closes its window", async ({ page }) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  harness.route().send(topicRemoved("test.alpha"));
+  await expect(win(page, "test.alpha")).toBeHidden();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a window waits for data and shows an unavailable snapshot", async ({ page }) => {
+  const harness = await start(page, { answer: false });
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("Waiting for data");
+  harness.route().send(snapshot("test.alpha", null, "the source is offline"));
+  await expect(win(page, "test.alpha")).toContainText("Unavailable: the source is offline");
+  expect(harness.problems).toEqual([]);
+});

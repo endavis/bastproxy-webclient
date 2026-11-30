@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { hello, output, viewOnlyError } from "./socket";
+import { hello, output, snapshot, viewOnlyError } from "./socket";
 
 // axe reports text with a 1:1 contrast ratio (black on black) as "incomplete", not as a
 // violation, since such text may be hidden on purpose. Here nothing is hidden on purpose, so an
@@ -87,5 +87,26 @@ test("axe finds nothing with the About dialog open", async ({ page }) => {
   await page.getByRole("button", { name: "Help" }).click();
   await page.getByRole("menuitem", { name: "About" }).click();
   await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with a data window open", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(
+          snapshot(message.topic, { hp: 10, items: ["a", "b"], rows: [{ id: 1 }, { id: 2 }] }),
+        );
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+    ws.send(output("a line of output", { record: "r1" }));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("a line of output");
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
   expect(await violations(page)).toEqual([]);
 });

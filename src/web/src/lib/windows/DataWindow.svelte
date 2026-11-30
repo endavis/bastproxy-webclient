@@ -1,0 +1,247 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import type { Readable } from "svelte/store";
+
+  import type { TopicState } from "../protocol/stores";
+  import { focusInput } from "../terminal/focus";
+  import DataView from "./DataView.svelte";
+  import {
+    applyRect,
+    clampRect,
+    moveBy,
+    resizeBy,
+    STEP,
+    type Rect,
+    type Viewport,
+  } from "./geometry";
+
+  interface Source {
+    subscribe(topic: string): Readable<TopicState>;
+    unsubscribe(topic: string): void;
+  }
+
+  let {
+    topic,
+    source,
+    rect,
+    onmove,
+    onclose,
+    onremoved,
+  }: {
+    topic: string;
+    source: Source;
+    rect: Rect;
+    onmove: (rect: Rect) => void;
+    onclose: () => void;
+    onremoved: () => void;
+  } = $props();
+
+  let topicState: TopicState = $state({ status: "pending" });
+  let current: Rect = $derived(clampRect(rect, viewport()));
+  let element: HTMLElement | undefined = $state();
+  let drag: { mode: "move" | "resize"; px: number; py: number; start: Rect } | null = null;
+
+  function viewport(): Viewport {
+    return { width: window.innerWidth, height: window.innerHeight };
+  }
+
+  $effect(() => {
+    if (element) applyRect(element, current);
+  });
+
+  $effect(() => {
+    const store = source.subscribe(topic);
+    const stop = store.subscribe((value) => {
+      topicState = value;
+    });
+    return () => {
+      stop();
+      source.unsubscribe(topic);
+    };
+  });
+
+  $effect(() => {
+    if (topicState.status === "removed") onremoved();
+  });
+
+  $effect(() => {
+    const onresize = (): void => {
+      const next = clampRect(current, viewport());
+      if (
+        next.x !== current.x ||
+        next.y !== current.y ||
+        next.width !== current.width ||
+        next.height !== current.height
+      ) {
+        current = next;
+        onmove(next);
+      }
+    };
+    window.addEventListener("resize", onresize);
+    return () => {
+      window.removeEventListener("resize", onresize);
+    };
+  });
+
+  function begin(mode: "move" | "resize", event: PointerEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    if (target instanceof Element && typeof target.setPointerCapture === "function") {
+      target.setPointerCapture(event.pointerId);
+    }
+    drag = { mode, px: event.clientX, py: event.clientY, start: current };
+  }
+
+  function track(event: PointerEvent): void {
+    if (drag === null) return;
+    const dx = event.clientX - drag.px;
+    const dy = event.clientY - drag.py;
+    current =
+      drag.mode === "move"
+        ? moveBy(drag.start, dx, dy, viewport())
+        : resizeBy(drag.start, dx, dy, viewport());
+  }
+
+  function end(): void {
+    if (drag === null) return;
+    drag = null;
+    onmove(current);
+    focusInput();
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      focusInput();
+      return;
+    }
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-STEP, 0],
+      ArrowRight: [STEP, 0],
+      ArrowUp: [0, -STEP],
+      ArrowDown: [0, STEP],
+    };
+    const step = delta[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    current = event.shiftKey
+      ? resizeBy(current, step[0], step[1], viewport())
+      : moveBy(current, step[0], step[1], viewport());
+    onmove(current);
+  }
+
+  async function close(): Promise<void> {
+    onclose();
+    await tick();
+    focusInput();
+  }
+</script>
+
+<section bind:this={element} class="window" data-owns-focus aria-label={topic}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+  <div
+    class="title"
+    role="group"
+    tabindex="0"
+    aria-label="{topic} window: arrows move, Shift and arrows resize, Escape returns to the input"
+    {onkeydown}
+    onpointerdown={(event) => {
+      if (event.target === event.currentTarget || !(event.target instanceof HTMLButtonElement)) {
+        begin("move", event);
+      }
+    }}
+    onpointermove={track}
+    onpointerup={end}
+    onpointercancel={end}
+  >
+    <span class="name">{topic}</span>
+    <button
+      type="button"
+      aria-label="Close {topic}"
+      onclick={() => {
+        void close();
+      }}
+    >
+      ×
+    </button>
+  </div>
+  <div class="body">
+    {#if topicState.status === "pending"}
+      <p class="note">Waiting for data…</p>
+    {:else if topicState.status === "error"}
+      <p class="note">Error: {topicState.message}</p>
+    {:else if topicState.status === "ready"}
+      {#if topicState.unavailable !== null}
+        <p class="note">Unavailable: {topicState.unavailable}</p>
+      {:else}
+        <DataView value={topicState.data} />
+      {/if}
+    {/if}
+  </div>
+  <div
+    class="corner"
+    role="presentation"
+    onpointerdown={(event) => {
+      begin("resize", event);
+    }}
+    onpointermove={track}
+    onpointerup={end}
+    onpointercancel={end}
+  ></div>
+</section>
+
+<style>
+  .window {
+    position: fixed;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    color: #e5e5e5;
+    background: #1a1a1a;
+    border: 1px solid #888;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    background: #1e2433;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+  }
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .title button {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid #888;
+    cursor: pointer;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    padding: 0.25rem 0.5rem;
+    overflow: auto;
+  }
+  .note {
+    margin: 0;
+  }
+  .corner {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+    touch-action: none;
+    background: linear-gradient(135deg, transparent 50%, #888 50%);
+  }
+</style>

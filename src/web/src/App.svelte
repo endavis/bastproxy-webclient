@@ -5,14 +5,22 @@
   import type { OutputLine } from "./lib/protocol/types";
   import AboutDialog from "./lib/menu/AboutDialog.svelte";
   import Menu from "./lib/menu/Menu.svelte";
+  import { tick } from "svelte";
+
   import { focusInput } from "./lib/terminal/focus";
   import InputLine from "./lib/terminal/InputLine.svelte";
   import OutputPanel from "./lib/terminal/OutputPanel.svelte";
   import type { GridSize } from "./lib/terminal/size";
   import StatusBar from "./lib/terminal/StatusBar.svelte";
+  import DataWindow from "./lib/windows/DataWindow.svelte";
+  import { defaultRect, type Rect } from "./lib/windows/geometry";
+  import { browserStorage, loadWindow, saveWindow } from "./lib/windows/storage";
 
-  let { connection, title = "bastproxy web client" }: { connection: Connection; title?: string } =
-    $props();
+  let {
+    connection,
+    title = "bastproxy web client",
+    storage = browserStorage(),
+  }: { connection: Connection; title?: string; storage?: Storage | null } = $props();
 
   let connState: ConnectionState | undefined = $state();
   let lines: readonly OutputLine[] = $state.raw([]);
@@ -21,6 +29,81 @@
   let sent: GridSize | null = null;
   let aboutOpen = $state(false);
   let help: Menu | undefined = $state();
+
+  interface MenuItem {
+    label: string;
+    select: () => void;
+    checked?: boolean;
+    disabled?: boolean;
+  }
+
+  interface WindowState {
+    open: boolean;
+    rect: Rect;
+  }
+
+  let windows: Record<string, WindowState> = $state({});
+  const restored: Record<string, true> = {};
+
+  const topics = $derived(connState?.topics ?? []);
+  const openTopics = $derived(topics.filter((topic) => windows[topic]?.open === true));
+  const windowItems: MenuItem[] = $derived(
+    topics.length === 0
+      ? [{ label: "No topics", select: () => undefined, disabled: true }]
+      : topics.map((topic) => ({
+          label: topic,
+          checked: windows[topic]?.open === true,
+          select: () => {
+            void toggleWindow(topic);
+          },
+        })),
+  );
+
+  function setWindow(topic: string, next: WindowState): void {
+    windows = { ...windows, [topic]: next };
+    saveWindow(storage, topic, { open: next.open, ...next.rect });
+  }
+
+  async function toggleWindow(topic: string): Promise<void> {
+    const existing = windows[topic];
+    if (existing?.open === true) {
+      setWindow(topic, { ...existing, open: false });
+    } else {
+      const rect =
+        existing?.rect ??
+        defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
+      setWindow(topic, { open: true, rect });
+    }
+    await tick();
+    focusInput();
+  }
+
+  function moveWindow(topic: string, rect: Rect): void {
+    const existing = windows[topic];
+    if (existing) setWindow(topic, { ...existing, rect });
+  }
+
+  function closeWindow(topic: string): void {
+    const existing = windows[topic];
+    if (existing?.open === true) setWindow(topic, { ...existing, open: false });
+  }
+
+  // After a hello, the windows saved as open come back, for the topics the proxy announces.
+  $effect(() => {
+    const restoredNow: Record<string, WindowState> = {};
+    for (const topic of topics) {
+      if (topic in restored) continue;
+      restored[topic] = true;
+      const record = loadWindow(storage, topic);
+      if (record) {
+        restoredNow[topic] = {
+          open: record.open,
+          rect: { x: record.x, y: record.y, width: record.width, height: record.height },
+        };
+      }
+    }
+    if (Object.keys(restoredNow).length > 0) windows = { ...restoredNow, ...windows };
+  });
 
   const helpItems = [
     {
@@ -78,6 +161,7 @@
   <header>
     <h1 class="visually-hidden">{title}</h1>
     <nav aria-label="Menu bar" data-owns-focus>
+      <Menu label="Window" items={windowItems} />
       <Menu bind:this={help} label="Help" items={helpItems} />
     </nav>
   </header>
@@ -94,6 +178,25 @@
   {#if connState}
     <StatusBar state={connState} {helloSeen} />
   {/if}
+  {#each openTopics as topic (topic)}
+    {@const win = windows[topic]}
+    {#if win}
+      <DataWindow
+        {topic}
+        source={connection}
+        rect={win.rect}
+        onmove={(rect: Rect) => {
+          moveWindow(topic, rect);
+        }}
+        onclose={() => {
+          closeWindow(topic);
+        }}
+        onremoved={() => {
+          closeWindow(topic);
+        }}
+      />
+    {/if}
+  {/each}
   {#if aboutOpen}
     <AboutDialog proxy={connState?.proxy ?? null} onclose={closeAbout} />
   {/if}

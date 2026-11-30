@@ -1,0 +1,190 @@
+import { flushSync, mount, tick, unmount } from "svelte";
+import { writable, type Writable } from "svelte/store";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { TopicState } from "../protocol/stores";
+import DataWindow from "./DataWindow.svelte";
+
+let target: HTMLDivElement;
+let app: ReturnType<typeof mount> | undefined;
+let store: Writable<TopicState>;
+const subscribe = vi.fn();
+const unsubscribe = vi.fn();
+const onmove = vi.fn();
+const onclose = vi.fn();
+const onremoved = vi.fn();
+const rect = { x: 100, y: 100, width: 300, height: 200 };
+
+function render(): void {
+  app = mount(DataWindow, {
+    target,
+    props: {
+      topic: "test.alpha",
+      source: { subscribe, unsubscribe },
+      rect,
+      onmove,
+      onclose,
+      onremoved,
+    },
+  });
+  flushSync();
+}
+
+function section(): HTMLElement {
+  const found = target.querySelector<HTMLElement>("section");
+  if (!found) throw new Error("no window");
+  return found;
+}
+
+function title(): HTMLElement {
+  const found = target.querySelector<HTMLElement>(".title");
+  if (!found) throw new Error("no title");
+  return found;
+}
+
+function key(name: string, shiftKey = false): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", {
+    key: name,
+    shiftKey,
+    bubbles: true,
+    cancelable: true,
+  });
+  title().dispatchEvent(event);
+  flushSync();
+  return event;
+}
+
+function pointer(element: Element, type: string, x: number, y: number): void {
+  const event = new MouseEvent(type, {
+    clientX: x,
+    clientY: y,
+    button: 0,
+    bubbles: true,
+    cancelable: true,
+  });
+  element.dispatchEvent(event);
+  flushSync();
+}
+
+beforeEach(() => {
+  store = writable<TopicState>({ status: "pending" });
+  subscribe.mockReset().mockImplementation(() => store);
+  unsubscribe.mockReset();
+  onmove.mockReset();
+  onclose.mockReset();
+  onremoved.mockReset();
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+  target = document.createElement("div");
+  document.body.append(target);
+});
+
+afterEach(() => {
+  if (app) void unmount(app);
+  app = undefined;
+  target.remove();
+});
+
+describe("DataWindow", () => {
+  it("subscribes on mount, unsubscribes on unmount and writes its geometry", () => {
+    render();
+    expect(subscribe).toHaveBeenCalledWith("test.alpha");
+    expect(section().style.left).toBe("100px");
+    expect(section().style.width).toBe("300px");
+    void unmount(app as object);
+    app = undefined;
+    expect(unsubscribe).toHaveBeenCalledWith("test.alpha");
+  });
+
+  it("shows the pending, ready, unavailable and error states", () => {
+    render();
+    expect(target.textContent).toContain("Waiting for data");
+    store.set({ status: "ready", data: { hp: 5 }, unavailable: null });
+    flushSync();
+    expect(target.textContent).toContain("hp");
+    store.set({ status: "ready", data: null, unavailable: "no source" });
+    flushSync();
+    expect(target.textContent).toContain("Unavailable: no source");
+    store.set({ status: "error", code: "unknown_topic", message: "gone" });
+    flushSync();
+    expect(target.textContent).toContain("Error: gone");
+  });
+
+  it("reports a removed topic", () => {
+    render();
+    store.set({ status: "removed" });
+    flushSync();
+    expect(onremoved).toHaveBeenCalled();
+  });
+
+  it("closes with the close button", async () => {
+    render();
+    target.querySelector<HTMLButtonElement>("button")?.click();
+    await tick();
+    expect(onclose).toHaveBeenCalled();
+  });
+
+  it("moves with the arrows, resizes with Shift and the arrows", () => {
+    render();
+    key("ArrowRight");
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, x: 110 });
+    key("ArrowUp");
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, x: 110, y: 90 });
+    key("ArrowRight", true);
+    expect(onmove).toHaveBeenLastCalledWith({ x: 110, y: 90, width: 310, height: 200 });
+    expect(section().style.width).toBe("310px");
+  });
+
+  it("ignores other keys and Escape does not move", () => {
+    render();
+    expect(key("a").defaultPrevented).toBe(false);
+    expect(key("Escape").defaultPrevented).toBe(true);
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it("drags by the title bar and saves on release", () => {
+    render();
+    pointer(title(), "pointerdown", 150, 110);
+    pointer(title(), "pointermove", 170, 130);
+    expect(section().style.left).toBe("120px");
+    expect(section().style.top).toBe("120px");
+    expect(onmove).not.toHaveBeenCalled();
+    pointer(title(), "pointerup", 170, 130);
+    expect(onmove).toHaveBeenCalledWith({ ...rect, x: 120, y: 120 });
+  });
+
+  it("keeps a drag inside the viewport", () => {
+    render();
+    pointer(title(), "pointerdown", 150, 110);
+    pointer(title(), "pointermove", 5000, 5000);
+    pointer(title(), "pointerup", 5000, 5000);
+    expect(onmove).toHaveBeenCalledWith({ x: 700, y: 600, width: 300, height: 200 });
+  });
+
+  it("resizes by the corner", () => {
+    render();
+    const corner = target.querySelector<HTMLElement>(".corner");
+    if (!corner) throw new Error("no corner");
+    pointer(corner, "pointerdown", 400, 300);
+    pointer(corner, "pointermove", 450, 330);
+    pointer(corner, "pointerup", 450, 330);
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 350, height: 230 });
+  });
+
+  it("ignores pointer moves without a press", () => {
+    render();
+    pointer(title(), "pointermove", 400, 400);
+    expect(section().style.left).toBe("100px");
+  });
+
+  it("re-clamps when the browser window shrinks", () => {
+    render();
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 350 });
+    window.dispatchEvent(new Event("resize"));
+    flushSync();
+    expect(onmove).toHaveBeenCalledWith({ ...rect, x: 50 });
+    onmove.mockClear();
+    window.dispatchEvent(new Event("resize"));
+    expect(onmove).not.toHaveBeenCalled();
+  });
+});

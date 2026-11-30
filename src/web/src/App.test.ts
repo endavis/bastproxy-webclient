@@ -1,4 +1,4 @@
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App.svelte";
@@ -227,7 +227,9 @@ describe("App menu bar and About dialog", () => {
   });
 
   function help(): HTMLButtonElement {
-    const found = target.querySelector<HTMLButtonElement>("header button[aria-haspopup]");
+    const found = [
+      ...target.querySelectorAll<HTMLButtonElement>("header button[aria-haspopup]"),
+    ].find((node) => node.textContent.trim() === "Help");
     if (!found) throw new Error("no Help button");
     return found;
   }
@@ -283,5 +285,151 @@ describe("App menu bar and About dialog", () => {
     target.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
     flushSync();
     expect(document.activeElement).toBe(help());
+  });
+});
+
+describe("App data windows", () => {
+  const topics = ["test.alpha", "test.beta"];
+  const key = (topic: string): string => `bastproxy-webclient.window.${topic}`;
+
+  function helloWith(socket: FakeSocket, list: string[]): void {
+    socket.receive({ type: "hello", protocol: 1, proxy: "9.9", connection: "c", topics: list });
+  }
+
+  function windowButton(): HTMLButtonElement {
+    const found = [...target.querySelectorAll<HTMLButtonElement>("button[aria-haspopup]")].find(
+      (node) => node.textContent.trim() === "Window",
+    );
+    if (!found) throw new Error("no Window menu");
+    return found;
+  }
+
+  async function items(): Promise<HTMLButtonElement[]> {
+    windowButton().click();
+    await tick();
+    flushSync();
+    return [
+      ...target.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]'),
+    ];
+  }
+
+  async function toggle(index: number): Promise<void> {
+    const list = await items();
+    list[index]?.click();
+    await tick();
+    flushSync();
+  }
+
+  function sentOf(type: string): Record<string, unknown>[] {
+    return last().sent.filter((message) => message["type"] === type);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("puts the Window menu before Help and says so when there are no topics", async () => {
+    render(makeConnection());
+    last().hello();
+    const labels = [...target.querySelectorAll("nav button[aria-haspopup]")].map((node) =>
+      node.textContent.trim(),
+    );
+    expect(labels).toEqual(["Window", "Help"]);
+    const list = await items();
+    expect(list.map((node) => node.textContent.trim())).toEqual(["No topics"]);
+    expect(list[0]?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("lists the announced topics, opens a window with a subscribe and closes it with an unsubscribe", async () => {
+    render(makeConnection());
+    helloWith(last(), topics);
+    const list = await items();
+    expect(list.map((node) => node.textContent.trim())).toEqual(topics);
+    list[0]?.click();
+    await tick();
+    flushSync();
+    expect(sentOf("subscribe")).toEqual([{ v: 1, type: "subscribe", topic: "test.alpha" }]);
+    expect(target.querySelector("section")?.getAttribute("aria-label")).toBe("test.alpha");
+    last().receive({ type: "snapshot", topic: "test.alpha", data: { hp: 5 } });
+    expect(target.querySelector("section")?.textContent).toContain("hp");
+    const reopened = await items();
+    expect(reopened[0]?.getAttribute("aria-checked")).toBe("true");
+    reopened[0]?.click();
+    await tick();
+    flushSync();
+    expect(sentOf("unsubscribe")).toEqual([{ v: 1, type: "unsubscribe", topic: "test.alpha" }]);
+    expect(target.querySelector("section")).toBeNull();
+  });
+
+  it("closes with the close button", async () => {
+    render(makeConnection());
+    helloWith(last(), topics);
+    await toggle(1);
+    target.querySelector<HTMLButtonElement>("section .title button")?.click();
+    await tick();
+    flushSync();
+    expect(target.querySelector("section")).toBeNull();
+    expect(sentOf("unsubscribe")).toEqual([{ v: 1, type: "unsubscribe", topic: "test.beta" }]);
+    expect(JSON.parse(localStorage.getItem(key("test.beta")) ?? "{}")).toMatchObject({
+      open: false,
+    });
+  });
+
+  it("closes the window when the proxy removes the topic", async () => {
+    render(makeConnection());
+    helloWith(last(), topics);
+    await toggle(0);
+    last().receive({ type: "error", code: "topic_removed", message: "gone", topic: "test.alpha" });
+    await tick();
+    flushSync();
+    expect(target.querySelector("section")).toBeNull();
+  });
+
+  it("restores a window saved as open, only for announced topics", () => {
+    const saved = { open: true, x: 20, y: 30, width: 250, height: 150 };
+    localStorage.setItem(key("test.alpha"), JSON.stringify(saved));
+    localStorage.setItem(key("test.other"), JSON.stringify(saved));
+    render(makeConnection());
+    helloWith(last(), topics);
+    const windows = target.querySelectorAll("section");
+    expect(windows).toHaveLength(1);
+    expect(windows[0]?.style.left).toBe("20px");
+    expect(sentOf("subscribe")).toEqual([{ v: 1, type: "subscribe", topic: "test.alpha" }]);
+  });
+
+  it("saves the geometry after a keyboard move", async () => {
+    render(makeConnection());
+    helloWith(last(), topics);
+    await toggle(0);
+    const bar = target.querySelector<HTMLElement>("section .title");
+    const before = JSON.parse(localStorage.getItem(key("test.alpha")) ?? "{}") as { x: number };
+    bar?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+    );
+    flushSync();
+    const after = JSON.parse(localStorage.getItem(key("test.alpha")) ?? "{}") as { x: number };
+    expect(after.x).toBe(before.x - 10);
+  });
+
+  it("still works when the storage throws", async () => {
+    const broken = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    } as unknown as Storage;
+    render(makeConnection(), { storage: broken });
+    helloWith(last(), topics);
+    await toggle(0);
+    expect(target.querySelector("section")).not.toBeNull();
+  });
+
+  it("works without any storage", async () => {
+    render(makeConnection(), { storage: null });
+    helloWith(last(), topics);
+    await toggle(0);
+    expect(target.querySelector("section")).not.toBeNull();
   });
 });
