@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796071828187,
+  "lastUpdate": 1796073065203,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1121,6 +1121,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.1408850567070868e-7",
             "extra": "mean: 2.190081485263162 usec\nrounds: 47022"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dadb154e029178252877c1c1a94e5e94549716fb",
+          "message": "feat: apply provider display hints in data windows (merges PR #42, addresses #40)\n\nRead the optional hello.topic_hints that core added (bastproxy #907) and\napply it generically in data windows: title, ordered and labelled fields\nwith unlisted fields hidden, countdown fields shown as time left, the\nempty text, and open_on_change with a per-topic Auto override stored\nbeside the window position. A topic without hints renders as before.\n\nThe connection gains watch() so a closed window still hears updates,\nand the vendored socket-v1 schema is refreshed to core f183b948.\n\nAddresses #40\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-30T21:10:25Z",
+          "tree_id": "aee7a4734f8c88854d3d591a6217cd75efb2c4e6",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/dadb154e029178252877c1c1a94e5e94549716fb"
+        },
+        "date": 1796073064865,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8348573.452943502,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0111724919162944e-8",
+            "extra": "mean: 119.78094289239613 nsec\nrounds: 88324"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8231435.887150745,
+            "unit": "iter/sec",
+            "range": "stddev: 1.220538625678413e-8",
+            "extra": "mean: 121.48548730859922 nsec\nrounds: 83879"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5401569.628337858,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3386680463807047e-8",
+            "extra": "mean: 185.13137269466515 nsec\nrounds: 54994"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2136440.480594462,
+            "unit": "iter/sec",
+            "range": "stddev: 6.648078734933468e-8",
+            "extra": "mean: 468.0682701358249 nsec\nrounds: 184163"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 450231.67657715175,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7989793588906332e-7",
+            "extra": "mean: 2.221078729072142 usec\nrounds: 46124"
           }
         ]
       }
