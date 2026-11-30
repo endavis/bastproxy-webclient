@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796073065203,
+  "lastUpdate": 1796075270401,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1180,6 +1180,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7989793588906332e-7",
             "extra": "mean: 2.221078729072142 usec\nrounds: 46124"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a0e80ccd5645c13b2173b405b1e866b8d47ab14c",
+          "message": "feat: hide an auto-opening data window when its data turns empty, and add a per-window menu (merges PR #44, addresses #43)\n\nfeat: hide an auto-opening data window when its data turns empty\n\nA topic whose hints set open_on_change now hides its window when an\nupdate or snapshot is null, {}, [] or undefined, using the same check as\nthe empty text. The watch stays, so the next non-empty update reopens\nit, and the saved open state follows the hide. Auto off, topics without\nopen_on_change and windows the user just opened by hand are unchanged.\nHiding returns focus to the input only if the hidden window held it.\n\nEach data window gets an options menu built on lib/menu/ whose\ncheckable \"Auto open/hide\" item replaces the separate Auto button. The\nstored autoOpen keeps working. connection.watch takes an optional\nsnapshot listener, and the empty check moves to lib/windows/empty.ts.\n\nAddresses #43\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-11-30T21:47:06Z",
+          "tree_id": "1c50e2a0dc576080660c9d5b5e9adfbfa00d3072",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/a0e80ccd5645c13b2173b405b1e866b8d47ab14c"
+        },
+        "date": 1796075269528,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 7858277.9828540115,
+            "unit": "iter/sec",
+            "range": "stddev: 3.456829631668343e-8",
+            "extra": "mean: 127.25434276846676 nsec\nrounds: 79949"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8078086.526074668,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3487426141524475e-8",
+            "extra": "mean: 123.7916921008673 nsec\nrounds: 81780"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5947477.45306335,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6340946393404154e-8",
+            "extra": "mean: 168.13851046798553 nsec\nrounds: 65054"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2253575.2701591253,
+            "unit": "iter/sec",
+            "range": "stddev: 6.902902297197429e-8",
+            "extra": "mean: 443.7393386595825 nsec\nrounds: 198138"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 453661.826229133,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7477992032169878e-7",
+            "extra": "mean: 2.2042850911924106 usec\nrounds: 47482"
           }
         ]
       }
