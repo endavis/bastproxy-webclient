@@ -70,6 +70,7 @@ interface HelloMessage extends Envelope<"hello"> {
   proxy: string;
   connection: string;
   topics: string[];
+  topic_hints?: unknown;
 }
 interface OutputMessage extends Envelope<"output">, OutputLine {}
 interface SnapshotMessage extends Envelope<"snapshot"> {
@@ -134,7 +135,10 @@ const BASE = ["v", "type"] as const;
 
 /** The fields of each message: what the schema requires and what it allows besides. */
 export const MESSAGE_FIELDS = {
-  hello: { required: [...BASE, "protocol", "proxy", "connection", "topics"], optional: [] },
+  hello: {
+    required: [...BASE, "protocol", "proxy", "connection", "topics"],
+    optional: ["topic_hints"],
+  },
   output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
   snapshot: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
   update: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },

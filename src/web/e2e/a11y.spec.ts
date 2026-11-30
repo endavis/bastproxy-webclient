@@ -110,3 +110,34 @@ test("axe finds nothing with a data window open", async ({ page }) => {
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with a hinted data window open", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, { target: "a test target", ends: 4_000_000_000 }));
+      }
+    });
+    ws.send(
+      hello("9.9", ["test.quest"], {
+        "test.quest": {
+          title: "Test quest",
+          fields: [
+            { name: "target", label: "Target" },
+            { name: "ends", label: "Time left" },
+          ],
+          countdown: ["ends"],
+          open_on_change: true,
+        },
+      }),
+    );
+    ws.send(output("a line of output", { record: "r1" }));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("a line of output");
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Test quest" }).click();
+  await expect(page.getByRole("region", { name: "Test quest" })).toContainText("Time left");
+  expect(await violations(page)).toEqual([]);
+});

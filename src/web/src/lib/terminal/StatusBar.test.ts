@@ -13,6 +13,7 @@ function render(change: Partial<ConnectionState>, helloSeen = false): string {
     message: null,
     proxy: null,
     topics: [],
+    topicHints: {},
     retryInMs: null,
     viewOnly: false,
     ...change,

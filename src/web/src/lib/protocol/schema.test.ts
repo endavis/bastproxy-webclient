@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { HINT_KEYS } from "./hints";
 import {
   CALL_REASONS,
   CLIENT_MESSAGE_TYPES,
@@ -97,4 +98,25 @@ describe("the vendored schema", () => {
       expect(sorted(MESSAGE_FIELDS[type].optional)).toEqual(sorted(expected.optional));
     },
   );
+});
+
+describe("provider display hints", () => {
+  it("are an optional hello field", () => {
+    expect(MESSAGE_FIELDS.hello.optional).toContain("topic_hints");
+    const props = def("hello")["properties"] as Record<string, Json>;
+    expect(props["topic_hints"]).toEqual({ $ref: "#/$defs/topicHints" });
+    expect(def("hello")["required"]).not.toContain("topic_hints");
+  });
+
+  it("have the keys the client reads", () => {
+    const props = def("providerHints")["properties"] as Json;
+    expect(sorted(Object.keys(props))).toEqual(sorted(HINT_KEYS));
+  });
+
+  it("list fields as a name and a label", () => {
+    const props = def("providerHints")["properties"] as Record<string, Json>;
+    const items = (props["fields"] as Json)["items"] as Json;
+    expect(sorted(items["required"] as string[])).toEqual(["label", "name"]);
+    expect(items["additionalProperties"]).toBe(false);
+  });
 });

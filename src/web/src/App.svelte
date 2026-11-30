@@ -40,18 +40,21 @@
   interface WindowState {
     open: boolean;
     rect: Rect;
+    autoOpen?: boolean;
   }
 
   let windows: Record<string, WindowState> = $state({});
   const restored: Record<string, true> = {};
 
   const topics = $derived(connState?.topics ?? []);
+  const topicHints = $derived(connState?.topicHints ?? {});
+  const titleOf = (topic: string): string => topicHints[topic]?.title ?? topic;
   const openTopics = $derived(topics.filter((topic) => windows[topic]?.open === true));
   const windowItems: MenuItem[] = $derived(
     topics.length === 0
       ? [{ label: "No topics", select: () => undefined, disabled: true }]
       : topics.map((topic) => ({
-          label: topic,
+          label: titleOf(topic),
           checked: windows[topic]?.open === true,
           select: () => {
             void toggleWindow(topic);
@@ -61,7 +64,11 @@
 
   function setWindow(topic: string, next: WindowState): void {
     windows = { ...windows, [topic]: next };
-    saveWindow(storage, topic, { open: next.open, ...next.rect });
+    saveWindow(storage, topic, {
+      open: next.open,
+      ...next.rect,
+      ...(next.autoOpen === undefined ? {} : { autoOpen: next.autoOpen }),
+    });
   }
 
   async function toggleWindow(topic: string): Promise<void> {
@@ -72,10 +79,29 @@
       const rect =
         existing?.rect ??
         defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
-      setWindow(topic, { open: true, rect });
+      setWindow(topic, { ...existing, open: true, rect });
     }
     await tick();
     focusInput();
+  }
+
+  function toggleAuto(topic: string): void {
+    const existing = windows[topic];
+    const next = existing?.autoOpen === false;
+    const rect =
+      existing?.rect ??
+      defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
+    setWindow(topic, { open: existing?.open === true, rect, autoOpen: next });
+  }
+
+  // An update to a watched topic opens its window when closed; the input keeps the focus.
+  function autoOpenWindow(topic: string): void {
+    const existing = windows[topic];
+    if (existing?.open === true || existing?.autoOpen === false) return;
+    const rect =
+      existing?.rect ??
+      defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
+    setWindow(topic, { ...existing, open: true, rect });
   }
 
   function moveWindow(topic: string, rect: Rect): void {
@@ -99,10 +125,41 @@
         restoredNow[topic] = {
           open: record.open,
           rect: { x: record.x, y: record.y, width: record.width, height: record.height },
+          ...(record.autoOpen === undefined ? {} : { autoOpen: record.autoOpen }),
         };
       }
     }
     if (Object.keys(restoredNow).length > 0) windows = { ...restoredNow, ...windows };
+  });
+
+  // Topics whose hints say to open on change, unless the user turned that off, are watched
+  // while closed (and open) so an update can open the window.
+  const watchStops: Record<string, () => void> = {};
+  const autoTopics = $derived(
+    topics.filter(
+      (topic) => topicHints[topic]?.open_on_change === true && windows[topic]?.autoOpen !== false,
+    ),
+  );
+
+  function stopWatching(topic: string): void {
+    watchStops[topic]?.();
+    Reflect.deleteProperty(watchStops, topic);
+  }
+
+  $effect(() => {
+    for (const topic of Object.keys(watchStops)) {
+      if (!autoTopics.includes(topic)) stopWatching(topic);
+    }
+    for (const topic of autoTopics) {
+      if (topic in watchStops) continue;
+      watchStops[topic] = connection.watch(topic, () => {
+        autoOpenWindow(topic);
+      });
+    }
+  });
+
+  $effect(() => () => {
+    for (const topic of Object.keys(watchStops)) stopWatching(topic);
   });
 
   const helpItems = [
@@ -185,6 +242,11 @@
         {topic}
         source={connection}
         rect={win.rect}
+        hints={topicHints[topic] ?? null}
+        autoOpen={win.autoOpen !== false}
+        ontoggleauto={() => {
+          toggleAuto(topic);
+        }}
         onmove={(rect: Rect) => {
           moveWindow(topic, rect);
         }}

@@ -2,6 +2,8 @@ import type { Rect } from "./geometry";
 
 export interface WindowRecord extends Rect {
   open: boolean;
+  /** The user's choice about opening on change; absent when never chosen. */
+  autoOpen?: boolean;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -38,7 +40,10 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
     ) {
       return null;
     }
-    return { open, x, y, width, height };
+    const base = { open, x, y, width, height };
+    return typeof record["autoOpen"] === "boolean"
+      ? { ...base, autoOpen: record["autoOpen"] }
+      : base;
   } catch {
     return null;
   }
