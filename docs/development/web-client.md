@@ -188,7 +188,7 @@ pass.
 
 ## Terminal view
 
-`App.svelte` is the terminal view on the protocol client: a menu bar (Help, then About), the output
+`App.svelte` is the terminal view on the protocol client: a menu bar (Window, then Help with About), the output
 panel, the input line and the status bar below it. The title stays in the page as a visually hidden
 `h1`. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location) })` and
 passes it to `App` as the required `connection` prop; `App` calls `connect()` when it mounts and
@@ -201,6 +201,7 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 | `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
 | `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves |
 | `../menu/AboutDialog.svelte` | A native `<dialog>` opened with `showModal()`: client version, proxy version, the two repository links and an x close button; Escape and a click on the backdrop close it |
+| `../windows/` | The data windows (see Data windows below) |
 | `StatusBar.svelte` | The connection status, the connection message and the login notice |
 | `palette.ts`, `colours.css` | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ |
 | `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize` |
@@ -221,6 +222,38 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 - **Window size.** The client sends `cols` and `rows` when the status becomes `open` and when the
   window resizes, measured from a hidden 10-character span in the output font. A size equal to the last
   one sent is not sent again; the record clears when the status leaves `open`, so a reconnect sends it.
+
+## Data windows
+
+The **Window** menu, before **Help**, lists `connState.topics` (the topics of the last `hello`) as
+checkable items (`menuitemcheckbox`, `aria-checked`); with no topics it shows one disabled "No topics"
+item. Checking one opens a floating `DataWindow` that calls `connection.subscribe(topic)`; unchecking it
+or the close button calls `connection.unsubscribe(topic)`, and a `topic_removed` closes it. The client
+knows nothing about what a topic holds: `DataView.svelte` renders any JSON as text (an object as a
+definition list, an array of objects as a table, other arrays as a list, `null` as `null`), never with
+`{@html}`.
+
+| File (`src/lib/windows/`) | Holds |
+| :--- | :--- |
+| `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy` and `applyRect` |
+| `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
+| `DataView.svelte` | The recursive renderer |
+| `DataWindow.svelte` | Title bar, close button, resize corner, the pending, ready, unavailable and error bodies |
+
+- **Persistence.** Each topic's `{open, x, y, width, height}` is kept under
+  `bastproxy-webclient.window.<topic>`, validated field by field. After a `hello` the windows saved as
+  open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
+  Blocked or full storage only means nothing is remembered.
+- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the only place that
+  writes styles: the CSSOM is not blocked by a `style-src` without `'unsafe-inline'`, unlike a `style=`
+  attribute or a Svelte `style:` directive. The e2e tests run under the preview's CSP and fail on a
+  console error.
+- **Focus.** A window is `data-owns-focus`. Pressing the title bar or corner calls `preventDefault()` and
+  captures the pointer; releasing saves the rect and calls `focusInput()`. The title bar is focusable:
+  arrows move 10 px, Shift and arrows resize, Escape calls `focusInput()`. The menu toggle and the close
+  button call `focusInput()` after `tick()`. `focus.ts` is unchanged.
+- **Layout.** `position: fixed` and `z-index: 5`, below the menu popup (10). A rect is re-clamped when
+  the browser window resizes. There is no bring-to-front.
 
 ## Focus
 
@@ -256,7 +289,11 @@ sideways, that the input line sits inside the window with the status bar below i
 output panel fills the space between the header and the input line, also with the Help menu and the
 About dialog open. `e2e/menu.spec.ts` covers About's contents, closing it (x, Escape, backdrop) with the
 focus returning to the input, the keyboard-only flow, and the focus rules above. `e2e/socket.ts` holds the mock frame
-builders these tests share.
+builders these tests share. `e2e/windows.spec.ts` covers opening, updating and closing a window with the
+input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
+move and resize, reload persistence, blocked storage, `topic_removed` and the waiting and unavailable
+states, all asserting no page or console error; `a11y.spec.ts` and `layout.spec.ts` each add a state with a
+window open. `e2e/socket.ts` builds the `hello` (with topics), `snapshot`, `update` and `topic_removed` frames.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
 `uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system

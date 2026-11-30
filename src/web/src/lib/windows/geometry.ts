@@ -1,0 +1,63 @@
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Viewport {
+  width: number;
+  height: number;
+}
+
+const MIN_WIDTH = 160;
+const MIN_HEIGHT = 80;
+export const STEP = 10;
+
+const DEFAULT_WIDTH = 320;
+const DEFAULT_HEIGHT = 240;
+const CASCADE = 24;
+const TOP = 40;
+
+/** Make the rect fit inside the viewport: at least the minimum size, at most the viewport. */
+export function clampRect(rect: Rect, viewport: Viewport): Rect {
+  const width = Math.max(MIN_WIDTH, Math.min(rect.width, viewport.width));
+  const height = Math.max(MIN_HEIGHT, Math.min(rect.height, viewport.height));
+  const x = Math.max(0, Math.min(rect.x, viewport.width - width));
+  const y = Math.max(0, Math.min(rect.y, viewport.height - height));
+  return { x, y, width, height };
+}
+
+/** Where a new window opens: right-aligned, each one already open shifted down and left. */
+export function defaultRect(openCount: number, viewport: Viewport): Rect {
+  const width = DEFAULT_WIDTH;
+  const height = DEFAULT_HEIGHT;
+  return clampRect(
+    {
+      x: viewport.width - width - 16 - openCount * CASCADE,
+      y: TOP + openCount * CASCADE,
+      width,
+      height,
+    },
+    viewport,
+  );
+}
+
+export function moveBy(rect: Rect, dx: number, dy: number, viewport: Viewport): Rect {
+  return clampRect({ ...rect, x: rect.x + dx, y: rect.y + dy }, viewport);
+}
+
+export function resizeBy(rect: Rect, dw: number, dh: number, viewport: Viewport): Rect {
+  return clampRect({ ...rect, width: rect.width + dw, height: rect.height + dh }, viewport);
+}
+
+/**
+ * Write the rect to the element. This is the only place that writes styles: it goes through the
+ * CSSOM, which a `style-src` without 'unsafe-inline' allows, unlike a style attribute.
+ */
+export function applyRect(element: HTMLElement, rect: Rect): void {
+  element.style.setProperty("left", `${rect.x}px`);
+  element.style.setProperty("top", `${rect.y}px`);
+  element.style.setProperty("width", `${rect.width}px`);
+  element.style.setProperty("height", `${rect.height}px`);
+}

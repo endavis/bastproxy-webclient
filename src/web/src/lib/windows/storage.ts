@@ -1,0 +1,55 @@
+import type { Rect } from "./geometry";
+
+export interface WindowRecord extends Rect {
+  open: boolean;
+}
+
+const PREFIX = "bastproxy-webclient.window.";
+
+/** The browser's localStorage, or null when the browser refuses access to it. */
+export function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** What was saved for a topic, or null when nothing usable is there. Never throws. */
+export function loadWindow(storage: Storage | null, topic: string): WindowRecord | null {
+  if (storage === null) return null;
+  try {
+    const raw = storage.getItem(PREFIX + topic);
+    if (raw === null) return null;
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null) return null;
+    const record = value as Record<string, unknown>;
+    const { open, x, y, width, height } = record;
+    if (
+      typeof open !== "boolean" ||
+      !isFiniteNumber(x) ||
+      !isFiniteNumber(y) ||
+      !isFiniteNumber(width) ||
+      !isFiniteNumber(height)
+    ) {
+      return null;
+    }
+    return { open, x, y, width, height };
+  } catch {
+    return null;
+  }
+}
+
+/** Save a topic's window; a refusing storage is ignored. */
+export function saveWindow(storage: Storage | null, topic: string, record: WindowRecord): void {
+  if (storage === null) return;
+  try {
+    storage.setItem(PREFIX + topic, JSON.stringify(record));
+  } catch {
+    // Storage full or blocked: the window still works, it just is not remembered.
+  }
+}

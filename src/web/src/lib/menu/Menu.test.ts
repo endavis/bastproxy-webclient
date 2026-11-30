@@ -154,3 +154,64 @@ describe("Menu", () => {
     outside.remove();
   });
 });
+
+describe("Menu checkable and disabled items", () => {
+  const pick = vi.fn();
+  const gone = vi.fn();
+
+  function renderWith(
+    list: { label: string; select: () => void; checked?: boolean; disabled?: boolean }[],
+  ): void {
+    if (app) void unmount(app);
+    pick.mockReset();
+    gone.mockReset();
+    app = mount(Menu, { target, props: { label: "Window", items: list } });
+    flushSync();
+  }
+
+  function boxes(): HTMLButtonElement[] {
+    return [...target.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')];
+  }
+
+  it("uses menuitemcheckbox with aria-checked, and keyboard navigation reaches them", async () => {
+    renderWith([
+      { label: "test.alpha", select: pick, checked: true },
+      { label: "test.beta", select: gone, checked: false },
+    ]);
+    await press(button(), "ArrowDown");
+    expect(boxes().map((box) => box.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(document.activeElement).toBe(boxes()[0]);
+    const list = target.querySelector('[role="menu"]');
+    if (!list) throw new Error("no menu");
+    await press(list, "ArrowDown");
+    expect(document.activeElement).toBe(boxes()[1]);
+    boxes()[1]?.click();
+    flushSync();
+    expect(gone).toHaveBeenCalledOnce();
+  });
+
+  it("does not run a disabled item and keeps the menu usable when only disabled items exist", async () => {
+    renderWith([{ label: "No topics", select: pick, disabled: true }]);
+    await press(button(), "ArrowDown");
+    const item = target.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    expect(item?.getAttribute("aria-disabled")).toBe("true");
+    item?.click();
+    flushSync();
+    expect(pick).not.toHaveBeenCalled();
+  });
+
+  it("copes with an empty list on arrow keys, Tab and Escape", async () => {
+    renderWith([]);
+    await press(button(), "ArrowDown");
+    const list = target.querySelector('[role="menu"]');
+    if (!list) throw new Error("no menu");
+    await press(list, "ArrowDown");
+    await press(list, "Tab");
+    expect(target.querySelector('[role="menu"]')).toBeNull();
+    await press(button(), "ArrowDown");
+    const again = target.querySelector('[role="menu"]');
+    if (!again) throw new Error("no menu");
+    await press(again, "Escape");
+    expect(target.querySelector('[role="menu"]')).toBeNull();
+  });
+});

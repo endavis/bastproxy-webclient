@@ -3,7 +3,7 @@
 
   import { focusInput } from "../terminal/focus";
 
-  type Item = { label: string; select: () => void };
+  type Item = { label: string; select: () => void; checked?: boolean; disabled?: boolean };
 
   let { label, items }: { label: string; items: readonly Item[] } = $props();
 
@@ -21,7 +21,13 @@
   }
 
   function entries(): HTMLButtonElement[] {
-    return list ? [...list.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')] : [];
+    return list
+      ? [
+          ...list.querySelectorAll<HTMLButtonElement>(
+            '[role="menuitem"], [role="menuitemcheckbox"]',
+          ),
+        ]
+      : [];
   }
 
   async function show(which: "first" | "last"): Promise<void> {
@@ -56,6 +62,16 @@
 
   function onmenukeydown(event: KeyboardEvent): void {
     const all = entries();
+    if (all.length === 0) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        hide();
+        focusButton();
+      } else if (event.key === "Tab") {
+        hide();
+      }
+      return;
+    }
     const at = all.findIndex((entry) => entry === document.activeElement);
     let next: number;
     switch (event.key) {
@@ -99,6 +115,7 @@
   }
 
   function activate(item: Item): void {
+    if (item.disabled) return;
     hide();
     item.select();
   }
@@ -129,7 +146,9 @@
         <li role="none">
           <button
             type="button"
-            role="menuitem"
+            role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+            aria-checked={item.checked}
+            aria-disabled={item.disabled ? true : undefined}
             tabindex="-1"
             onclick={() => {
               activate(item);
@@ -179,5 +198,15 @@
   li button:hover,
   li button:focus {
     background: #333;
+  }
+  li button[aria-disabled="true"] {
+    color: #aaa;
+    cursor: default;
+  }
+  li button[aria-checked="true"]::before {
+    content: "\2713\00a0";
+  }
+  li button[aria-checked="false"]::before {
+    content: "\00a0\00a0";
   }
 </style>
