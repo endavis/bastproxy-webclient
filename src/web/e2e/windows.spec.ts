@@ -307,11 +307,17 @@ test("turning Auto off keeps a closed window closed on an update, also after a r
   harness.setData({ target: "t", ends: 1 });
   harness.route().send(update(QUEST, { target: "t", ends: 1 }));
   await expect(win(page, "Test quest")).toBeVisible();
-  const auto = page.getByRole("button", { name: "Auto: open Test quest on change" });
-  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  const options = page.getByRole("button", { name: "Menu for Test quest" });
+  await options.click();
+  const auto = page.getByRole("menuitemcheckbox", { name: "Auto open/hide" });
+  await expect(auto).toHaveAttribute("aria-checked", "true");
   await auto.click();
-  await expect(auto).toHaveAttribute("aria-pressed", "false");
+  await expect(auto).toBeHidden();
   await expect(page.getByLabel("Command")).toBeFocused();
+  await options.click();
+  await expect(auto).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(options).toBeFocused();
   await page.getByRole("button", { name: "Close Test quest" }).click();
   await expect(win(page, "Test quest")).toBeHidden();
 
@@ -325,8 +331,51 @@ test("turning Auto off keeps a closed window closed on an update, also after a r
   await page.waitForTimeout(300);
   await expect(win(page, "Test quest")).toBeHidden();
   await toggle(page, "Test quest");
-  await expect(
-    page.getByRole("button", { name: "Auto: open Test quest on change" }),
-  ).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Menu for Test quest" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  expect(harness.problems).toEqual([]);
+});
+
+test("a window hides when its data turns empty, reopens on new data and stays hidden after a reload", async ({
+  page,
+}) => {
+  const harness = await start(page, { hints: QUEST_HINTS, data: null });
+  harness.setData({ target: "t", ends: 1 });
+  harness.route().send(update(QUEST, { target: "t", ends: 1 }));
+  await expect(win(page, "Test quest")).toBeVisible();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  harness.setData(null);
+  harness.route().send(update(QUEST, null));
+  await expect(win(page, "Test quest")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  harness.setData({ target: "t2", ends: 1 });
+  harness.route().send(update(QUEST, { target: "t2", ends: 1 }));
+  await expect(win(page, "Test quest")).toBeVisible();
+
+  harness.setData(null);
+  harness.route().send(update(QUEST, null));
+  await expect(win(page, "Test quest")).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await page.waitForTimeout(300);
+  await expect(win(page, "Test quest")).toBeHidden();
+  expect(harness.problems).toEqual([]);
+});
+
+test("hiding a window that held the focus returns it to the input", async ({ page }) => {
+  const harness = await start(page, { hints: QUEST_HINTS, data: null });
+  harness.setData({ target: "t", ends: 1 });
+  harness.route().send(update(QUEST, { target: "t", ends: 1 }));
+  await expect(win(page, "Test quest")).toBeVisible();
+  await page.getByRole("button", { name: "Close Test quest" }).focus();
+  harness.setData(null);
+  harness.route().send(update(QUEST, null));
+  await expect(win(page, "Test quest")).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
   expect(harness.problems).toEqual([]);
 });

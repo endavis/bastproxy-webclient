@@ -13,6 +13,7 @@
   import type { GridSize } from "./lib/terminal/size";
   import StatusBar from "./lib/terminal/StatusBar.svelte";
   import DataWindow from "./lib/windows/DataWindow.svelte";
+  import { isEmpty } from "./lib/windows/empty";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
   import { browserStorage, loadWindow, saveWindow } from "./lib/windows/storage";
 
@@ -45,6 +46,9 @@
 
   let windows: Record<string, WindowState> = $state({});
   const restored: Record<string, true> = {};
+  // Topics whose window the user opened by hand (or turned Auto on for): an empty snapshot does
+  // not hide them. Left on any update, close or hide.
+  const heldUntilChange: Record<string, true> = {};
 
   const topics = $derived(connState?.topics ?? []);
   const topicHints = $derived(connState?.topicHints ?? {});
@@ -74,8 +78,10 @@
   async function toggleWindow(topic: string): Promise<void> {
     const existing = windows[topic];
     if (existing?.open === true) {
+      Reflect.deleteProperty(heldUntilChange, topic);
       setWindow(topic, { ...existing, open: false });
     } else {
+      heldUntilChange[topic] = true;
       const rect =
         existing?.rect ??
         defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
@@ -91,6 +97,7 @@
     const rect =
       existing?.rect ??
       defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
+    if (next && existing?.open === true) heldUntilChange[topic] = true;
     setWindow(topic, { open: existing?.open === true, rect, autoOpen: next });
   }
 
@@ -104,6 +111,33 @@
     setWindow(topic, { ...existing, open: true, rect });
   }
 
+  // Empty data hides an auto window; saved state follows, and the watch stays so the next
+  // non-empty update reopens it. The focus goes to the input only if the window held it.
+  async function hideWindow(topic: string): Promise<void> {
+    Reflect.deleteProperty(heldUntilChange, topic);
+    const existing = windows[topic];
+    if (existing?.open !== true) return;
+    const section = [...document.querySelectorAll<HTMLElement>("[data-window]")].find(
+      (node) => node.dataset["window"] === topic,
+    );
+    const held = section?.contains(document.activeElement) ?? false;
+    setWindow(topic, { ...existing, open: false });
+    if (held) {
+      await tick();
+      focusInput();
+    }
+  }
+
+  function onTopicUpdate(topic: string, data: unknown): void {
+    Reflect.deleteProperty(heldUntilChange, topic);
+    if (isEmpty(data)) void hideWindow(topic);
+    else autoOpenWindow(topic);
+  }
+
+  function onTopicSnapshot(topic: string, data: unknown): void {
+    if (isEmpty(data) && !Object.hasOwn(heldUntilChange, topic)) void hideWindow(topic);
+  }
+
   function moveWindow(topic: string, rect: Rect): void {
     const existing = windows[topic];
     if (existing) setWindow(topic, { ...existing, rect });
@@ -111,6 +145,7 @@
 
   function closeWindow(topic: string): void {
     const existing = windows[topic];
+    Reflect.deleteProperty(heldUntilChange, topic);
     if (existing?.open === true) setWindow(topic, { ...existing, open: false });
   }
 
@@ -152,9 +187,15 @@
     }
     for (const topic of autoTopics) {
       if (topic in watchStops) continue;
-      watchStops[topic] = connection.watch(topic, () => {
-        autoOpenWindow(topic);
-      });
+      watchStops[topic] = connection.watch(
+        topic,
+        (data) => {
+          onTopicUpdate(topic, data);
+        },
+        (data) => {
+          onTopicSnapshot(topic, data);
+        },
+      );
     }
   });
 

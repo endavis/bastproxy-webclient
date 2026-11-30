@@ -168,9 +168,10 @@ and reconnect. A call rejects with a `CallError` whose `reason` is the proxy's r
 proxy removes is not subscribed again; an unknown topic gets an error state; a failed snapshot keeps
 the subscription. Output keeps the newest 5000 lines.
 
-`watch(topic, onupdate)` follows a topic without showing it, so a closed window can react: it
-subscribes on the proxy and calls `onupdate` on each `update` that carries data (not on the snapshot,
-not when `unavailable` is set), and returns a function that stops. It is kept apart from `subscribe`:
+`watch(topic, onupdate, onsnapshot?)` follows a topic without showing it, so a window can react: it
+subscribes on the proxy and calls `onupdate(data)` on each `update` that carries data (not on the
+snapshot) and, when given, `onsnapshot(data)` on each snapshot; neither runs when `unavailable` is
+set. It returns a function that stops. It is kept apart from `subscribe`:
 the proxy subscription is the union of both, `unsubscribe` of a watched topic and a stop of a
 subscribed topic send nothing, and after a reconnect a watched topic is subscribed again only if the
 hello lists it. Data of a watched topic is kept, so a window opened by an update starts with it.
@@ -251,8 +252,9 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
 | `DataView.svelte` | The recursive renderer |
 | `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero) and `formatRemaining` (`m:ss`, `h:mm:ss` from an hour) |
+| `empty.ts` | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule |
 | `HintedView.svelte` | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView` |
-| `DataWindow.svelte` | Title bar, Auto and close buttons, resize corner, the pending, ready, unavailable and error bodies |
+| `DataWindow.svelte` | Title bar with a per-window menu (`lib/menu/Menu.svelte`) and the close button, resize corner, the pending, ready, unavailable and error bodies |
 
 - **Provider hints.** The owner of a topic's data can send hints in the hello (core passes them on
   unread; the client names no topic or field). `title` is the window title, the **Window** menu label,
@@ -263,12 +265,24 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   one-second timer runs only while some end time is in the future and is cleared at zero, on new
   data and on teardown, and there is no `aria-live`. `empty` shows for `null`, `undefined`, `[]` and
   `{}`. A topic without hints, or with only `title` or `open_on_change`, renders as before.
-- **Open on change.** For a topic with `open_on_change: true` the app `watch`es the topic while its
-  window is closed, and an update opens the window at its saved rect (else the next default one). It
-  never calls `focusInput()`, so typing is not interrupted. The window's **Auto** toggle button
-  (`aria-pressed`, shown only for such topics) turns this off per topic; the choice is `autoOpen` in the
-  topic's storage record, which `loadWindow` ignores when it is not a boolean. A topic with Auto off
-  is not watched.
+- **Open on change.** For a topic with `open_on_change: true` the app `watch`es the topic, open or
+  closed, while Auto is on. A non-empty update opens the window at its saved rect (else the next
+  default one) without calling `focusInput()`, so typing is not interrupted. An empty update (`isEmpty`)
+  hides it: the saved state becomes closed, the watch stays, and the next non-empty update opens it
+  again. An empty snapshot hides it too, which closes a window restored as open whose data is gone,
+  unless the user opened it by hand (or turned Auto on) since the last change: that window is held open
+  until the next update, close or hide. A topic with Auto off, or without `open_on_change`, is neither
+  opened nor hidden.
+- **Hiding and focus.** Hiding never takes the focus: the app checks whether the focus is inside the
+  window (`[data-window=<topic>]`) and only then returns it to the input after the window is gone;
+  otherwise the focus stays where it was.
+- **Per-window menu.** Every window's title bar has a **Menu ▾** button (`aria-label` "Menu for
+  <title>", list aligned to its right edge) built from `Menu.svelte` with its `name` and `align`
+  props. Its only item is the checkable **Auto open/hide** (`menuitemcheckbox`); it is disabled for a
+  topic without `open_on_change`. The choice is `autoOpen` in the topic's storage record, which
+  `loadWindow` ignores when it is not a boolean. Picking an item returns the focus to the input once
+  the menu has closed; Escape returns it to the button. Further window options are more entries in the
+  window's `options` list.
 - **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen` once chosen) is kept under
   `bastproxy-webclient.window.<topic>`, validated field by field. After a `hello` the windows saved as
   open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
@@ -323,9 +337,10 @@ builders these tests share. `e2e/windows.spec.ts` covers opening, updating and c
 input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
 move and resize, reload persistence, blocked storage, `topic_removed` and the waiting and unavailable
 states, all asserting no page or console error. It also covers hinted windows: one that opens on an update
-with labelled fields, the input still focused and a countdown (`page.clock`), the empty text, and Auto
-off surviving a close and a reload. `a11y.spec.ts` and `layout.spec.ts` each add a state with a
-window open. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
+with labelled fields, the input still focused and a countdown (`page.clock`), the empty text, hiding on empty data
+(and staying hidden after a reload), the focus returning to the input when the hidden window held it,
+and Auto off, set in the window menu, surviving a close and a reload. `a11y.spec.ts` and `layout.spec.ts` each add a state with a
+window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
 `uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system

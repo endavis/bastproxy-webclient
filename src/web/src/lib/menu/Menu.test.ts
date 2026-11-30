@@ -215,3 +215,21 @@ describe("Menu checkable and disabled items", () => {
     expect(target.querySelector('[role="menu"]')).toBeNull();
   });
 });
+
+describe("Menu name and align", () => {
+  it("names the button with name and lines the list up with the end edge", async () => {
+    void unmount(app as ReturnType<typeof mount>);
+    app = mount(Menu, {
+      target,
+      props: { label: "\u25be", name: "Options for X", align: "end", items: [] },
+    });
+    flushSync();
+    expect(button().getAttribute("aria-label")).toBe("Options for X");
+    expect(target.querySelector(".menu")?.classList.contains("end")).toBe(true);
+  });
+
+  it("has no aria-label and the start edge by default", () => {
+    expect(button().hasAttribute("aria-label")).toBe(false);
+    expect(target.querySelector(".menu")?.classList.contains("end")).toBe(false);
+  });
+});

@@ -442,6 +442,27 @@ describe("watching topics", () => {
     expect(seen).toHaveBeenCalledTimes(1);
   });
 
+  it("passes the data to onupdate and to the snapshot listener", () => {
+    const { conn, socket } = opened();
+    const updates = vi.fn();
+    const snapshots = vi.fn();
+    conn.watch("t1", updates, snapshots);
+    socket.receive({ type: "snapshot", topic: "t1", data: { a: 1 } });
+    expect(snapshots).toHaveBeenCalledWith({ a: 1 });
+    expect(updates).not.toHaveBeenCalled();
+    socket.receive({ type: "update", topic: "t1", data: [] });
+    expect(updates).toHaveBeenCalledWith([]);
+    expect(snapshots).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not run the snapshot listener for an unavailable snapshot", () => {
+    const { conn, socket } = opened();
+    const snapshots = vi.fn();
+    conn.watch("t1", () => undefined, snapshots);
+    socket.receive({ type: "snapshot", topic: "t1", data: null, unavailable: "later" });
+    expect(snapshots).not.toHaveBeenCalled();
+  });
+
   it("does not fire for an unavailable update or another topic", () => {
     const { conn, socket } = opened();
     const seen = vi.fn();
