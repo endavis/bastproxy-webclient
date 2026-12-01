@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796124983770,
+  "lastUpdate": 1796125138619,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1298,6 +1298,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.424039344111861e-7",
             "extra": "mean: 1.3065761975346943 usec\nrounds: 81773"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "969f2ad7abd152cccefb217723f6decad8951733",
+          "message": "fix: keep window menu items on one line and leave out options that do not apply (merges PR #53, addresses #52)\n\nfix: keep window menu items on one line and omit options that do not apply\n\nThe per-window menu wrapped \"Auto open/hide\" onto two lines, and windows\nwhose provider hints lack open_on_change (gq, cp) showed the item\ndisabled. Menu items now use white-space: nowrap, and DataWindow leaves\nthe Auto item out when it does not apply.\n\nAddresses #52\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-01T11:38:21Z",
+          "tree_id": "fcac180babc071ec87ba9f3a8bdd7fef5ff3521f",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/969f2ad7abd152cccefb217723f6decad8951733"
+        },
+        "date": 1796125138230,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8188681.110370372,
+            "unit": "iter/sec",
+            "range": "stddev: 1.71201702412586e-8",
+            "extra": "mean: 122.1197878536963 nsec\nrounds: 84517"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8419011.130467739,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2614991359943497e-8",
+            "extra": "mean: 118.77879533631673 nsec\nrounds: 88091"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5289499.900733526,
+            "unit": "iter/sec",
+            "range": "stddev: 1.884197461656581e-8",
+            "extra": "mean: 189.05378934997694 nsec\nrounds: 54574"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2083606.4554685946,
+            "unit": "iter/sec",
+            "range": "stddev: 8.081725409375078e-8",
+            "extra": "mean: 479.9370809086422 nsec\nrounds: 198847"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 466212.9487047616,
+            "unit": "iter/sec",
+            "range": "stddev: 2.1760414667010258e-7",
+            "extra": "mean: 2.1449425692233817 usec\nrounds: 47781"
           }
         ]
       }
