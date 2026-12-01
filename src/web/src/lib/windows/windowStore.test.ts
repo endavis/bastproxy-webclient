@@ -1,0 +1,90 @@
+import { get } from "svelte/store";
+import { describe, expect, it, vi } from "vitest";
+
+import { loadWindow, saveWindow } from "./storage";
+import { createWindowStore } from "./windowStore";
+
+function memory(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => {
+      map.clear();
+    },
+    getItem: (key: string) => map.get(key) ?? null,
+    key: () => null,
+    removeItem: (key: string) => {
+      map.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+  };
+}
+
+const rect = { x: 1, y: 2, width: 300, height: 200 };
+
+describe("createWindowStore", () => {
+  it("restores saved windows once per topic, including shaded and activeTab", () => {
+    const storage = memory();
+    saveWindow(storage, "a", { open: true, ...rect, shaded: true, activeTab: "Two" });
+    const store = createWindowStore(() => storage);
+    store.restore(["a", "b"]);
+    expect(get(store)).toEqual({
+      a: { open: true, rect, shaded: true, activeTab: "Two" },
+    });
+    saveWindow(storage, "b", { open: false, ...rect });
+    store.restore(["a", "b"]);
+    expect(get(store)["b"]).toBeUndefined();
+  });
+
+  it("lets what is in memory win over what is saved", () => {
+    const storage = memory();
+    saveWindow(storage, "a", { open: true, ...rect });
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: false, rect });
+    store.restore(["a"]);
+    expect(get(store)["a"]).toEqual({ open: false, rect });
+  });
+
+  it("saves on set and on patch, keeping the other fields", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: true, rect, autoOpen: false });
+    store.patch("a", { shaded: true });
+    store.patch("a", { activeTab: "One" });
+    expect(loadWindow(storage, "a")).toEqual({
+      open: true,
+      ...rect,
+      autoOpen: false,
+      shaded: true,
+      activeTab: "One",
+    });
+    expect(get(store)["a"]).toEqual({
+      open: true,
+      rect,
+      autoOpen: false,
+      shaded: true,
+      activeTab: "One",
+    });
+  });
+
+  it("ignores a patch for an unknown topic", () => {
+    const storage = memory();
+    const setItem = vi.spyOn(storage, "setItem");
+    const store = createWindowStore(() => storage);
+    store.patch("nope", { shaded: true });
+    expect(get(store)).toEqual({});
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("works without storage", () => {
+    const store = createWindowStore(() => null);
+    store.restore(["a"]);
+    store.set("a", { open: true, rect });
+    store.patch("a", { shaded: true });
+    expect(get(store)["a"]).toEqual({ open: true, rect, shaded: true });
+  });
+});

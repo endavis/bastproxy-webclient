@@ -1,0 +1,378 @@
+<script lang="ts">
+  import { tick, type Snippet } from "svelte";
+
+  import Menu from "../menu/Menu.svelte";
+  import { focusInput } from "../terminal/focus";
+  import {
+    applyRect,
+    clampRect,
+    moveBy,
+    resizeBy,
+    STEP,
+    type Rect,
+    type Viewport,
+  } from "./geometry";
+  import { pickActive, type WindowTabs } from "./tabs";
+
+  interface Option {
+    label: string;
+    select: () => void;
+    checked?: boolean;
+    disabled?: boolean;
+  }
+
+  let {
+    title,
+    name,
+    rect,
+    shaded = false,
+    activeTab = null,
+    options = [],
+    onmove,
+    onshade = () => undefined,
+    ontab = () => undefined,
+    onclose,
+    children,
+  }: {
+    title: string;
+    /** The value of the section's `data-window` attribute. */
+    name: string;
+    rect: Rect;
+    shaded?: boolean;
+    activeTab?: string | null;
+    /** Menu items after the shell's own Shade item. */
+    options?: readonly Option[];
+    onmove: (rect: Rect) => void;
+    onshade?: (shaded: boolean) => void;
+    ontab?: (name: string) => void;
+    onclose: () => void;
+    children: Snippet<[WindowTabs]>;
+  } = $props();
+
+  let current: Rect = $derived(clampRect(rect, viewport()));
+  let element: HTMLElement | undefined = $state();
+  let drag: { mode: "move" | "resize"; px: number; py: number; start: Rect } | null = null;
+
+  // The saved tab follows the prop, and a click sets it at once, before the owner passes it back.
+  let saved: string | null = $derived(activeTab);
+  let names: readonly string[] = $state.raw([]);
+  const active = $derived(pickActive(names, saved));
+  const tabbed = $derived(names.length > 1);
+  const tabs: WindowTabs = {
+    get active() {
+      return active;
+    },
+    declare(next) {
+      if (next.length === names.length && next.every((entry, at) => entry === names[at])) return;
+      names = [...next];
+    },
+  };
+
+  const id = $props.id();
+  const tabId = (tab: string): string => `tab-${id}-${tab}`;
+  const panelId = `panel-${id}`;
+
+  function viewport(): Viewport {
+    return { width: window.innerWidth, height: window.innerHeight };
+  }
+
+  $effect(() => {
+    if (element) applyRect(element, current, shaded);
+  });
+
+  $effect(() => {
+    const onresize = (): void => {
+      const next = clampRect(current, viewport());
+      if (
+        next.x !== current.x ||
+        next.y !== current.y ||
+        next.width !== current.width ||
+        next.height !== current.height
+      ) {
+        current = next;
+        onmove(next);
+      }
+    };
+    window.addEventListener("resize", onresize);
+    return () => {
+      window.removeEventListener("resize", onresize);
+    };
+  });
+
+  function begin(mode: "move" | "resize", event: PointerEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    if (target instanceof Element && typeof target.setPointerCapture === "function") {
+      target.setPointerCapture(event.pointerId);
+    }
+    drag = { mode, px: event.clientX, py: event.clientY, start: current };
+  }
+
+  function track(event: PointerEvent): void {
+    if (drag === null) return;
+    const dx = event.clientX - drag.px;
+    const dy = event.clientY - drag.py;
+    current =
+      drag.mode === "move"
+        ? moveBy(drag.start, dx, dy, viewport())
+        : resizeBy(drag.start, dx, dy, viewport());
+  }
+
+  function end(): void {
+    if (drag === null) return;
+    drag = null;
+    onmove(current);
+    focusInput();
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      focusInput();
+      return;
+    }
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-STEP, 0],
+      ArrowRight: [STEP, 0],
+      ArrowUp: [0, -STEP],
+      ArrowDown: [0, STEP],
+    };
+    const step = delta[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    // A shaded window has no height to change.
+    if (shaded && event.shiftKey && step[0] === 0) return;
+    current = event.shiftKey
+      ? resizeBy(current, step[0], step[1], viewport())
+      : moveBy(current, step[0], step[1], viewport());
+    onmove(current);
+  }
+
+  // The menu is still in the DOM until the next tick; focusInput refuses while it is.
+  async function toggleShade(): Promise<void> {
+    onshade(!shaded);
+    await tick();
+    focusInput();
+  }
+
+  async function close(): Promise<void> {
+    onclose();
+    await tick();
+    focusInput();
+  }
+
+  const items = $derived([
+    {
+      label: shaded ? "Restore" : "Shade",
+      select: () => {
+        void toggleShade();
+      },
+    },
+    ...options,
+  ]);
+
+  function choose(tab: string): void {
+    saved = tab;
+    ontab(tab);
+  }
+
+  function ontabkeydown(event: KeyboardEvent): void {
+    const at = active === null ? -1 : names.indexOf(active);
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft":
+        next = (at - 1 + names.length) % names.length;
+        break;
+      case "ArrowRight":
+        next = (at + 1) % names.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = names.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const tab = names[next];
+    if (tab === undefined) return;
+    choose(tab);
+    void tick().then(() => {
+      document.getElementById(tabId(tab))?.focus();
+    });
+  }
+</script>
+
+<section
+  bind:this={element}
+  class="window"
+  class:shaded
+  data-owns-focus
+  data-window={name}
+  aria-label={title}
+>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+  <div
+    class="title"
+    role="group"
+    tabindex="0"
+    aria-label="{title} window: arrows move, Shift and arrows resize, Escape returns to the input"
+    {onkeydown}
+    onpointerdown={(event) => {
+      const onControl =
+        event.target instanceof Element &&
+        (event.target.closest('[role="menu"]') !== null ||
+          event.target instanceof HTMLButtonElement);
+      if (!onControl) begin("move", event);
+    }}
+    onpointermove={track}
+    onpointerup={end}
+    onpointercancel={end}
+  >
+    <span class="name">{title}</span>
+    <span class="buttons">
+      <Menu label="Menu ▾" name="Menu for {title}" align="end" {items} />
+      <button
+        type="button"
+        aria-label="{shaded ? 'Restore' : 'Shade'} {title}"
+        aria-expanded={!shaded}
+        onclick={() => {
+          void toggleShade();
+        }}
+      >
+        {shaded ? "+" : "_"}
+      </button>
+      <button
+        type="button"
+        aria-label="Close {title}"
+        onclick={() => {
+          void close();
+        }}
+      >
+        ×
+      </button>
+    </span>
+  </div>
+  {#if tabbed}
+    <div class="tabs" role="tablist" aria-label="{title} tabs">
+      {#each names as tab (tab)}
+        <button
+          type="button"
+          role="tab"
+          id={tabId(tab)}
+          aria-selected={tab === active}
+          aria-controls={panelId}
+          tabindex={tab === active ? 0 : -1}
+          onclick={() => {
+            choose(tab);
+          }}
+          onkeydown={ontabkeydown}
+        >
+          {tab}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  <div
+    class="body"
+    id={panelId}
+    role={tabbed ? "tabpanel" : undefined}
+    aria-labelledby={tabbed && active !== null ? tabId(active) : undefined}
+  >
+    {@render children(tabs)}
+  </div>
+  <div
+    class="corner"
+    role="presentation"
+    onpointerdown={(event) => {
+      begin("resize", event);
+    }}
+    onpointermove={track}
+    onpointerup={end}
+    onpointercancel={end}
+  ></div>
+</section>
+
+<style>
+  .window {
+    position: fixed;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    color: #e5e5e5;
+    background: #1a1a1a;
+    border: 1px solid #888;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    background: #1e2433;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+  }
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .buttons {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .title button {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid #888;
+    cursor: pointer;
+  }
+  .tabs {
+    display: flex;
+    gap: 0.125rem;
+    padding: 0 0.25rem;
+    overflow-x: auto;
+    background: #161b27;
+    border-bottom: 1px solid #3a4560;
+  }
+  .tabs button {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 0.125rem 0.5rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] {
+    border-bottom-color: #8fb4ff;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    padding: 0.25rem 0.5rem;
+    overflow: auto;
+  }
+  .corner {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+    touch-action: none;
+    background: linear-gradient(135deg, transparent 50%, #888 50%);
+  }
+  .shaded .tabs,
+  .shaded .body,
+  .shaded .corner {
+    display: none;
+  }
+</style>

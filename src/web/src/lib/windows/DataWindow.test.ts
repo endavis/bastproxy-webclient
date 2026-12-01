@@ -308,3 +308,41 @@ describe("DataWindow with hints", () => {
     lineHost.remove();
   });
 });
+
+describe("DataWindow shading", () => {
+  it("is not shaded by default and passes shaded to the shell", () => {
+    render();
+    expect(section().classList.contains("shaded")).toBe(false);
+    expect(section().style.height).toBe("200px");
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    render({ shaded: true });
+    expect(section().classList.contains("shaded")).toBe(true);
+    expect(section().style.height).toBe("");
+    expect(target.querySelector('button[aria-label="Restore test.alpha"]')).not.toBeNull();
+  });
+
+  it("keeps the subscription and the data while shaded", () => {
+    render({ shaded: true });
+    store.set({ status: "ready", data: { hp: 5 }, unavailable: null });
+    flushSync();
+    expect(target.querySelector(".body")?.textContent).toContain("hp");
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it("reports the shade button through onshade", () => {
+    const onshade = vi.fn();
+    render({ onshade });
+    target.querySelector<HTMLButtonElement>('button[aria-label="Shade test.alpha"]')?.click();
+    expect(onshade).toHaveBeenCalledWith(true);
+  });
+
+  it("puts the Shade item before the Auto item in the menu", async () => {
+    render({ hints: { title: "T", open_on_change: true } });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const items = [...target.querySelectorAll('[role^="menuitem"]')];
+    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto open/hide"]);
+  });
+});

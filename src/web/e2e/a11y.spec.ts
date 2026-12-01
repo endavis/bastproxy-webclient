@@ -185,3 +185,24 @@ test("axe finds nothing with a window menu open, closed and with Auto off", asyn
   );
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with a shaded data window", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, { hp: 10, items: ["a", "b"] }));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+    ws.send(output("a line of output", { record: "r1" }));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("a line of output");
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
+  await page.getByRole("button", { name: "Shade test.alpha" }).click();
+  await expect(page.getByRole("button", { name: "Restore test.alpha" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});

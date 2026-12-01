@@ -4,6 +4,10 @@ export interface WindowRecord extends Rect {
   open: boolean;
   /** The user's choice about opening on change; absent when never chosen. */
   autoOpen?: boolean;
+  /** Whether the window is shaded to its titlebar; absent when never shaded. */
+  shaded?: boolean;
+  /** The tab the user chose; absent when never chosen. */
+  activeTab?: string;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -40,10 +44,17 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
     ) {
       return null;
     }
-    const base = { open, x, y, width, height };
-    return typeof record["autoOpen"] === "boolean"
-      ? { ...base, autoOpen: record["autoOpen"] }
-      : base;
+    const { autoOpen, shaded, activeTab } = record;
+    return {
+      open,
+      x,
+      y,
+      width,
+      height,
+      ...(typeof autoOpen === "boolean" ? { autoOpen } : {}),
+      ...(typeof shaded === "boolean" ? { shaded } : {}),
+      ...(typeof activeTab === "string" ? { activeTab } : {}),
+    };
   } catch {
     return null;
   }

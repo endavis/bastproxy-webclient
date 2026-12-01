@@ -590,6 +590,87 @@ describe("App data windows", () => {
       expect(section()?.style.left).toBe("20px");
     });
 
+    describe("shading", () => {
+      const saved = (): unknown => JSON.parse(localStorage.getItem(key("test.quest")) ?? "{}");
+
+      async function shade(): Promise<void> {
+        target.querySelector<HTMLButtonElement>('button[aria-label^="Shade "]')?.click();
+        await tick();
+        flushSync();
+      }
+
+      it("shades a window, saves it and restores it shaded", async () => {
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        await shade();
+        expect(section()?.classList.contains("shaded")).toBe(true);
+        expect(section()?.style.height).toBe("");
+        expect(saved()).toMatchObject({ open: true, shaded: true });
+        void unmount(app as ReturnType<typeof mount>);
+        app = undefined;
+        FakeSocket.all = [];
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        expect(section()?.classList.contains("shaded")).toBe(true);
+        target.querySelector<HTMLButtonElement>('button[aria-label^="Restore "]')?.click();
+        await tick();
+        flushSync();
+        expect(section()?.classList.contains("shaded")).toBe(false);
+        expect(saved()).toMatchObject({ shaded: false });
+      });
+
+      it("keeps shaded across close and reopen", async () => {
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        await shade();
+        target.querySelector<HTMLButtonElement>('button[aria-label="Close Test quest"]')?.click();
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+        expect(saved()).toMatchObject({ open: false, shaded: true });
+        await toggle(0);
+        expect(section()?.classList.contains("shaded")).toBe(true);
+      });
+
+      it("keeps shaded when Auto is toggled", async () => {
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        await shade();
+        (await autoItem()).click();
+        await tick();
+        flushSync();
+        expect(saved()).toMatchObject({ autoOpen: false, shaded: true });
+        expect(section()?.classList.contains("shaded")).toBe(true);
+      });
+
+      it("keeps shaded when empty data hides the window and new data reopens it", async () => {
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        await shade();
+        last().receive({ type: "update", topic: "test.quest", data: null });
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 5 } });
+        expect(section()?.classList.contains("shaded")).toBe(true);
+      });
+
+      it("keeps an activeTab saved for a window through other saves", async () => {
+        localStorage.setItem(
+          key("test.quest"),
+          JSON.stringify({ open: true, x: 5, y: 6, width: 250, height: 150, activeTab: "Two" }),
+        );
+        render(makeConnection());
+        helloWith(last(), list, quest);
+        await shade();
+        expect(saved()).toMatchObject({ shaded: true, activeTab: "Two" });
+      });
+    });
+
     describe("hiding on empty data", () => {
       const open = (): void => {
         last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
