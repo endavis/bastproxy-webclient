@@ -147,16 +147,19 @@
     onmove(current);
   }
 
-  const options = $derived([
-    {
-      label: "Auto open/hide",
-      checked: hints?.open_on_change === true && autoOpen,
-      disabled: hints?.open_on_change !== true,
-      select: () => {
-        void toggleAuto();
-      },
-    },
-  ]);
+  const options = $derived(
+    hints?.open_on_change === true
+      ? [
+          {
+            label: "Auto open/hide",
+            checked: autoOpen,
+            select: () => {
+              void toggleAuto();
+            },
+          },
+        ]
+      : [],
+  );
 
   // The menu is still in the DOM until the next tick; focusInput refuses while it is.
   async function toggleAuto(): Promise<void> {

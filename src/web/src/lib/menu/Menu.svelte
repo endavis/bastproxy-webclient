@@ -197,6 +197,7 @@
     left: 0;
     z-index: 10;
     min-width: 8rem;
+    white-space: nowrap;
     margin: 0;
     padding: 0.125rem 0;
     list-style: none;

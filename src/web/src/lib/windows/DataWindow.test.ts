@@ -202,11 +202,15 @@ describe("DataWindow with hints", () => {
     return target.querySelector<HTMLButtonElement>("button[aria-haspopup]");
   }
 
-  async function openMenu(): Promise<HTMLButtonElement> {
+  async function findAutoItem(): Promise<HTMLButtonElement | null> {
     menuButton()?.click();
     await tick();
     flushSync();
-    const item = target.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]');
+    return target.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]');
+  }
+
+  async function openMenu(): Promise<HTMLButtonElement> {
+    const item = await findAutoItem();
     if (!item) throw new Error("no Auto item");
     return item;
   }
@@ -247,14 +251,20 @@ describe("DataWindow with hints", () => {
     expect(section().getAttribute("data-window")).toBe("test.alpha");
   });
 
-  it("disables the Auto item without open_on_change or without hints", async () => {
+  it("omits the Auto item without open_on_change or without hints", async () => {
     render({ hints: { title: "T" } });
-    expect((await openMenu()).getAttribute("aria-disabled")).toBe("true");
+    expect(await findAutoItem()).toBeNull();
     void unmount(app as ReturnType<typeof mount>);
     app = undefined;
     render();
-    expect((await openMenu()).getAttribute("aria-disabled")).toBe("true");
+    expect(await findAutoItem()).toBeNull();
     expect(section().getAttribute("aria-label")).toBe("test.alpha");
+  });
+
+  it("keeps the Auto item with open_on_change", async () => {
+    render({ hints });
+    const item = await openMenu();
+    expect(item.getAttribute("aria-disabled")).not.toBe("true");
   });
 
   it("checks the Auto item by autoOpen", async () => {
@@ -264,13 +274,6 @@ describe("DataWindow with hints", () => {
     app = undefined;
     render({ hints, autoOpen: false });
     expect((await openMenu()).getAttribute("aria-checked")).toBe("false");
-  });
-
-  it("does not toggle a disabled Auto item", async () => {
-    const ontoggleauto = vi.fn();
-    render({ hints: { title: "T" }, ontoggleauto });
-    (await openMenu()).click();
-    expect(ontoggleauto).not.toHaveBeenCalled();
   });
 
   it("calls ontoggleauto, refocuses the input and does not start a drag", async () => {
