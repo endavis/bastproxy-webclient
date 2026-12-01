@@ -1,0 +1,271 @@
+import { flushSync, mount, tick, unmount } from "svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import InputLine from "../terminal/InputLine.svelte";
+import TabbedShell from "./testing/TabbedShell.svelte";
+
+let target: HTMLDivElement;
+let app: ReturnType<typeof mount> | undefined;
+const onmove = vi.fn();
+const onshade = vi.fn();
+const ontab = vi.fn();
+const onclose = vi.fn();
+const rect = { x: 100, y: 100, width: 300, height: 200 };
+
+function render(extra: Record<string, unknown> = {}, names: string[] = []): void {
+  app = mount(TabbedShell, {
+    target,
+    props: {
+      title: "Test",
+      name: "test.topic",
+      rect,
+      names,
+      onmove,
+      onshade,
+      ontab,
+      onclose,
+      ...extra,
+    },
+  });
+  flushSync();
+}
+
+function section(): HTMLElement {
+  const found = target.querySelector<HTMLElement>("section");
+  if (!found) throw new Error("no window");
+  return found;
+}
+
+function title(): HTMLElement {
+  const found = target.querySelector<HTMLElement>(".title");
+  if (!found) throw new Error("no title");
+  return found;
+}
+
+function key(name: string, shiftKey = false): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", {
+    key: name,
+    shiftKey,
+    bubbles: true,
+    cancelable: true,
+  });
+  title().dispatchEvent(event);
+  flushSync();
+  return event;
+}
+
+function tabs(): HTMLButtonElement[] {
+  return [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+}
+
+function shadeButton(): HTMLButtonElement {
+  const found = target.querySelector<HTMLButtonElement>(
+    "button[aria-expanded]:not([aria-haspopup])",
+  );
+  if (!found) throw new Error("no shade button");
+  return found;
+}
+
+beforeEach(() => {
+  for (const fn of [onmove, onshade, ontab, onclose]) fn.mockReset();
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+  target = document.createElement("div");
+  document.body.append(target);
+});
+
+afterEach(() => {
+  if (app) void unmount(app);
+  app = undefined;
+  target.remove();
+});
+
+describe("WindowShell shading", () => {
+  it("has a Shade button that uses aria-expanded, not aria-pressed, between Menu and Close", () => {
+    render();
+    const buttons = [...title().querySelectorAll("button")];
+    expect(buttons.map((node) => node.getAttribute("aria-label"))).toEqual([
+      "Menu for Test",
+      "Shade Test",
+      "Close Test",
+    ]);
+    expect(shadeButton().getAttribute("aria-expanded")).toBe("true");
+    expect(target.querySelector("button[aria-pressed]")).toBeNull();
+    expect(section().classList.contains("shaded")).toBe(false);
+    expect(section().style.height).toBe("200px");
+  });
+
+  it("calls onshade from the button and refocuses the input", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+    flushSync();
+    render();
+    shadeButton().click();
+    await tick();
+    await tick();
+    expect(onshade).toHaveBeenCalledWith(true);
+    expect(document.activeElement).toBe(host.querySelector("input"));
+    void unmount(line);
+    host.remove();
+  });
+
+  it("is shaded: no height of its own, restore label, aria-expanded false", () => {
+    render({ shaded: true });
+    expect(section().classList.contains("shaded")).toBe(true);
+    expect(section().style.height).toBe("");
+    expect(section().style.width).toBe("300px");
+    expect(shadeButton().getAttribute("aria-label")).toBe("Restore Test");
+    expect(shadeButton().getAttribute("aria-expanded")).toBe("false");
+    shadeButton().click();
+    expect(onshade).toHaveBeenCalledWith(false);
+  });
+
+  it("has a Shade menu item that is a plain menuitem, before the options", async () => {
+    const select = vi.fn();
+    render({ options: [{ label: "Auto", checked: true, select }] });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto"]);
+    expect(items[0]?.getAttribute("role")).toBe("menuitem");
+    items[0]?.click();
+    await tick();
+    expect(onshade).toHaveBeenCalledWith(true);
+  });
+
+  it("labels the menu item Restore when shaded", async () => {
+    render({ shaded: true });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    expect(target.querySelector('[role="menuitem"]')?.textContent.trim()).toBe("Restore");
+  });
+
+  it("ignores Shift+Up and Shift+Down but resizes the width with Shift+Left and Right", () => {
+    render({ shaded: true });
+    key("ArrowDown", true);
+    key("ArrowUp", true);
+    expect(onmove).not.toHaveBeenCalled();
+    key("ArrowRight", true);
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, width: 310 });
+  });
+
+  it("moves with the arrows while shaded and keeps the full height in the rect", () => {
+    render({ shaded: true });
+    key("ArrowLeft");
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, x: 90 });
+    expect(section().style.height).toBe("");
+  });
+
+  it("still resizes the height with Shift+Down when not shaded", () => {
+    render();
+    key("ArrowDown", true);
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, height: 210 });
+  });
+
+  it("closes while shaded", async () => {
+    render({ shaded: true });
+    target.querySelector<HTMLButtonElement>('button[aria-label="Close Test"]')?.click();
+    await tick();
+    expect(onclose).toHaveBeenCalled();
+  });
+});
+
+describe("WindowShell tabs", () => {
+  it("shows no tab bar and no tabpanel role without tabs or with one", () => {
+    render();
+    expect(target.querySelector('[role="tablist"]')).toBeNull();
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    render({}, ["Only"]);
+    expect(target.querySelector('[role="tablist"]')).toBeNull();
+    expect(target.querySelector('[role="tabpanel"]')).toBeNull();
+    expect(target.querySelector(".body")?.textContent).toContain("Section Only");
+  });
+
+  it("shows a tab bar for several tabs, the first selected, with a labelled tabpanel", () => {
+    render({}, ["One", "Two", "Three"]);
+    expect(tabs().map((node) => node.textContent.trim())).toEqual(["One", "Two", "Three"]);
+    expect(tabs().map((node) => node.getAttribute("aria-selected"))).toEqual([
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(tabs().map((node) => node.tabIndex)).toEqual([0, -1, -1]);
+    const panel = target.querySelector('[role="tabpanel"]');
+    expect(panel?.getAttribute("aria-labelledby")).toBe(tabs()[0]?.id);
+    expect(panel?.textContent).toContain("Section One");
+    expect(panel?.textContent).not.toContain("Section Two");
+  });
+
+  it("shows the saved tab, and the first when the saved one is gone", () => {
+    render({ activeTab: "Two" }, ["One", "Two"]);
+    expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section Two");
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    render({ activeTab: "Gone" }, ["One", "Two"]);
+    expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section One");
+  });
+
+  it("selects a tab by click and reports it", () => {
+    render({}, ["One", "Two"]);
+    tabs()[1]?.click();
+    flushSync();
+    expect(ontab).toHaveBeenCalledWith("Two");
+    expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section Two");
+  });
+
+  it("moves between tabs with Left, Right, Home and End, wrapping", async () => {
+    render({}, ["One", "Two", "Three"]);
+    const press = async (name: string): Promise<void> => {
+      const focused = tabs().find((node) => node === document.activeElement) ?? tabs()[0];
+      focused?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+      );
+      await tick();
+      flushSync();
+    };
+    tabs()[0]?.focus();
+    await press("ArrowRight");
+    expect(ontab).toHaveBeenLastCalledWith("Two");
+    expect(document.activeElement).toBe(tabs()[1]);
+    await press("End");
+    expect(ontab).toHaveBeenLastCalledWith("Three");
+    await press("ArrowRight");
+    expect(ontab).toHaveBeenLastCalledWith("One");
+    await press("ArrowLeft");
+    expect(ontab).toHaveBeenLastCalledWith("Three");
+    await press("Home");
+    expect(ontab).toHaveBeenLastCalledWith("One");
+    ontab.mockClear();
+    await press("a");
+    expect(ontab).not.toHaveBeenCalled();
+  });
+
+  it("does not start a drag from the tab bar", () => {
+    render({}, ["One", "Two"]);
+    const tab = tabs()[0] as HTMLElement;
+    tab.dispatchEvent(
+      new MouseEvent("pointerdown", { clientX: 150, clientY: 110, button: 0, bubbles: true }),
+    );
+    tab.dispatchEvent(new MouseEvent("pointermove", { clientX: 250, clientY: 210, bubbles: true }));
+    tab.dispatchEvent(new MouseEvent("pointerup", { clientX: 250, clientY: 210, bubbles: true }));
+    flushSync();
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it("drops a tab when the content declares fewer", async () => {
+    const props = { title: "Test", name: "t", rect, names: ["One", "Two"], onmove, onclose };
+    app = mount(TabbedShell, { target, props });
+    flushSync();
+    expect(tabs()).toHaveLength(2);
+    void unmount(app);
+    app = mount(TabbedShell, { target, props: { ...props, names: ["One"] } });
+    await tick();
+    flushSync();
+    expect(tabs()).toHaveLength(0);
+  });
+});

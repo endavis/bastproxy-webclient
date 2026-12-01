@@ -15,7 +15,8 @@
   import DataWindow from "./lib/windows/DataWindow.svelte";
   import { isEmpty } from "./lib/windows/empty";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
-  import { browserStorage, loadWindow, saveWindow } from "./lib/windows/storage";
+  import { browserStorage } from "./lib/windows/storage";
+  import { createWindowStore, type WindowState } from "./lib/windows/windowStore";
 
   let {
     connection,
@@ -38,14 +39,8 @@
     disabled?: boolean;
   }
 
-  interface WindowState {
-    open: boolean;
-    rect: Rect;
-    autoOpen?: boolean;
-  }
-
-  let windows: Record<string, WindowState> = $state({});
-  const restored: Record<string, true> = {};
+  const windowStore = createWindowStore(() => storage);
+  const windows = $derived($windowStore);
   // Topics whose window the user opened by hand (or turned Auto on for): an empty snapshot does
   // not hide them. Left on any update, close or hide.
   const heldUntilChange: Record<string, true> = {};
@@ -67,12 +62,7 @@
   );
 
   function setWindow(topic: string, next: WindowState): void {
-    windows = { ...windows, [topic]: next };
-    saveWindow(storage, topic, {
-      open: next.open,
-      ...next.rect,
-      ...(next.autoOpen === undefined ? {} : { autoOpen: next.autoOpen }),
-    });
+    windowStore.set(topic, next);
   }
 
   async function toggleWindow(topic: string): Promise<void> {
@@ -98,7 +88,7 @@
       existing?.rect ??
       defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
     if (next && existing?.open === true) heldUntilChange[topic] = true;
-    setWindow(topic, { open: existing?.open === true, rect, autoOpen: next });
+    setWindow(topic, { ...existing, open: existing?.open === true, rect, autoOpen: next });
   }
 
   // An update to a watched topic opens its window when closed; the input keeps the focus.
@@ -149,22 +139,17 @@
     if (existing?.open === true) setWindow(topic, { ...existing, open: false });
   }
 
+  function shadeWindow(topic: string, shaded: boolean): void {
+    windowStore.patch(topic, { shaded });
+  }
+
+  function chooseTab(topic: string, activeTab: string): void {
+    windowStore.patch(topic, { activeTab });
+  }
+
   // After a hello, the windows saved as open come back, for the topics the proxy announces.
   $effect(() => {
-    const restoredNow: Record<string, WindowState> = {};
-    for (const topic of topics) {
-      if (topic in restored) continue;
-      restored[topic] = true;
-      const record = loadWindow(storage, topic);
-      if (record) {
-        restoredNow[topic] = {
-          open: record.open,
-          rect: { x: record.x, y: record.y, width: record.width, height: record.height },
-          ...(record.autoOpen === undefined ? {} : { autoOpen: record.autoOpen }),
-        };
-      }
-    }
-    if (Object.keys(restoredNow).length > 0) windows = { ...restoredNow, ...windows };
+    windowStore.restore(topics);
   });
 
   // Topics whose hints say to open on change, unless the user turned that off, are watched
@@ -285,6 +270,14 @@
         rect={win.rect}
         hints={topicHints[topic] ?? null}
         autoOpen={win.autoOpen !== false}
+        shaded={win.shaded === true}
+        activeTab={win.activeTab ?? null}
+        onshade={(shaded: boolean) => {
+          shadeWindow(topic, shaded);
+        }}
+        ontab={(tab: string) => {
+          chooseTab(topic, tab);
+        }}
         ontoggleauto={() => {
           toggleAuto(topic);
         }}

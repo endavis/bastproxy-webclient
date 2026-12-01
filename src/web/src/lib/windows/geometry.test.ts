@@ -85,3 +85,16 @@ describe("applyRect", () => {
     expect(element.style.height).toBe("4px");
   });
 });
+
+describe("applyRect when shaded", () => {
+  it("removes the height and keeps the rest", () => {
+    const element = document.createElement("div");
+    applyRect(element, { x: 1, y: 2, width: 3, height: 4 });
+    applyRect(element, { x: 5, y: 6, width: 7, height: 8 }, true);
+    expect(element.style.left).toBe("5px");
+    expect(element.style.width).toBe("7px");
+    expect(element.style.height).toBe("");
+    applyRect(element, { x: 5, y: 6, width: 7, height: 8 }, false);
+    expect(element.style.height).toBe("8px");
+  });
+});

@@ -66,6 +66,41 @@ describe("loadWindow and saveWindow", () => {
     expect(loadWindow(storage, "test.alpha")).toEqual(record);
   });
 
+  it("round-trips shaded and activeTab", () => {
+    const storage = memory();
+    saveWindow(storage, "test.alpha", { ...record, shaded: true, activeTab: "Two" });
+    expect(loadWindow(storage, "test.alpha")).toEqual({
+      ...record,
+      shaded: true,
+      activeTab: "Two",
+    });
+  });
+
+  it("loads a record saved before shaded and activeTab existed", () => {
+    const storage = memory();
+    storage.setItem(
+      "bastproxy-webclient.window.test.alpha",
+      JSON.stringify({ open: false, x: 1, y: 2, width: 300, height: 200, autoOpen: true }),
+    );
+    expect(loadWindow(storage, "test.alpha")).toEqual({
+      open: false,
+      x: 1,
+      y: 2,
+      width: 300,
+      height: 200,
+      autoOpen: true,
+    });
+  });
+
+  it("drops a shaded or activeTab of the wrong type and keeps the record", () => {
+    const storage = memory();
+    storage.setItem(
+      "bastproxy-webclient.window.test.alpha",
+      JSON.stringify({ ...record, shaded: "yes", activeTab: 3 }),
+    );
+    expect(loadWindow(storage, "test.alpha")).toEqual(record);
+  });
+
   it("swallows a throwing storage", () => {
     const storage = memory();
     vi.spyOn(storage, "getItem").mockImplementation(() => {

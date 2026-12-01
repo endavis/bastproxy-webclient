@@ -379,3 +379,49 @@ test("hiding a window that held the focus returns it to the input", async ({ pag
   await expect(page.getByLabel("Command")).toBeFocused();
   expect(harness.problems).toEqual([]);
 });
+
+test("a window shades to its titlebar, stays shaded after a reload and restores from the menu", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  const full = await box.boundingBox();
+  if (full === null) throw new Error("no box");
+
+  await page.getByRole("button", { name: "Shade test.alpha" }).click();
+  await expect(page.getByRole("button", { name: "Restore test.alpha" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await expect(box.getByText("hp")).toBeHidden();
+  const shaded = await box.boundingBox();
+  if (shaded === null) throw new Error("no box");
+  expect(shaded.height).toBeLessThan(full.height / 2);
+  expect(Math.round(shaded.width)).toBe(Math.round(full.width));
+
+  // The arrows still move a shaded window; Shift and Up or Down change nothing.
+  await page.getByRole("group", { name: /test\.alpha window/ }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+ArrowDown");
+  const moved = await box.boundingBox();
+  if (moved === null) throw new Error("no box");
+  expect(Math.round(moved.x)).toBe(Math.round(shaded.x - 10));
+  expect(Math.round(moved.height)).toBe(Math.round(shaded.height));
+
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await expect(page.getByRole("button", { name: "Restore test.alpha" })).toBeVisible();
+  await expect(box.getByText("hp")).toBeHidden();
+
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await expect(box.getByText("hp")).toBeVisible();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  const restored = await box.boundingBox();
+  if (restored === null) throw new Error("no box");
+  expect(Math.round(restored.height)).toBe(Math.round(full.height));
+  expect(harness.problems).toEqual([]);
+});

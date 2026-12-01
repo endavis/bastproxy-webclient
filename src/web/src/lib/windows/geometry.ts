@@ -53,11 +53,13 @@ export function resizeBy(rect: Rect, dw: number, dh: number, viewport: Viewport)
 
 /**
  * Write the rect to the element. This is the only place that writes styles: it goes through the
- * CSSOM, which a `style-src` without 'unsafe-inline' allows, unlike a style attribute.
+ * CSSOM, which a `style-src` without 'unsafe-inline' allows, unlike a style attribute. A shaded
+ * window has no height of its own: it is as tall as its titlebar.
  */
-export function applyRect(element: HTMLElement, rect: Rect): void {
+export function applyRect(element: HTMLElement, rect: Rect, shaded = false): void {
   element.style.setProperty("left", `${rect.x}px`);
   element.style.setProperty("top", `${rect.y}px`);
   element.style.setProperty("width", `${rect.width}px`);
-  element.style.setProperty("height", `${rect.height}px`);
+  if (shaded) element.style.removeProperty("height");
+  else element.style.setProperty("height", `${rect.height}px`);
 }
