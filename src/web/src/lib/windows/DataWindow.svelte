@@ -4,7 +4,10 @@
 
   import type { ProviderHints } from "../protocol/hints";
   import type { TopicState } from "../protocol/stores";
+  import type { Reply } from "../protocol/types";
   import { focusInput } from "../terminal/focus";
+  import { parseView } from "../view/model";
+  import ViewRenderer from "../view/ViewRenderer.svelte";
   import DataView from "./DataView.svelte";
   import type { Rect } from "./geometry";
   import HintedView from "./HintedView.svelte";
@@ -13,6 +16,8 @@
   interface Source {
     subscribe(topic: string): Readable<TopicState>;
     unsubscribe(topic: string): void;
+    /** Runs a command for a link in a view; without it links say they need a connection. */
+    call?(command: string, args?: string | string[] | null): Promise<Reply>;
   }
 
   let {
@@ -45,13 +50,20 @@
     onremoved: () => void;
   } = $props();
 
-  const title = $derived(hints?.title ?? topic);
+  let topicState = $state<TopicState>({ status: "pending" } as TopicState);
+
+  // A value that declares itself a view is rendered as one, whatever the topic's hints say.
+  const view = $derived(
+    topicState.status === "ready" && topicState.unavailable === null
+      ? parseView(topicState.data)
+      : null,
+  );
+  const call = $derived(source.call === undefined ? undefined : source.call.bind(source));
+  const title = $derived(hints?.title ?? view?.title ?? topic);
   const hinted = $derived(
     hints !== null &&
       (hints.fields !== undefined || hints.countdown !== undefined || hints.empty !== undefined),
   );
-
-  let topicState: TopicState = $state({ status: "pending" });
 
   $effect(() => {
     const store = source.subscribe(topic);
@@ -102,21 +114,25 @@
   {ontab}
   {onclose}
 >
-  {#if topicState.status === "pending"}
-    <p class="note">Waiting for data…</p>
-  {:else if topicState.status === "error"}
-    <p class="note">Error: {topicState.message}</p>
-  {:else if topicState.status === "ready"}
-    {#if topicState.unavailable !== null}
-      <p class="note">Unavailable: {topicState.unavailable}</p>
-    {:else}
-      {#if hinted && hints !== null}
-        <HintedView value={topicState.data} {hints} />
+  {#snippet children(tabs)}
+    {#if topicState.status === "pending"}
+      <p class="note">Waiting for data…</p>
+    {:else if topicState.status === "error"}
+      <p class="note">Error: {topicState.message}</p>
+    {:else if topicState.status === "ready"}
+      {#if topicState.unavailable !== null}
+        <p class="note">Unavailable: {topicState.unavailable}</p>
       {:else}
-        <DataView value={topicState.data} />
+        {#if view !== null}
+          <ViewRenderer {view} {tabs} {call} />
+        {:else if hinted && hints !== null}
+          <HintedView value={topicState.data} {hints} />
+        {:else}
+          <DataView value={topicState.data} />
+        {/if}
       {/if}
     {/if}
-  {/if}
+  {/snippet}
 </WindowShell>
 
 <style>

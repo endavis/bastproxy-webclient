@@ -199,6 +199,16 @@ To re-vendor: copy [core's schema](https://github.com/endavis/bastproxy/blob/mai
 over the copy, update `commit` and `sha256` in the source file, then update `types.ts` until the schema tests
 pass.
 
+The view format (core ADR-0028) is vendored the same way: `view-v1.schema.json` and the example views
+`views/{text,table,tabs,header-footer,full}.json`, each with a `*.source.json` holding the core
+repository, path, full commit and sha256. `.prettierignore` skips the schema and the examples but not
+the `.source.json` files. `schema.test.ts` checks each file's sha256 and, with `BASTPROXY_CORE_DIR`
+set, its bytes against core. It also checks the renderer's constants in `view/model.ts`
+(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`) against the schema, so a new node type or span
+key in core fails `doit check` until the renderer knows it. To re-vendor, copy each file from the new
+core commit, update `commit` and `sha256` in its source file, then fix `view/model.ts` until the tests
+pass. The example views are also the renderer's test inputs.
+
 ## Terminal view
 
 `App.svelte` is the terminal view on the protocol client: a menu bar (Window, then Help with About), the output
@@ -258,8 +268,39 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero) and `formatRemaining` (`m:ss`, `h:mm:ss` from an hour) |
 | `empty.ts` | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule |
 | `HintedView.svelte` | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView` |
-| `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu |
+| `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, and renders a view with `ViewRenderer` |
 
+| File (`src/lib/view/`) | Holds |
+| :--- | :--- |
+| `model.ts` | The view types, `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `viewSpanClass`, `windowTabs` and `applyWidth` |
+| `ViewRenderer.svelte` | Header, body and footer, the window tab declaration and the link status line |
+| `ViewNodes.svelte` | The recursive dispatcher over `text`, `table` and `tabs` nodes |
+| `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text or a link button) |
+| `ViewTable.svelte` | A table: column headers, optional header row, rows, footer, alignment and widths |
+| `ViewTabs.svelte` | An in-content tab strip (`role="tablist"`; Left, Right, Home, End) |
+| `testing/` | `ViewShell.svelte`, a `WindowShell` around a `ViewRenderer` for the tests |
+
+- **Views.** A topic whose value is an object with `type: "view"` and `v: 1` (`isView`) is rendered
+  by `ViewRenderer`, whatever the hints say; the hello does not carry the provider kind, because the
+  view root describes itself. Any other value, including `v: 2`, goes to `HintedView` or `DataView`.
+  `parseView` turns the value into typed nodes first and drops an unknown or malformed part with a
+  `console.warn`, so the rest of the view still renders. A body of `text` (lines of spans with
+  colour, bold, italic, underline and alignment) and `table` (column headers, an optional header
+  row, rows, a footer, column alignment and `width` in characters) nodes, and `tabs`, is rendered; the
+  view's `header` and `footer` lines sit above and below the body, outside the tab panels. Text is only
+  interpolated, never `{@html}`, also in tab labels and column headers.
+  - **Tabs.** When the whole body is exactly one `tabs` node with unique labels, the labels go to the
+    window's tab bar through `tabs.declare`, so the choice is saved as `activeTab`; the declaration is
+    cleared when the view goes away. Every other `tabs` node (nested, next to other nodes, repeated
+    labels) gets its own in-content strip (`ViewTabs.svelte`), because the window bar is one level
+    deep and flattening would lose "one shown at a time". Those choices are not saved.
+  - **Title.** The window title is `hints.title`, else the view's `title`, else the topic.
+  - **Links.** A span with a `link` is a `<button type="button">`; a click runs
+    `source.call(command, args)` (the connection's `call`, so session permissions apply) once. The
+    result shows in a `role="status"` line below the footer: the reply lines on success; on a
+    `CallError` its reply lines, else its message (for a view-only session, the proxy's own refusal
+    text). Without a `call` it says "Links need a connection." Afterwards the focus returns to the
+    input.
 - **Provider hints.** The owner of a topic's data can send hints in the hello (core passes them on
   unread; the client names no topic or field). `title` is the window title, the **Window** menu label,
   the region's `aria-label` and the close button's label. With `fields`, `HintedView` shows those
@@ -301,15 +342,16 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   bar only when more than one name is declared, and then gives the body `role="tabpanel"` labelled by
   the active tab. A click or key calls `ontab(name)`; the choice is saved as `activeTab`, and a saved
   name that is no longer declared falls back to the first tab (`pickActive`). A press on the tab bar
-  does not start a drag. No content declares tabs yet.
+  does not start a drag. A view that is one `tabs` node declares its labels (see Views).
 - **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded` and `activeTab`
   once set) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
   field of the wrong type is dropped and the rest of the record is kept, so records saved before
   those fields existed still load. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
   open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
   Blocked or full storage only means nothing is remembered.
-- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the only place that
-  writes styles: the CSSOM is not blocked by a `style-src` without `'unsafe-inline'`, unlike a `style=`
+- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, and a view
+  column's width in `applyWidth` (an `{@attach}` on `<col>`, as `NNch`), the only places that write
+  styles; view colours reuse the `colours.css` classes and alignment uses classes. The CSSOM is not blocked by a `style-src` without `'unsafe-inline'`, unlike a `style=`
   attribute or a Svelte `style:` directive. The e2e tests run under the preview's CSP and fail on a
   console error.
 - **Focus.** A window is `data-owns-focus`. Pressing the title bar or corner calls `preventDefault()` and
