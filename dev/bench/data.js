@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796125138619,
+  "lastUpdate": 1796129273796,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1357,6 +1357,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.1760414667010258e-7",
             "extra": "mean: 2.1449425692233817 usec\nrounds: 47781"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "461e3a8ff813af136a9974fb696ea49a78563455",
+          "message": "feat: a window framework with shading to the titlebar and tabs (merges PR #56, addresses #45)\n\nSplit the data window into a shared WindowShell (titlebar, menu, shade,\nclose, drag, resize, keyboard, tab bar, content slot) and DataWindow\n(topic subscription and content). Shading shrinks a window to its\ntitlebar and is saved with its geometry. Content declares tabs through\na small WindowTabs API; the active tab is saved per window. Per-window\nstate now goes through one store, ready for saved layouts. Saved records\ngain optional shaded and activeTab fields; old records still load.\n\nAddresses #45\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-01T12:47:10Z",
+          "tree_id": "374d4ea38faab9b5c3a384a5634ea4356968b5a8",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/461e3a8ff813af136a9974fb696ea49a78563455"
+        },
+        "date": 1796129273243,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8961361.397611214,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8176620298689128e-8",
+            "extra": "mean: 111.59018765458617 nsec\nrounds: 95548"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9153195.554806573,
+            "unit": "iter/sec",
+            "range": "stddev: 2.4252371060066597e-8",
+            "extra": "mean: 109.25146240045912 nsec\nrounds: 97381"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6972285.041240549,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3564819112174814e-8",
+            "extra": "mean: 143.4250025759237 nsec\nrounds: 71819"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2532819.0555294114,
+            "unit": "iter/sec",
+            "range": "stddev: 5.446207836340481e-8",
+            "extra": "mean: 394.81699169030423 nsec\nrounds: 195810"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 535960.890118386,
+            "unit": "iter/sec",
+            "range": "stddev: 3.378356487050066e-7",
+            "extra": "mean: 1.865807782689357 usec\nrounds: 59067"
           }
         ]
       }
