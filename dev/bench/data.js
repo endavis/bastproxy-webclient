@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796075270401,
+  "lastUpdate": 1796124983770,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1239,6 +1239,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7477992032169878e-7",
             "extra": "mean: 2.2042850911924106 usec\nrounds: 47482"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d90a678d5be84971cd885e20e743c3139f657061",
+          "message": "chore: update cross-spawn to 7.1.2 for GHSA-ghv9-86vm-4v8m (merges PR #55, addresses #54)\n\nnpm audit reports a critical advisory on cross-spawn 7.0.0 to 7.0.6,\nwhich eslint pulls in. The audit gate failed the lint job on every\npull request. eslint requires ^7.0.6, so only the lockfile changes.\n\nAddresses #54\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-01T11:35:35Z",
+          "tree_id": "412b83b2e50b84798547619a296036fe456237f2",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d90a678d5be84971cd885e20e743c3139f657061"
+        },
+        "date": 1796124983425,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12564742.78461194,
+            "unit": "iter/sec",
+            "range": "stddev: 9.474609558431223e-9",
+            "extra": "mean: 79.58778123374731 nsec\nrounds: 131510"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13248340.525037091,
+            "unit": "iter/sec",
+            "range": "stddev: 8.995102136295626e-9",
+            "extra": "mean: 75.48115162877733 nsec\nrounds: 138543"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9826108.998346556,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1194285106350842e-8",
+            "extra": "mean: 101.76968321522492 nsec\nrounds: 101678"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3491186.053962255,
+            "unit": "iter/sec",
+            "range": "stddev: 4.332391630480262e-8",
+            "extra": "mean: 286.43560799776594 nsec\nrounds: 194025"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 765359.1132969086,
+            "unit": "iter/sec",
+            "range": "stddev: 1.424039344111861e-7",
+            "extra": "mean: 1.3065761975346943 usec\nrounds: 81773"
           }
         ]
       }
