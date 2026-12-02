@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { COUNTDOWN_FORMATS } from "../windows/countdown";
 import { ALIGNS, NODE_TYPES, SPAN_KEYS, VIEW_VERSION } from "../view/model";
 import { HINT_KEYS } from "./hints";
 import {
@@ -129,6 +130,7 @@ const VIEW_FILES = [
   "views/tabs",
   "views/header-footer",
   "views/full",
+  "views/countdown",
 ];
 
 function viewFile(name: string): string {
@@ -183,5 +185,10 @@ describe("the view renderer", () => {
 
   it("knows the span keys the schema lists", () => {
     expect(sorted(Object.keys(viewDef("vspan")["properties"] as Json))).toEqual(sorted(SPAN_KEYS));
+  });
+
+  it("knows the countdown formats the schema lists", () => {
+    const props = viewDef("vspan")["properties"] as Record<string, Json>;
+    expect(sorted(props["format"]?.["enum"] as string[])).toEqual(sorted(COUNTDOWN_FORMATS));
   });
 });
