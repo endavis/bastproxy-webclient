@@ -71,6 +71,24 @@ describe("createWindowStore", () => {
     });
   });
 
+  it("saves and restores the font, and a patch with undefined removes it", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: true, rect });
+    store.patch("a", { fontFamily: "sans", fontSize: 120 });
+    expect(loadWindow(storage, "a")).toEqual({
+      open: true,
+      ...rect,
+      fontFamily: "sans",
+      fontSize: 120,
+    });
+    const again = createWindowStore(() => storage);
+    again.restore(["a"]);
+    expect(get(again)["a"]).toEqual({ open: true, rect, fontFamily: "sans", fontSize: 120 });
+    store.patch("a", { fontFamily: undefined, fontSize: undefined });
+    expect(loadWindow(storage, "a")).toEqual({ open: true, ...rect });
+  });
+
   it("ignores a patch for an unknown topic", () => {
     const storage = memory();
     const setItem = vi.spyOn(storage, "setItem");

@@ -135,6 +135,68 @@ describe("WindowShell shading", () => {
     expect(onshade).toHaveBeenCalledWith(true);
   });
 
+  it("applies the font to the body only, through the CSSOM", () => {
+    render({ fontFamily: "sans", fontSize: 120 });
+    const body = target.querySelector<HTMLElement>(".body");
+    expect(body?.style.getPropertyValue("font-family")).toBe("var(--font-interface)");
+    expect(body?.style.getPropertyValue("font-size")).toBe("120%");
+    expect(section().style.getPropertyValue("font-family")).toBe("");
+    expect(section().style.getPropertyValue("font-size")).toBe("");
+  });
+
+  it("leaves the body's font alone without a choice", () => {
+    render();
+    const body = target.querySelector<HTMLElement>(".body");
+    expect(body?.style.getPropertyValue("font-family")).toBe("");
+    expect(body?.style.getPropertyValue("font-size")).toBe("");
+  });
+
+  it("adds the font items after the options only when onfont is given", async () => {
+    const onfont = vi.fn();
+    render({ onfont, options: [{ label: "Auto", select: vi.fn() }] });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    expect(items.map((node) => node.textContent.trim())).toEqual([
+      "Shade",
+      "Auto",
+      "Font: Default",
+      "Font: Monospace",
+      "Font: Courier New",
+      "Font: Consolas",
+      "Font: DejaVu Sans Mono",
+      "Font: Sans-serif",
+      "Larger font",
+      "Smaller font",
+    ]);
+    expect(items[1]?.getAttribute("role")).toBe("menuitem");
+    expect(items[3]?.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(items[2]?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("reports a font choice through onfont and refocuses the input", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+    flushSync();
+    const onfont = vi.fn();
+    render({ onfont });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const larger = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === "Larger font",
+    );
+    larger?.click();
+    await tick();
+    await tick();
+    expect(onfont).toHaveBeenCalledWith({ fontSize: 110 });
+    expect(document.activeElement).toBe(host.querySelector("input"));
+    void unmount(line);
+    host.remove();
+  });
+
   it("labels the menu item Restore when shaded", async () => {
     render({ shaded: true });
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();

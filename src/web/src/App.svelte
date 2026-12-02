@@ -14,6 +14,7 @@
   import StatusBar from "./lib/terminal/StatusBar.svelte";
   import DataWindow from "./lib/windows/DataWindow.svelte";
   import { isEmpty } from "./lib/windows/empty";
+  import type { WindowFont } from "./lib/windows/font";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
   import { browserStorage } from "./lib/windows/storage";
   import { createWindowStore, type WindowState } from "./lib/windows/windowStore";
@@ -141,6 +142,10 @@
 
   function shadeWindow(topic: string, shaded: boolean): void {
     windowStore.patch(topic, { shaded });
+  }
+
+  function setFont(topic: string, change: WindowFont): void {
+    windowStore.patch(topic, change);
   }
 
   function chooseTab(topic: string, activeTab: string): void {
@@ -272,6 +277,11 @@
         autoOpen={win.autoOpen !== false}
         shaded={win.shaded === true}
         activeTab={win.activeTab ?? null}
+        fontFamily={win.fontFamily}
+        fontSize={win.fontSize}
+        onfont={(change: WindowFont) => {
+          setFont(topic, change);
+        }}
         onshade={(shaded: boolean) => {
           shadeWindow(topic, shaded);
         }}

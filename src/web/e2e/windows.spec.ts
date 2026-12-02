@@ -450,3 +450,40 @@ test("a view renders with window tabs and a column width under the strict CSP", 
   await expect(window.getByRole("button", { name: "show details" })).toBeVisible();
   expect(harness.problems).toEqual([]);
 });
+
+test("a window's font is set from its menu, survives a reload and resets", async ({ page }) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  const body = box.locator(".body");
+  const computed = async (): Promise<{ family: string; size: number }> =>
+    body.evaluate((element) => {
+      const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+      return { family: style?.fontFamily ?? "", size: parseFloat(style?.fontSize ?? "0") };
+    });
+  const before = await computed();
+
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Font: Sans-serif" }).click();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("menuitem", { name: "Larger font" }).click();
+  const chosen = await computed();
+  expect(chosen.family).not.toBe(before.family);
+  expect(chosen.size).toBeGreaterThan(before.size);
+
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await expect(box).toContainText("hp");
+  expect(await computed()).toEqual(chosen);
+
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Font: Sans-serif" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("menuitem", { name: "Default font" }).click();
+  expect(await computed()).toEqual(before);
+  expect(harness.problems).toEqual([]);
+});

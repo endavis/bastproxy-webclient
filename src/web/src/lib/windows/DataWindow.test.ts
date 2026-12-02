@@ -337,6 +337,24 @@ describe("DataWindow shading", () => {
     expect(onshade).toHaveBeenCalledWith(true);
   });
 
+  it("passes the font through to the body and reports a choice", async () => {
+    const onfont = vi.fn();
+    render({ fontFamily: "courier", fontSize: 90, onfont });
+    const body = target.querySelector<HTMLElement>(".body");
+    expect(body?.style.getPropertyValue("font-family")).toMatch(
+      /^"?Courier New"?, Courier, monospace$/,
+    );
+    expect(body?.style.getPropertyValue("font-size")).toBe("90%");
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === "Default font",
+    );
+    item?.click();
+    expect(onfont).toHaveBeenCalledWith({ fontFamily: undefined, fontSize: undefined });
+  });
+
   it("puts the Shade item before the Auto item in the menu", async () => {
     render({ hints: { title: "T", open_on_change: true } });
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
