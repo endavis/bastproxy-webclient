@@ -7,6 +7,8 @@ export interface WindowRecord extends Rect {
   autoOpen?: boolean;
   /** Whether the window is shaded to its titlebar; absent when never shaded. */
   shaded?: boolean;
+  /** Whether the window sizes its width to its content; absent when off. */
+  autoWidth?: boolean;
   /** The tab the user chose; absent when never chosen. */
   activeTab?: string;
   /** A family id from the fixed list; absent when never chosen. */
@@ -55,7 +57,7 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
     ) {
       return null;
     }
-    const { autoOpen, shaded, activeTab, fontFamily, fontSize, layer } = record;
+    const { autoOpen, shaded, autoWidth, activeTab, fontFamily, fontSize, layer } = record;
     return {
       open,
       x,
@@ -64,6 +66,7 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
       height,
       ...(typeof autoOpen === "boolean" ? { autoOpen } : {}),
       ...(typeof shaded === "boolean" ? { shaded } : {}),
+      ...(typeof autoWidth === "boolean" ? { autoWidth } : {}),
       ...(typeof activeTab === "string" ? { activeTab } : {}),
       ...(isFontFamily(fontFamily) ? { fontFamily } : {}),
       ...(isFontSize(fontSize) ? { fontSize } : {}),

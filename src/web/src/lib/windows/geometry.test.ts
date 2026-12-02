@@ -1,8 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { applyRect, clampRect, defaultRect, moveBy, resizeBy } from "./geometry";
+import { applyRect, clampRect, defaultRect, fitWidth, moveBy, resizeBy } from "./geometry";
 
 const view = { width: 800, height: 600 };
+
+describe("fitWidth", () => {
+  const rect = { x: 10, y: 20, width: 200, height: 100 };
+
+  it("sets the width and keeps y and height", () => {
+    expect(fitWidth(rect, 300, view)).toEqual({ x: 10, y: 20, width: 300, height: 100 });
+  });
+
+  it("raises a narrow width to the minimum", () => {
+    expect(fitWidth(rect, 50, view).width).toBe(160);
+  });
+
+  it("limits the width to the viewport", () => {
+    expect(fitWidth(rect, 2000, view)).toEqual({ x: 0, y: 20, width: 800, height: 100 });
+  });
+
+  it("moves x left when the window would pass the right edge", () => {
+    expect(fitWidth({ ...rect, x: 700 }, 300, view).x).toBe(500);
+  });
+});
 
 describe("clampRect", () => {
   it("keeps a rect that fits", () => {

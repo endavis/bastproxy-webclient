@@ -101,6 +101,29 @@ describe("loadWindow and saveWindow", () => {
     expect(loadWindow(storage, "test.alpha")).toEqual(record);
   });
 
+  describe("autoWidth", () => {
+    it("round-trips", () => {
+      const storage = memory();
+      saveWindow(storage, "test.alpha", { ...record, autoWidth: true });
+      expect(loadWindow(storage, "test.alpha")).toEqual({ ...record, autoWidth: true });
+    });
+
+    it("loads a record saved before it existed", () => {
+      const storage = memory();
+      storage.setItem("bastproxy-webclient.window.test.alpha", JSON.stringify(record));
+      expect(loadWindow(storage, "test.alpha")).toEqual(record);
+    });
+
+    it("drops a non-boolean value and keeps the rest", () => {
+      const storage = memory();
+      storage.setItem(
+        "bastproxy-webclient.window.test.alpha",
+        JSON.stringify({ ...record, shaded: true, autoWidth: "yes" }),
+      );
+      expect(loadWindow(storage, "test.alpha")).toEqual({ ...record, shaded: true });
+    });
+  });
+
   it("round-trips fontFamily and fontSize", () => {
     const storage = memory();
     saveWindow(storage, "test.alpha", { ...record, fontFamily: "consolas", fontSize: 130 });

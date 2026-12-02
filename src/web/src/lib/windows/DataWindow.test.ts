@@ -481,4 +481,18 @@ describe("DataWindow with a view", () => {
     items.find((node) => node.textContent.trim() === "Send to back")?.click();
     expect(onlower).toHaveBeenCalledTimes(1);
   });
+
+  it("passes auto width and its handler through", async () => {
+    const onautowidth = vi.fn();
+    render({ autoWidth: true, onautowidth });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === "Auto-size width",
+    );
+    expect(item?.getAttribute("aria-checked")).toBe("true");
+    item?.click();
+    expect(onautowidth).toHaveBeenCalledWith(false);
+  });
 });

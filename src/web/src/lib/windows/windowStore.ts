@@ -9,6 +9,7 @@ export interface WindowState {
   rect: Rect;
   autoOpen?: boolean;
   shaded?: boolean;
+  autoWidth?: boolean;
   activeTab?: string;
   fontFamily?: string;
   fontSize?: number;
@@ -39,6 +40,7 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
       ...state.rect,
       ...(state.autoOpen === undefined ? {} : { autoOpen: state.autoOpen }),
       ...(state.shaded === undefined ? {} : { shaded: state.shaded }),
+      ...(state.autoWidth === undefined ? {} : { autoWidth: state.autoWidth }),
       ...(state.activeTab === undefined ? {} : { activeTab: state.activeTab }),
       ...(state.fontFamily === undefined ? {} : { fontFamily: state.fontFamily }),
       ...(state.fontSize === undefined ? {} : { fontSize: state.fontSize }),
@@ -105,6 +107,7 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
           rect: { x: record.x, y: record.y, width: record.width, height: record.height },
           ...(record.autoOpen === undefined ? {} : { autoOpen: record.autoOpen }),
           ...(record.shaded === undefined ? {} : { shaded: record.shaded }),
+          ...(record.autoWidth === undefined ? {} : { autoWidth: record.autoWidth }),
           ...(record.activeTab === undefined ? {} : { activeTab: record.activeTab }),
           ...(record.fontFamily === undefined ? {} : { fontFamily: record.fontFamily }),
           ...(record.fontSize === undefined ? {} : { fontSize: record.fontSize }),
