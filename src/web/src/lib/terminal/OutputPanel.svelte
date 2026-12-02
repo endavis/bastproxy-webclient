@@ -97,6 +97,9 @@
   }
   .line {
     min-height: 1.3em;
+    /* Off-screen lines skip layout and paint, so a full panel stays cheap to update. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 1.3em;
   }
   .prompt {
     border-left: 3px solid #5c5cff;
