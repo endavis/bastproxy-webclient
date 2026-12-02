@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796243254176,
+  "lastUpdate": 1796244368100,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1711,6 +1711,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 9.485549547832507e-8",
             "extra": "mean: 1.2655521944113939 usec\nrounds: 84624"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9000331506cc60711a35a504a5b217654639d911",
+          "message": "feat: bring data windows to the front or send them to the back (merges PR #67, addresses #48)\n\nEach data window keeps a saved stacking layer. Clicking or focusing a\nwindow raises it, and the window menu gains \"Bring to front\" and \"Send\nto back\". The order is saved per window and restored on load. Windows\nsit in one stacking band above the output panel and below menus and\ndialogs.\n\nAddresses #48\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T20:45:20Z",
+          "tree_id": "30fecc142ec1dfc1cd67b364ddc8bcec50408b3b",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/9000331506cc60711a35a504a5b217654639d911"
+        },
+        "date": 1796244367566,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8147978.715677278,
+            "unit": "iter/sec",
+            "range": "stddev: 1.636686125550753e-8",
+            "extra": "mean: 122.72982476941557 nsec\nrounds: 84232"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8316827.837865529,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1830507862271705e-8",
+            "extra": "mean: 120.23815083043065 nsec\nrounds: 86044"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5309402.448086097,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6665691403408917e-8",
+            "extra": "mean: 188.34511223771977 nsec\nrounds: 56042"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2128282.252105223,
+            "unit": "iter/sec",
+            "range": "stddev: 7.098125451702708e-8",
+            "extra": "mean: 469.8624907532048 nsec\nrounds: 183824"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 455426.3834997921,
+            "unit": "iter/sec",
+            "range": "stddev: 2.010303139309232e-7",
+            "extra": "mean: 2.1957445511069222 usec\nrounds: 47193"
           }
         ]
       }
