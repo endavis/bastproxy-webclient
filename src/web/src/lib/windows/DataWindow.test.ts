@@ -468,4 +468,17 @@ describe("DataWindow with a view", () => {
     await tick();
     expect(call).toHaveBeenCalledWith("ping", "now");
   });
+
+  it("passes the layer and the raise and lower handlers through", async () => {
+    const onraise = vi.fn();
+    const onlower = vi.fn();
+    render({ layer: 4, onraise, onlower });
+    expect(section().style.zIndex).toBe("4");
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    items.find((node) => node.textContent.trim() === "Send to back")?.click();
+    expect(onlower).toHaveBeenCalledTimes(1);
+  });
 });

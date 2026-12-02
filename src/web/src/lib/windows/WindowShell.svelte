@@ -30,10 +30,13 @@
     activeTab = null,
     fontFamily = undefined,
     fontSize = undefined,
+    layer = undefined,
     options = [],
     onmove,
     onshade = () => undefined,
     onfont = undefined,
+    onraise = undefined,
+    onlower = undefined,
     ontab = () => undefined,
     onclose,
     children,
@@ -48,12 +51,18 @@
     fontFamily?: string | undefined;
     /** The font size in percent; absent for 100. */
     fontSize?: number | undefined;
+    /** The stacking position; absent for the stylesheet's order. */
+    layer?: number | undefined;
     /** Menu items after the shell's own Shade item. */
     options?: readonly Option[];
     onmove: (rect: Rect) => void;
     onshade?: (shaded: boolean) => void;
     /** Called with the part of the font the user changed; without it the menu has no font items. */
     onfont?: ((change: WindowFont) => void) | undefined;
+    /** Called to bring the window to the front; without it there is no such menu item. */
+    onraise?: (() => void) | undefined;
+    /** Called to send the window to the back; without it there is no such menu item. */
+    onlower?: (() => void) | undefined;
     ontab?: (name: string) => void;
     onclose: () => void;
     children: Snippet<[WindowTabs]>;
@@ -89,6 +98,10 @@
 
   $effect(() => {
     if (element) applyRect(element, current, shaded);
+  });
+
+  $effect(() => {
+    if (element) element.style.zIndex = layer === undefined ? "" : String(layer);
   });
 
   $effect(() => {
@@ -178,6 +191,12 @@
     focusInput();
   }
 
+  async function reorder(change: (() => void) | undefined): Promise<void> {
+    change?.();
+    await tick();
+    focusInput();
+  }
+
   async function close(): Promise<void> {
     onclose();
     await tick();
@@ -191,6 +210,26 @@
         void toggleShade();
       },
     },
+    ...(onraise === undefined
+      ? []
+      : [
+          {
+            label: "Bring to front",
+            select: () => {
+              void reorder(onraise);
+            },
+          },
+        ]),
+    ...(onlower === undefined
+      ? []
+      : [
+          {
+            label: "Send to back",
+            select: () => {
+              void reorder(onlower);
+            },
+          },
+        ]),
     ...options,
     ...(onfont === undefined
       ? []
@@ -240,6 +279,8 @@
   data-owns-focus
   data-window={name}
   aria-label={title}
+  onpointerdowncapture={() => onraise?.()}
+  onfocusin={() => onraise?.()}
 >
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
   <div
@@ -327,7 +368,6 @@
 <style>
   .window {
     position: fixed;
-    z-index: 5;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;

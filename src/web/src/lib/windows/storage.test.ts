@@ -148,6 +148,27 @@ describe("loadWindow and saveWindow", () => {
   });
 });
 
+describe("layer", () => {
+  it("round-trips a layer and loads old records without one", () => {
+    const storage = memory();
+    saveWindow(storage, "test.alpha", { ...record, layer: 3 });
+    expect(loadWindow(storage, "test.alpha")).toEqual({ ...record, layer: 3 });
+    saveWindow(storage, "test.beta", record);
+    expect(loadWindow(storage, "test.beta")).toEqual(record);
+  });
+
+  it("drops an invalid layer and keeps the rest of the record", () => {
+    const storage = memory();
+    for (const layer of [0, -1, 1.5, "2", null, Number.MAX_SAFE_INTEGER + 1]) {
+      storage.setItem(
+        "bastproxy-webclient.window.test.alpha",
+        JSON.stringify({ ...record, layer }),
+      );
+      expect(loadWindow(storage, "test.alpha")).toEqual(record);
+    }
+  });
+});
+
 describe("browserStorage", () => {
   it("returns the storage, or null when the getter throws", () => {
     expect(browserStorage()).not.toBeNull();

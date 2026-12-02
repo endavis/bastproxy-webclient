@@ -487,3 +487,67 @@ test("a window's font is set from its menu, survives a reload and resets", async
   expect(await computed()).toEqual(before);
   expect(harness.problems).toEqual([]);
 });
+
+test("windows are raised on click, sent back from the menu, keep their order after a reload and stay under the menu bar", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await toggle(page, "test.beta");
+  const alpha = win(page, "test.alpha");
+  const beta = win(page, "test.beta");
+  await expect(alpha).toContainText("hp");
+  await expect(beta).toContainText("hp");
+
+  // The topmost window's name at the middle of the area both windows cover.
+  const topAtOverlap = async (): Promise<string> => {
+    const a = await alpha.boundingBox();
+    const b = await beta.boundingBox();
+    if (a === null || b === null) throw new Error("no box");
+    const left = Math.max(a.x, b.x);
+    const top = Math.max(a.y, b.y);
+    const right = Math.min(a.x + a.width, b.x + b.width);
+    const bottom = Math.min(a.y + a.height, b.y + b.height);
+    expect(right).toBeGreaterThan(left);
+    expect(bottom).toBeGreaterThan(top);
+    return page.locator("body").evaluate(
+      (body, [x, y]) =>
+        body.ownerDocument
+          .elementFromPoint(x ?? 0, y ?? 0)
+          ?.closest("[data-window]")
+          ?.getAttribute("data-window") ?? "",
+      [(left + right) / 2, (top + bottom) / 2],
+    );
+  };
+
+  expect(await topAtOverlap()).toBe("test.beta");
+  await alpha
+    .getByRole("group", { name: /test\.alpha window/ })
+    .click({ position: { x: 5, y: 5 } });
+  expect(await topAtOverlap()).toBe("test.alpha");
+
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("menuitem", { name: "Send to back" }).click();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(await topAtOverlap()).toBe("test.beta");
+
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await expect(alpha).toContainText("hp");
+  await expect(beta).toContainText("hp");
+  expect(await topAtOverlap()).toBe("test.beta");
+
+  await page.getByRole("button", { name: "Window" }).click();
+  const popup = page.getByRole("menuitemcheckbox", { name: "test.alpha" });
+  const box = await popup.boundingBox();
+  if (box === null) throw new Error("no box");
+  const hit = await page
+    .locator("body")
+    .evaluate(
+      (body, [x, y]) =>
+        body.ownerDocument.elementFromPoint(x ?? 0, y ?? 0)?.getAttribute("role") ?? "",
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+  expect(hit).toBe("menuitemcheckbox");
+  expect(harness.problems).toEqual([]);
+});

@@ -105,4 +105,69 @@ describe("createWindowStore", () => {
     store.patch("a", { shaded: true });
     expect(get(store)["a"]).toEqual({ open: true, rect, shaded: true });
   });
+
+  describe("raise and lower", () => {
+    const layers = (
+      store: ReturnType<typeof createWindowStore>,
+    ): Record<string, number | undefined> =>
+      Object.fromEntries(Object.entries(get(store)).map(([topic, state]) => [topic, state.layer]));
+
+    function three(storage: Storage): ReturnType<typeof createWindowStore> {
+      const store = createWindowStore(() => storage);
+      for (const topic of ["a", "b", "c"]) store.set(topic, { open: true, rect });
+      return store;
+    }
+
+    it("ranks every topic 1..N and puts the raised one last", () => {
+      const storage = memory();
+      const store = three(storage);
+      store.raise("a");
+      expect(layers(store)).toEqual({ a: 3, b: 1, c: 2 });
+      store.raise("b");
+      expect(layers(store)).toEqual({ a: 2, b: 3, c: 1 });
+      expect(loadWindow(storage, "b")?.layer).toBe(3);
+      expect(loadWindow(storage, "a")?.layer).toBe(2);
+    });
+
+    it("lowers a topic to layer 1 and shifts the others up", () => {
+      const store = three(memory());
+      store.raise("a");
+      store.lower("a");
+      expect(layers(store)).toEqual({ a: 1, b: 2, c: 3 });
+    });
+
+    it("writes nothing when the topic is already the sole top or bottom", () => {
+      const storage = memory();
+      const store = three(storage);
+      store.raise("c");
+      store.lower("a");
+      const setItem = vi.spyOn(storage, "setItem");
+      store.raise("c");
+      store.lower("a");
+      expect(setItem).not.toHaveBeenCalled();
+    });
+
+    it("saves only the topics whose layer changed", () => {
+      const storage = memory();
+      const store = three(storage);
+      store.raise("c");
+      const setItem = vi.spyOn(storage, "setItem");
+      store.raise("b");
+      expect(setItem).toHaveBeenCalledTimes(2);
+      expect(layers(store)).toEqual({ a: 1, b: 3, c: 2 });
+    });
+
+    it("restores the saved layer and ignores an unknown topic", () => {
+      const storage = memory();
+      const store = three(storage);
+      store.raise("a");
+      const setItem = vi.spyOn(storage, "setItem");
+      store.raise("nope");
+      store.lower("nope");
+      expect(setItem).not.toHaveBeenCalled();
+      const again = createWindowStore(() => storage);
+      again.restore(["a", "b", "c"]);
+      expect(layers(again)).toEqual({ a: 3, b: 1, c: 2 });
+    });
+  });
 });

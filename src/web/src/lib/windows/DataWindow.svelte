@@ -31,12 +31,15 @@
     activeTab = null,
     fontFamily = undefined,
     fontSize = undefined,
+    layer = undefined,
     onmove,
     onclose,
     onremoved,
     ontoggleauto = () => undefined,
     onshade = () => undefined,
     onfont = undefined,
+    onraise = undefined,
+    onlower = undefined,
     ontab = () => undefined,
   }: {
     topic: string;
@@ -48,6 +51,9 @@
     activeTab?: string | null;
     fontFamily?: string | undefined;
     fontSize?: number | undefined;
+    layer?: number | undefined;
+    onraise?: (() => void) | undefined;
+    onlower?: (() => void) | undefined;
     onfont?: ((change: WindowFont) => void) | undefined;
     ontoggleauto?: () => void;
     onshade?: (shaded: boolean) => void;
@@ -117,7 +123,10 @@
   {activeTab}
   {fontFamily}
   {fontSize}
+  {layer}
   {onfont}
+  {onraise}
+  {onlower}
   {options}
   {onmove}
   {onshade}
