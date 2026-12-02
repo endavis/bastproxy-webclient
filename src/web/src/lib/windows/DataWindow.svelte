@@ -9,6 +9,7 @@
   import { parseView } from "../view/model";
   import ViewRenderer from "../view/ViewRenderer.svelte";
   import DataView from "./DataView.svelte";
+  import type { WindowFont } from "./font";
   import type { Rect } from "./geometry";
   import HintedView from "./HintedView.svelte";
   import WindowShell from "./WindowShell.svelte";
@@ -28,11 +29,14 @@
     autoOpen = true,
     shaded = false,
     activeTab = null,
+    fontFamily = undefined,
+    fontSize = undefined,
     onmove,
     onclose,
     onremoved,
     ontoggleauto = () => undefined,
     onshade = () => undefined,
+    onfont = undefined,
     ontab = () => undefined,
   }: {
     topic: string;
@@ -42,6 +46,9 @@
     autoOpen?: boolean;
     shaded?: boolean;
     activeTab?: string | null;
+    fontFamily?: string | undefined;
+    fontSize?: number | undefined;
+    onfont?: ((change: WindowFont) => void) | undefined;
     ontoggleauto?: () => void;
     onshade?: (shaded: boolean) => void;
     ontab?: (name: string) => void;
@@ -108,6 +115,9 @@
   {rect}
   {shaded}
   {activeTab}
+  {fontFamily}
+  {fontSize}
+  {onfont}
   {options}
   {onmove}
   {onshade}

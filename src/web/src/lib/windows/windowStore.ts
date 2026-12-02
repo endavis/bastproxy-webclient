@@ -10,6 +10,8 @@ export interface WindowState {
   autoOpen?: boolean;
   shaded?: boolean;
   activeTab?: string;
+  fontFamily?: string;
+  fontSize?: number;
 }
 
 export interface WindowStore extends Readable<Record<string, WindowState>> {
@@ -33,6 +35,8 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
       ...(state.autoOpen === undefined ? {} : { autoOpen: state.autoOpen }),
       ...(state.shaded === undefined ? {} : { shaded: state.shaded }),
       ...(state.activeTab === undefined ? {} : { activeTab: state.activeTab }),
+      ...(state.fontFamily === undefined ? {} : { fontFamily: state.fontFamily }),
+      ...(state.fontSize === undefined ? {} : { fontSize: state.fontSize }),
     });
   }
 
@@ -62,6 +66,8 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
           ...(record.autoOpen === undefined ? {} : { autoOpen: record.autoOpen }),
           ...(record.shaded === undefined ? {} : { shaded: record.shaded }),
           ...(record.activeTab === undefined ? {} : { activeTab: record.activeTab }),
+          ...(record.fontFamily === undefined ? {} : { fontFamily: record.fontFamily }),
+          ...(record.fontSize === undefined ? {} : { fontSize: record.fontSize }),
         };
       }
       if (Object.keys(loaded).length > 0) store.update((all) => ({ ...loaded, ...all }));

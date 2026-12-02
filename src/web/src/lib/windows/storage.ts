@@ -1,3 +1,4 @@
+import { isFontFamily, isFontSize } from "./font";
 import type { Rect } from "./geometry";
 
 export interface WindowRecord extends Rect {
@@ -8,6 +9,10 @@ export interface WindowRecord extends Rect {
   shaded?: boolean;
   /** The tab the user chose; absent when never chosen. */
   activeTab?: string;
+  /** A family id from the fixed list; absent when never chosen. */
+  fontFamily?: string;
+  /** The font size in percent, 50 to 200; absent when never chosen. */
+  fontSize?: number;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -44,7 +49,7 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
     ) {
       return null;
     }
-    const { autoOpen, shaded, activeTab } = record;
+    const { autoOpen, shaded, activeTab, fontFamily, fontSize } = record;
     return {
       open,
       x,
@@ -54,6 +59,8 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
       ...(typeof autoOpen === "boolean" ? { autoOpen } : {}),
       ...(typeof shaded === "boolean" ? { shaded } : {}),
       ...(typeof activeTab === "string" ? { activeTab } : {}),
+      ...(isFontFamily(fontFamily) ? { fontFamily } : {}),
+      ...(isFontSize(fontSize) ? { fontSize } : {}),
     };
   } catch {
     return null;

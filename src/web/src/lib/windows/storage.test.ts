@@ -101,6 +101,31 @@ describe("loadWindow and saveWindow", () => {
     expect(loadWindow(storage, "test.alpha")).toEqual(record);
   });
 
+  it("round-trips fontFamily and fontSize", () => {
+    const storage = memory();
+    saveWindow(storage, "test.alpha", { ...record, fontFamily: "consolas", fontSize: 130 });
+    expect(loadWindow(storage, "test.alpha")).toEqual({
+      ...record,
+      fontFamily: "consolas",
+      fontSize: 130,
+    });
+  });
+
+  it("drops an unknown fontFamily or an out-of-range fontSize and keeps the record", () => {
+    const storage = memory();
+    for (const bad of [
+      { fontFamily: "Comic Sans", fontSize: 500 },
+      { fontFamily: 3, fontSize: "big" },
+      { fontSize: 10.5 },
+    ]) {
+      storage.setItem(
+        "bastproxy-webclient.window.test.alpha",
+        JSON.stringify({ ...record, ...bad }),
+      );
+      expect(loadWindow(storage, "test.alpha")).toEqual(record);
+    }
+  });
+
   it("swallows a throwing storage", () => {
     const storage = memory();
     vi.spyOn(storage, "getItem").mockImplementation(() => {

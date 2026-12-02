@@ -3,6 +3,7 @@
 
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
+  import { applyFont, fontItems, type WindowFont } from "./font";
   import {
     applyRect,
     clampRect,
@@ -27,9 +28,12 @@
     rect,
     shaded = false,
     activeTab = null,
+    fontFamily = undefined,
+    fontSize = undefined,
     options = [],
     onmove,
     onshade = () => undefined,
+    onfont = undefined,
     ontab = () => undefined,
     onclose,
     children,
@@ -40,10 +44,16 @@
     rect: Rect;
     shaded?: boolean;
     activeTab?: string | null;
+    /** A family id from the fixed list; absent for the stylesheet's font. */
+    fontFamily?: string | undefined;
+    /** The font size in percent; absent for 100. */
+    fontSize?: number | undefined;
     /** Menu items after the shell's own Shade item. */
     options?: readonly Option[];
     onmove: (rect: Rect) => void;
     onshade?: (shaded: boolean) => void;
+    /** Called with the part of the font the user changed; without it the menu has no font items. */
+    onfont?: ((change: WindowFont) => void) | undefined;
     ontab?: (name: string) => void;
     onclose: () => void;
     children: Snippet<[WindowTabs]>;
@@ -51,6 +61,7 @@
 
   let current: Rect = $derived(clampRect(rect, viewport()));
   let element: HTMLElement | undefined = $state();
+  let body: HTMLElement | undefined = $state();
   let drag: { mode: "move" | "resize"; px: number; py: number; start: Rect } | null = null;
 
   // The saved tab follows the prop, and a click sets it at once, before the owner passes it back.
@@ -78,6 +89,10 @@
 
   $effect(() => {
     if (element) applyRect(element, current, shaded);
+  });
+
+  $effect(() => {
+    if (body) applyFont(body, fontFamily, fontSize);
   });
 
   $effect(() => {
@@ -157,6 +172,12 @@
     focusInput();
   }
 
+  async function chooseFont(change: WindowFont): Promise<void> {
+    onfont?.(change);
+    await tick();
+    focusInput();
+  }
+
   async function close(): Promise<void> {
     onclose();
     await tick();
@@ -171,6 +192,11 @@
       },
     },
     ...options,
+    ...(onfont === undefined
+      ? []
+      : fontItems({ fontFamily, fontSize }, (change) => {
+          void chooseFont(change);
+        })),
   ]);
 
   function choose(tab: string): void {
@@ -278,6 +304,7 @@
     </div>
   {/if}
   <div
+    bind:this={body}
     class="body"
     id={panelId}
     role={tabbed ? "tabpanel" : undefined}
