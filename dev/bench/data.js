@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796245503074,
+  "lastUpdate": 1796255589481,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1829,6 +1829,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 6.309696058743379e-7",
             "extra": "mean: 1.2260522473981792 usec\nrounds: 86678"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9b0a9a910866889a76e4d7597d19aba4f1c62ac4",
+          "message": "fix: batch output lines per frame so a full panel scrolls smoothly (merges PR #74, addresses #73)\n\n* fix: batch output lines per frame so a full panel scrolls smoothly\n\nWith 5000 lines in the panel, every live output line copied the whole\nline array, re-diffed the keyed list and forced a layout of the whole\npanel through scrollToEnd, so frames took 80-100 ms while pinned.\n\ncreateLineStore now collects pushed lines and publishes them once per\nanimation frame (subscribing flushes pending lines; append, replace and\nclear stay immediate). .line uses content-visibility: auto so off-screen\nlines skip layout. A new e2e spec streams 300 lines into a 5000-line\npanel and asserts p95 frame time under 50 ms.\n\nMeasured p95 frame time while pinned: 116.7 ms before, 33.4 ms after.\nThe issue's 20 ms target is not met; the owner accepted this.\n\nAddresses #73\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* fix: assert per-frame batching, not frame times, in the output e2e spec\n\nThe frame-time assertion was flaky on a busy machine: gaps come in 16.7\nms steps over about 40 frames, so one slow frame moved p95 across the\nlimit. The spec now asserts what the fix does: all streamed lines reach\nthe DOM in at most one update and one scroll to the end per frame, the\n5000-line cap holds, the panel stays pinned and no CSP error occurs.\nFrame times are still logged.\n\nAddresses #73\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T23:52:25Z",
+          "tree_id": "004d515e273dc820eecce9d93c14e89fa1ccac7c",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/9b0a9a910866889a76e4d7597d19aba4f1c62ac4"
+        },
+        "date": 1796255588955,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10070474.648285175,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0135428501743672e-8",
+            "extra": "mean: 99.3001854356768 nsec\nrounds: 96853"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10297158.016548526,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0087430093652639e-8",
+            "extra": "mean: 97.11417445404874 nsec\nrounds: 103477"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7372750.904449703,
+            "unit": "iter/sec",
+            "range": "stddev: 4.464716216536173e-8",
+            "extra": "mean: 135.63458374763027 nsec\nrounds: 78438"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2697676.8868523194,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1761648863859629e-7",
+            "extra": "mean: 370.689316008787 nsec\nrounds: 197707"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 588740.2837276118,
+            "unit": "iter/sec",
+            "range": "stddev: 1.220753383197555e-7",
+            "extra": "mean: 1.6985418318388126 usec\nrounds: 61905"
           }
         ]
       }
