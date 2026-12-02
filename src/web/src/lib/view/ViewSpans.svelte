@@ -1,9 +1,18 @@
 <script lang="ts">
+  import ViewCountdown from "./ViewCountdown.svelte";
   import { viewSpanClass, type ViewLink, type ViewSpan } from "./model";
 
   let { spans, onlink }: { spans: readonly ViewSpan[]; onlink: (link: ViewLink) => void } =
     $props();
 </script>
+
+{#snippet content(span: ViewSpan)}
+  {#if span.countdown !== undefined}
+    <ViewCountdown end={span.countdown} format={span.format} text={span.text} />
+  {:else}
+    {span.text}
+  {/if}
+{/snippet}
 
 {#each spans as span, index (index)}
   {#if span.link !== undefined}
@@ -15,10 +24,10 @@
         onlink(link);
       }}
     >
-      {span.text}
+      {@render content(span)}
     </button>
   {:else}
-    <span class={viewSpanClass(span)}>{span.text}</span>
+    <span class={viewSpanClass(span)}>{@render content(span)}</span>
   {/if}
 {/each}
 

@@ -213,6 +213,66 @@ describe("parseView", () => {
     expect(spans.map((s) => s.text)).toHaveLength(7);
   });
 
+  it("keeps a countdown that is a finite number in range, with its format", () => {
+    const result = parsed(
+      view([
+        {
+          type: "text",
+          lines: [
+            {
+              spans: [
+                span("a", { countdown: 1780000000 }),
+                span("b", { countdown: 12.5, format: "mm:ss" }),
+                span("c", { countdown: 0, format: "h:mm:ss" }),
+                span("d", { countdown: 253402300799, format: "auto" }),
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+    const spans = (result.body[0] as TextNode).lines[0]?.spans ?? [];
+    expect(spans.map((s) => s.countdown)).toEqual([1780000000, 12.5, 0, 253402300799]);
+    expect(spans.map((s) => s.format)).toEqual([undefined, "mm:ss", "h:mm:ss", "auto"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("drops a bad countdown or format silently and keeps the text", () => {
+    const result = parsed(
+      view([
+        {
+          type: "text",
+          lines: [
+            {
+              spans: [
+                span("a", { countdown: -1, format: "mm:ss" }),
+                span("b", { countdown: 253402300800 }),
+                span("c", { countdown: Infinity }),
+                span("d", { countdown: NaN }),
+                span("e", { countdown: "5" }),
+                span("f", { countdown: 5, format: "hh" }),
+                span("g", { format: "mm:ss" }),
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+    const spans = (result.body[0] as TextNode).lines[0]?.spans ?? [];
+    expect(spans.map((s) => s.countdown)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      5,
+      undefined,
+    ]);
+    expect(spans.map((s) => s.format)).toEqual(Array<undefined>(7).fill(undefined));
+    expect(spans.map((s) => s.text)).toEqual(["a", "b", "c", "d", "e", "f", "g"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("reads a table: columns, widths, rows, header and footer", () => {
     const table = parsed(
       view([

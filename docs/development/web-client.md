@@ -265,7 +265,8 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `WindowShell.svelte` | The window chrome: title bar, drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry. Content goes in its `children` snippet, which receives a `WindowTabs` |
 | `testing/` | `TabbedContent.svelte` and `TabbedShell.svelte`, fixtures for the shell's tab tests |
 | `DataView.svelte` | The recursive renderer |
-| `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero) and `formatRemaining` (`m:ss`, `h:mm:ss` from an hour) |
+| `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS` |
+| `clock.ts` | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed |
 | `empty.ts` | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule |
 | `HintedView.svelte` | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView` |
 | `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, and renders a view with `ViewRenderer` |
@@ -275,7 +276,8 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `model.ts` | The view types, `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `viewSpanClass`, `windowTabs` and `applyWidth` |
 | `ViewRenderer.svelte` | Header, body and footer, the window tab declaration and the link status line |
 | `ViewNodes.svelte` | The recursive dispatcher over `text`, `table` and `tabs` nodes |
-| `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text or a link button) |
+| `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text or a link button, either with a countdown when the span has one) |
+| `ViewCountdown.svelte` | A span's countdown: the time left, ticking from the shared `clock`, then the span's text |
 | `ViewTable.svelte` | A table: column headers, optional header row, rows, footer, alignment and widths |
 | `ViewTabs.svelte` | An in-content tab strip (`role="tablist"`; Left, Right, Home, End) |
 | `testing/` | `ViewShell.svelte`, a `WindowShell` around a `ViewRenderer` for the tests |
@@ -294,6 +296,11 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
     cleared when the view goes away. Every other `tabs` node (nested, next to other nodes, repeated
     labels) gets its own in-content strip (`ViewTabs.svelte`), because the window bar is one level
     deep and flattening would lose "one shown at a time". Those choices are not saved.
+  - **Countdowns.** A span with `countdown` (epoch seconds, finite, 0 to 253402300799) and an optional
+    `format` (`auto`, `mm:ss`, `h:mm:ss`) shows the time left in place of its text, and its text once
+    the end has come; a link span stays a button. An invalid `countdown`, or a `format` without one,
+    is dropped without a warning, so the text shows. All countdowns share the one `clock` timer, which
+    runs only while an unexpired countdown is mounted. The text is not an `aria-live` region.
   - **Title.** The window title is `hints.title`, else the view's `title`, else the topic.
   - **Links.** A span with a `link` is a `<button type="button">`; a click runs
     `source.call(command, args)` (the connection's `call`, so session permissions apply) once. The

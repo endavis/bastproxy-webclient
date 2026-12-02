@@ -3,6 +3,8 @@
 // formed: an unknown or malformed part is skipped with a console warning, so one bad part never
 // costs the window the parts that are fine.
 
+import { COUNTDOWN_FORMATS, type CountdownFormat } from "../windows/countdown";
+
 /** The view format version this client renders; schema.test.ts checks it against the schema. */
 export const VIEW_VERSION = 1;
 /** The body node types this client renders; schema.test.ts checks them against the schema. */
@@ -10,7 +12,17 @@ export const NODE_TYPES = ["text", "table", "tabs"] as const;
 /** The alignments of a line or column; schema.test.ts checks them against the schema. */
 export const ALIGNS = ["left", "center", "right"] as const;
 /** The keys of a view span; schema.test.ts checks them against the schema. */
-export const SPAN_KEYS = ["text", "fg", "bg", "bold", "italic", "underline", "link"] as const;
+export const SPAN_KEYS = [
+  "text",
+  "fg",
+  "bg",
+  "bold",
+  "italic",
+  "underline",
+  "link",
+  "countdown",
+  "format",
+] as const;
 
 type Align = (typeof ALIGNS)[number];
 
@@ -27,7 +39,13 @@ export interface ViewSpan {
   italic: boolean;
   underline: boolean;
   link?: ViewLink;
+  /** End time in epoch seconds: the time left is shown in place of the text, which shows at the end. */
+  countdown?: number;
+  format?: CountdownFormat;
 }
+
+/** The latest countdown end the schema allows (the year 9999, in epoch seconds). */
+const MAX_COUNTDOWN = 253402300799;
 
 export interface ViewLine {
   spans: ViewSpan[];
@@ -127,6 +145,19 @@ function parseSpan(value: unknown): ViewSpan | null {
   };
   const link = parseLink(value["link"]);
   if (link !== undefined) span.link = link;
+  const countdown = value["countdown"];
+  if (
+    typeof countdown === "number" &&
+    Number.isFinite(countdown) &&
+    countdown >= 0 &&
+    countdown <= MAX_COUNTDOWN
+  ) {
+    span.countdown = countdown;
+    const format = value["format"];
+    if (COUNTDOWN_FORMATS.includes(format as CountdownFormat)) {
+      span.format = format as CountdownFormat;
+    }
+  }
   return span;
 }
 

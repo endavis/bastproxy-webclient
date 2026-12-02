@@ -443,3 +443,98 @@ describe("tabs", () => {
     expect(target.textContent).toContain("rest");
   });
 });
+
+describe("countdowns", () => {
+  // The example's first end is 1780000000 s; start 65 s before it.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime((1780000000 - 65) * 1000);
+  });
+
+  afterEach(() => {
+    if (app) void unmount(app);
+    app = undefined;
+    vi.useRealTimers();
+  });
+
+  function tick1(seconds = 1): void {
+    vi.advanceTimersByTime(seconds * 1000);
+    flushSync();
+  }
+
+  function bold(): string {
+    return target.querySelector(".line .fg-11")?.textContent ?? "";
+  }
+
+  it("shows the time left in place of the text and ticks", () => {
+    show(example("countdown"));
+    expect(bold()).toBe("1:05");
+    tick1();
+    expect(bold()).toBe("1:04");
+    tick1(4);
+    expect(bold()).toBe("1:00");
+  });
+
+  it("writes each format", () => {
+    show(example("countdown"));
+    const cells = [...target.querySelectorAll("tbody td")].map((td) => td.textContent?.trim());
+    expect(cells).toEqual(["Sync", "1:01:05", "Prune", "06:05"]);
+  });
+
+  it("shows the text at the end and stops the timer when none is left", () => {
+    show(
+      view([{ type: "text", lines: [{ spans: [span("go!", { countdown: 1780000000 - 63 })] }] }]),
+    );
+    expect(target.textContent).toContain("0:02");
+    expect(vi.getTimerCount()).toBe(1);
+    tick1(2);
+    expect(target.textContent).toContain("go!");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("shares one timer between several countdowns", () => {
+    show(example("countdown"));
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it("clears the timer when the view goes away", () => {
+    show(example("countdown"));
+    expect(vi.getTimerCount()).toBe(1);
+    if (app) void unmount(app);
+    app = undefined;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("shows the text with no timer when the end has passed", () => {
+    show(view([{ type: "text", lines: [{ spans: [span("over", { countdown: 5 })] }] }]));
+    expect(target.textContent).toContain("over");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps a link span with a countdown clickable", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [] } as unknown as Reply);
+    show(
+      view([
+        {
+          type: "text",
+          lines: [
+            {
+              spans: [span("x", { countdown: 1780000000, link: { command: "go" } })],
+            },
+          ],
+        },
+      ]),
+      { call },
+    );
+    const button = target.querySelector<HTMLButtonElement>("button.link");
+    expect(button?.textContent?.trim()).toBe("1:05");
+    button?.click();
+    await tick();
+    expect(call).toHaveBeenCalledWith("go", undefined);
+  });
+
+  it("adds no style attribute", () => {
+    show(example("countdown"));
+    expect(target.querySelector(".line .fg-11")?.hasAttribute("style")).toBe(false);
+  });
+});
