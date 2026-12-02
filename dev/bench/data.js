@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796129273796,
+  "lastUpdate": 1796200014365,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1416,6 +1416,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.378356487050066e-7",
             "extra": "mean: 1.865807782689357 usec\nrounds: 59067"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c67b010e517d783eb09513fd6a03877bf3198a7e",
+          "message": "feat: render provider views with text, tables and tabs in data windows (merges PR #57, addresses #46)\n\nAdd a generic view renderer under src/lib/view/ and plug it into the\ndata window's content slot. A topic value that is an object with\ntype \"view\" and v 1 is rendered as a view; the protocol is unchanged.\n\n- text lines of colour spans with bold, italic, underline, alignment\n- tables with headers, alignment, widths (via CSSOM), header/footer rows\n- header and footer lines; top-level tabs feed the window tab bar,\n  other tabs get an in-content tab strip\n- links run their command through the socket call and show the reply\n  or the proxy's refusal message\n- text is always rendered as text; unknown nodes are skipped with a\n  console warning\n- vendor view-v1.schema.json and the example views from core f90889c8\n\nAddresses #46\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T08:26:08Z",
+          "tree_id": "e9cb4d60ac50c7b7af0bde6f61368ee723fb4a4b",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/c67b010e517d783eb09513fd6a03877bf3198a7e"
+        },
+        "date": 1796200013912,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10285420.773496568,
+            "unit": "iter/sec",
+            "range": "stddev: 9.943050962631687e-9",
+            "extra": "mean: 97.22499662598113 nsec\nrounds: 105219"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10230889.92841814,
+            "unit": "iter/sec",
+            "range": "stddev: 1.413023051131851e-8",
+            "extra": "mean: 97.74320777533924 nsec\nrounds: 104998"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8016110.43399709,
+            "unit": "iter/sec",
+            "range": "stddev: 2.9725763450918613e-8",
+            "extra": "mean: 124.74878037594199 nsec\nrounds: 82796"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2822355.3622221607,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0741782277356382e-7",
+            "extra": "mean: 354.31399368953225 nsec\nrounds: 188041"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 586464.3191207394,
+            "unit": "iter/sec",
+            "range": "stddev: 3.178382278255872e-7",
+            "extra": "mean: 1.705133573171607 usec\nrounds: 62681"
           }
         ]
       }
