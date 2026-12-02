@@ -51,6 +51,11 @@ export function resizeBy(rect: Rect, dw: number, dh: number, viewport: Viewport)
   return clampRect({ ...rect, width: rect.width + dw, height: rect.height + dh }, viewport);
 }
 
+/** Set the width, then fit the rect inside the viewport; x moves left near the right edge. */
+export function fitWidth(rect: Rect, width: number, viewport: Viewport): Rect {
+  return clampRect({ ...rect, width }, viewport);
+}
+
 /**
  * Write the rect to the element. This is the only place that writes styles: it goes through the
  * CSSOM, which a `style-src` without 'unsafe-inline' allows, unlike a style attribute. A shaded

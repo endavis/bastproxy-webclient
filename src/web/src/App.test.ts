@@ -868,5 +868,26 @@ describe("App data windows", () => {
         layer: 1,
       });
     });
+
+    it("saves auto width when it is turned on from the menu", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      target
+        .querySelector<HTMLButtonElement>('section[data-window="test.alpha"] button[aria-haspopup]')
+        ?.click();
+      await tick();
+      await tick();
+      flushSync();
+      const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+        (node) => node.textContent.trim() === "Auto-size width",
+      );
+      item?.click();
+      await tick();
+      flushSync();
+      expect(JSON.parse(localStorage.getItem(key("test.alpha")) ?? "{}")).toMatchObject({
+        autoWidth: true,
+      });
+    });
   });
 });

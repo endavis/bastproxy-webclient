@@ -189,6 +189,70 @@ test("a window is dragged and resized with the mouse and stays inside the viewpo
   expect(harness.problems).toEqual([]);
 });
 
+test("a window with auto width grows when a longer row arrives, survives a reload and turns off on a manual resize", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  const openMenu = async (): Promise<void> => {
+    await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  };
+  await openMenu();
+  await page.getByRole("menuitemcheckbox", { name: "Auto-size width" }).click();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  const before = await box.boundingBox();
+  if (before === null) throw new Error("no box");
+
+  harness.route().send(update("test.alpha", { hp: 10, items: ["a", "x".repeat(80)] }));
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("no viewport");
+  await expect
+    .poll(async () => (await box.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(before.width);
+  const grown = await box.boundingBox();
+  if (grown === null) throw new Error("no box");
+  expect(grown.width).toBeLessThanOrEqual(viewport.width);
+  // No wrapping: the long row is one line, and the body has no sideways scroll.
+  const noScroll = await box
+    .locator(".body")
+    .evaluate((body) => body.scrollWidth <= body.clientWidth);
+  expect(noScroll).toBe(true);
+
+  await page.reload();
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  await openMenu();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Auto-size width" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+
+  // A manual resize turns it off, and the width then stays put. After the reload the window is
+  // as narrow as the snapshot allows, so the resize widens it.
+  const corner = win(page, "test.alpha").locator(".corner");
+  const cornerBox = await corner.boundingBox();
+  if (cornerBox === null) throw new Error("no corner");
+  await page.mouse.move(cornerBox.x + 5, cornerBox.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(cornerBox.x + 60, cornerBox.y, { steps: 5 });
+  await page.mouse.up();
+  await openMenu();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Auto-size width" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  await page.keyboard.press("Escape");
+  const resized = await win(page, "test.alpha").boundingBox();
+  if (resized === null) throw new Error("no box");
+  harness.route().send(update("test.alpha", { hp: 11, items: ["a", "x".repeat(120)] }));
+  await expect(win(page, "test.alpha")).toContainText("11");
+  const after = await win(page, "test.alpha").boundingBox();
+  expect(Math.round(after?.width ?? 0)).toBe(Math.round(resized.width));
+  expect(harness.problems).toEqual([]);
+});
+
 test("a window moves and resizes with the keyboard, and Escape returns to the input", async ({
   page,
 }) => {

@@ -150,6 +150,10 @@
     windowStore.patch(topic, change);
   }
 
+  function setAutoWidth(topic: string, on: boolean): void {
+    windowStore.patch(topic, { autoWidth: on ? true : undefined });
+  }
+
   function raiseWindow(topic: string): void {
     windowStore.raise(topic);
   }
@@ -288,6 +292,10 @@
             hints={topicHints[topic] ?? null}
             autoOpen={win.autoOpen !== false}
             shaded={win.shaded === true}
+            autoWidth={win.autoWidth === true}
+            onautowidth={(on: boolean) => {
+              setAutoWidth(topic, on);
+            }}
             activeTab={win.activeTab ?? null}
             fontFamily={win.fontFamily}
             fontSize={win.fontSize}

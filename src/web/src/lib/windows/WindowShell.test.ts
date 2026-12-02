@@ -2,7 +2,10 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import InputLine from "../terminal/InputLine.svelte";
+import { measureWidth } from "./autosize";
 import TabbedShell from "./testing/TabbedShell.svelte";
+
+vi.mock("./autosize", () => ({ measureWidth: vi.fn() }));
 
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
@@ -389,5 +392,159 @@ describe("WindowShell tabs", () => {
       const items = await menuLabels();
       expect(items.map((node) => node.textContent.trim())).toEqual(["Shade"]);
     });
+  });
+});
+
+describe("auto width", () => {
+  const measure = vi.mocked(measureWidth);
+
+  async function menuItems(): Promise<HTMLButtonElement[]> {
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+  }
+
+  async function settle(): Promise<void> {
+    await tick();
+    await Promise.resolve();
+    await tick();
+    flushSync();
+  }
+
+  beforeEach(() => {
+    measure.mockReset();
+    measure.mockReturnValue(rect.width);
+  });
+
+  it("has no menu item without onautowidth", async () => {
+    render();
+    const labels = (await menuItems()).map((node) => node.textContent.trim());
+    expect(labels).toEqual(["Shade"]);
+  });
+
+  it("puts the item after the options and before the font items, as a checkbox", async () => {
+    render({
+      onautowidth: vi.fn(),
+      onfont: vi.fn(),
+      autoWidth: true,
+      options: [{ label: "Auto", select: vi.fn() }],
+    });
+    const items = await menuItems();
+    const labels = items.map((node) => node.textContent.trim());
+    expect(labels.slice(0, 4)).toEqual(["Shade", "Auto", "Auto-size width", "Font: Default"]);
+    expect(items[2]?.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(items[2]?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("is unchecked when off", async () => {
+    render({ onautowidth: vi.fn() });
+    expect((await menuItems())[1]?.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("turns on through onautowidth and refocuses the input", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+    flushSync();
+    const onautowidth = vi.fn();
+    render({ onautowidth });
+    (await menuItems())[1]?.click();
+    await tick();
+    await tick();
+    expect(onautowidth).toHaveBeenCalledWith(true);
+    expect(document.activeElement).toBe(host.querySelector("input"));
+    void unmount(line);
+    host.remove();
+  });
+
+  it("sizes the section to the measured width on mount and reports it", () => {
+    measure.mockReturnValue(400);
+    render({ autoWidth: true });
+    expect(section().style.width).toBe("400px");
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 400 });
+  });
+
+  it("does not report when the width already fits", () => {
+    render({ autoWidth: true });
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it("clamps to the viewport and to the minimum width", () => {
+    measure.mockReturnValue(1500);
+    render({ autoWidth: true });
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, x: 0, width: 1000 });
+    void unmount(app as object);
+    app = undefined;
+    target.replaceChildren();
+    measure.mockReturnValue(20);
+    render({ autoWidth: true });
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, width: 160 });
+  });
+
+  it("measures again when the body's content changes", async () => {
+    render({ autoWidth: true }, ["one", "two"]);
+    measure.mockReturnValue(450);
+    onmove.mockReset();
+    target.querySelector(".body")?.append(document.createElement("p"));
+    await settle();
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 450 });
+  });
+
+  it("turns off on Shift+Left and Shift+Right, but not on Shift+Down", () => {
+    const onautowidth = vi.fn();
+    render({ autoWidth: true, onautowidth });
+    key("ArrowDown", true);
+    expect(onautowidth).not.toHaveBeenCalled();
+    key("ArrowRight", true);
+    expect(onautowidth).toHaveBeenCalledWith(false);
+    onautowidth.mockReset();
+    key("ArrowLeft", true);
+    expect(onautowidth).toHaveBeenCalledWith(false);
+  });
+
+  it("turns off when the corner changes the width, after saving it", () => {
+    const calls: string[] = [];
+    const onautowidth = vi.fn(() => calls.push("off"));
+    onmove.mockImplementation(() => calls.push("move"));
+    render({ autoWidth: true, onautowidth });
+    calls.length = 0;
+    const corner = target.querySelector<HTMLElement>(".corner");
+    corner?.dispatchEvent(
+      new MouseEvent("pointerdown", { clientX: 400, clientY: 300, button: 0, bubbles: true }),
+    );
+    corner?.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 350, clientY: 300, bubbles: true }),
+    );
+    corner?.dispatchEvent(
+      new MouseEvent("pointerup", { clientX: 350, clientY: 300, bubbles: true }),
+    );
+    expect(calls).toEqual(["move", "off"]);
+  });
+
+  it("keeps auto width when a corner drag only changes the height", () => {
+    const onautowidth = vi.fn();
+    render({ autoWidth: true, onautowidth });
+    const corner = target.querySelector<HTMLElement>(".corner");
+    corner?.dispatchEvent(
+      new MouseEvent("pointerdown", { clientX: 400, clientY: 300, button: 0, bubbles: true }),
+    );
+    corner?.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 400, clientY: 340, bubbles: true }),
+    );
+    corner?.dispatchEvent(
+      new MouseEvent("pointerup", { clientX: 400, clientY: 340, bubbles: true }),
+    );
+    expect(onautowidth).not.toHaveBeenCalled();
+  });
+
+  it("does not measure while shaded or when off", () => {
+    render({ autoWidth: true, shaded: true });
+    expect(measure).not.toHaveBeenCalled();
+    void unmount(app as object);
+    app = undefined;
+    target.replaceChildren();
+    render({ autoWidth: false });
+    expect(measure).not.toHaveBeenCalled();
   });
 });

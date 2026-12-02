@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
 
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
+  import { measureWidth } from "./autosize";
   import { applyFont, fontItems, type WindowFont } from "./font";
   import {
     applyRect,
     clampRect,
+    fitWidth,
     moveBy,
     resizeBy,
     STEP,
@@ -27,6 +29,7 @@
     name,
     rect,
     shaded = false,
+    autoWidth = false,
     activeTab = null,
     fontFamily = undefined,
     fontSize = undefined,
@@ -35,6 +38,7 @@
     onmove,
     onshade = () => undefined,
     onfont = undefined,
+    onautowidth = undefined,
     onraise = undefined,
     onlower = undefined,
     ontab = () => undefined,
@@ -46,6 +50,8 @@
     name: string;
     rect: Rect;
     shaded?: boolean;
+    /** Whether the window's width follows its content. */
+    autoWidth?: boolean;
     activeTab?: string | null;
     /** A family id from the fixed list; absent for the stylesheet's font. */
     fontFamily?: string | undefined;
@@ -59,6 +65,8 @@
     onshade?: (shaded: boolean) => void;
     /** Called with the part of the font the user changed; without it the menu has no font items. */
     onfont?: ((change: WindowFont) => void) | undefined;
+    /** Called to turn auto width on or off; without it the menu has no such item. */
+    onautowidth?: ((on: boolean) => void) | undefined;
     /** Called to bring the window to the front; without it there is no such menu item. */
     onraise?: (() => void) | undefined;
     /** Called to send the window to the back; without it there is no such menu item. */
@@ -108,8 +116,37 @@
     if (body) applyFont(body, fontFamily, fontSize);
   });
 
+  // Size the width to the body's content. Measuring touches the DOM, so what it reads that is
+  // not a dependency of the effect (the current rect) is read untracked.
+  function fit(): void {
+    if (!autoWidth || shaded || element === undefined || body === undefined) return;
+    const next = fitWidth(current, measureWidth(element, body), viewport());
+    if (next.width !== current.width || next.x !== current.x) {
+      current = next;
+      onmove(next);
+    }
+  }
+
+  $effect(() => {
+    // Read so a change to any of them re-measures; the font is applied by an earlier effect.
+    void [autoWidth, shaded, fontFamily, fontSize, element, body];
+    untrack(fit);
+  });
+
+  $effect(() => {
+    if (!autoWidth || body === undefined) return;
+    const observer = new MutationObserver(() => {
+      fit();
+    });
+    observer.observe(body, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+    };
+  });
+
   $effect(() => {
     const onresize = (): void => {
+      if (autoWidth) fit();
       const next = clampRect(current, viewport());
       if (
         next.x !== current.x ||
@@ -149,8 +186,11 @@
 
   function end(): void {
     if (drag === null) return;
+    const { mode, start } = drag;
     drag = null;
     onmove(current);
+    // A manual resize of the width ends auto width.
+    if (autoWidth && mode === "resize" && current.width !== start.width) onautowidth?.(false);
     focusInput();
   }
 
@@ -170,6 +210,7 @@
     const step = delta[event.key];
     if (step === undefined) return;
     event.preventDefault();
+    if (autoWidth && event.shiftKey && step[0] !== 0) onautowidth?.(false);
     // A shaded window has no height to change.
     if (shaded && event.shiftKey && step[0] === 0) return;
     current = event.shiftKey
@@ -187,6 +228,12 @@
 
   async function chooseFont(change: WindowFont): Promise<void> {
     onfont?.(change);
+    await tick();
+    focusInput();
+  }
+
+  async function toggleAutoWidth(): Promise<void> {
+    onautowidth?.(!autoWidth);
     await tick();
     focusInput();
   }
@@ -231,6 +278,17 @@
           },
         ]),
     ...options,
+    ...(onautowidth === undefined
+      ? []
+      : [
+          {
+            label: "Auto-size width",
+            checked: autoWidth,
+            select: () => {
+              void toggleAutoWidth();
+            },
+          },
+        ]),
     ...(onfont === undefined
       ? []
       : fontItems({ fontFamily, fontSize }, (change) => {

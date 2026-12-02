@@ -28,6 +28,7 @@
     hints = null,
     autoOpen = true,
     shaded = false,
+    autoWidth = false,
     activeTab = null,
     fontFamily = undefined,
     fontSize = undefined,
@@ -38,6 +39,7 @@
     ontoggleauto = () => undefined,
     onshade = () => undefined,
     onfont = undefined,
+    onautowidth = undefined,
     onraise = undefined,
     onlower = undefined,
     ontab = () => undefined,
@@ -48,6 +50,8 @@
     hints?: ProviderHints | null;
     autoOpen?: boolean;
     shaded?: boolean;
+    autoWidth?: boolean;
+    onautowidth?: ((on: boolean) => void) | undefined;
     activeTab?: string | null;
     fontFamily?: string | undefined;
     fontSize?: number | undefined;
@@ -120,6 +124,8 @@
   name={topic}
   {rect}
   {shaded}
+  {autoWidth}
+  {onautowidth}
   {activeTab}
   {fontFamily}
   {fontSize}

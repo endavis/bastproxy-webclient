@@ -270,10 +270,11 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 
 | File (`src/lib/windows/`) | Holds |
 | :--- | :--- |
-| `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy` and `applyRect` |
+| `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect` |
 | `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
 | `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise` and `lower`; the one place that loads and saves per-window state, which `App` uses |
 | `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontItems` (the font menu items) and `applyFont` |
+| `autosize.ts` | `measureWidth(section, body)`: the width the body needs, for auto width |
 | `tabs.ts` | `WindowTabs` (the content's side of the tab contract) and `pickActive` |
 | `WindowShell.svelte` | The window chrome: title bar, drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs` |
 | `testing/` | `TabbedContent.svelte` and `TabbedShell.svelte`, fixtures for the shell's tab tests |
@@ -347,7 +348,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   **Bring to front** and **Send to back** (plain items, only when the owner passes `onraise` and
   `onlower`; see Layering), then the checkable **Auto open/hide** (`menuitemcheckbox`), only for a topic with `open_on_change`. The
   choice is `autoOpen` in the topic's storage record, which `loadWindow` ignores when it is not a
-  boolean. After the options come the font items when the owner passes `onfont` (see Per-window
+  boolean. After the options comes the checkable **Auto-size width** (`menuitemcheckbox`, checked when on; see Auto width), only when the owner passes `onautowidth`. After it come the font items when the owner passes `onfont` (see Per-window
   font). Picking an item returns the focus to the input once the menu has closed; Escape returns it
   to the button. Further window options are more entries in the `options` list a `WindowShell` gets.
 - **Shading.** A **Shade** button between **Menu** and **Close** (`aria-label` "Shade <title>", "Restore
@@ -357,6 +358,15 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   its `height` property, so the saved `rect` keeps the full height for **Restore**. While shaded,
   the arrows still move the window and Shift with Left or Right still changes its width; Shift with
   Up or Down does nothing. Shading is saved as `shaded` and survives close, hide and reopen.
+- **Auto width.** With **Auto-size width** on, the window's width follows its content. `measureWidth`
+  reads the body's vertical scrollbar and the section's border, sets `width: max-content` on the
+  body, takes the ceiling of its bounding width, removes the property again (in a `finally`) and
+  returns the sum. `fitWidth` clamps it to 160 px and the viewport, moving `x` left near the right
+  edge, and the window saves the new rect through `onmove`. It measures when auto width, shaded, the
+  font or the window changes, when the body's DOM changes (a `MutationObserver` on the body, only
+  while on), and when the browser window is resized. It does not measure while shaded. A manual
+  resize of the width (the corner, or Shift with Left or Right) turns it off through
+  `onautowidth(false)`; Shift with Up or Down and a height-only drag do not.
 - **Per-window font.** The window menu lists **Font: Default**, **Font: Monospace**, **Font: Courier
   New**, **Font: Consolas**, **Font: DejaVu Sans Mono** and **Font: Sans-serif** (checkable
   `menuitemcheckbox` entries; the current family is checked), then **Larger font** and **Smaller
@@ -383,13 +393,13 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   the active tab. A click or key calls `ontab(name)`; the choice is saved as `activeTab`, and a saved
   name that is no longer declared falls back to the first tab (`pickActive`). A press on the tab bar
   does not start a drag. A view that is one `tabs` node declares its labels (see Views).
-- **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded`, `activeTab`,
-  `fontFamily`, `fontSize` and `layer` once set) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
+- **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded`, `autoWidth`, `activeTab`,
+  `fontFamily`, `fontSize` and `layer` once set; `autoWidth` is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
   field of the wrong type is dropped and the rest of the record is kept, so records saved before
   those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
   open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
   Blocked or full storage only means nothing is remembered.
-- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the layer as `element.style.zIndex` in `WindowShell`, and a view
+- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the layer as `element.style.zIndex` in `WindowShell`, the temporary `width: max-content` of auto width in `measureWidth`, and a view
   column's width in `applyWidth` (an `{@attach}` on `<col>`, as `NNch`), the only places that write
   styles; view colours reuse the `colours.css` classes and alignment uses classes. The CSSOM is not blocked by a `style-src` without `'unsafe-inline'`, unlike a `style=`
   attribute or a Svelte `style:` directive. The e2e tests run under the preview's CSP and fail on a

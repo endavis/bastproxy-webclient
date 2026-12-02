@@ -89,6 +89,19 @@ describe("createWindowStore", () => {
     expect(loadWindow(storage, "a")).toEqual({ open: true, ...rect });
   });
 
+  it("saves and restores autoWidth, and a patch with undefined removes it", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: true, rect });
+    store.patch("a", { autoWidth: true });
+    expect(loadWindow(storage, "a")).toEqual({ open: true, ...rect, autoWidth: true });
+    const again = createWindowStore(() => storage);
+    again.restore(["a"]);
+    expect(get(again)["a"]).toEqual({ open: true, rect, autoWidth: true });
+    store.patch("a", { autoWidth: undefined });
+    expect(loadWindow(storage, "a")).toEqual({ open: true, ...rect });
+  });
+
   it("ignores a patch for an unknown topic", () => {
     const storage = memory();
     const setItem = vi.spyOn(storage, "setItem");
