@@ -87,7 +87,7 @@
     flex: 1;
     overflow-y: auto;
     padding: 0.25rem 0.5rem;
-    font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-content);
     font-size: 14px;
     line-height: 1.3;
     white-space: pre-wrap;

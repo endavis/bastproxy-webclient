@@ -232,6 +232,11 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 - **Colours.** A span gets CSS classes (`fg-N`, `bg-N`, `bold`) from `colours.css`. There are no inline
   styles and no `{@html}`: span text goes in only through `{span.text}`, so `<b>` in MUD output stays
   literal text. The proxy already sends spans, so nothing parses ANSI.
+- **Fonts.** Two roles, each defined once as a custom property on `:root` in `App.svelte`:
+  `--font-content` (monospace) for the output panel, the input line and window content (`.body` in
+  `WindowShell.svelte`, so views, hinted fields and raw data), and `--font-interface` (system sans-serif,
+  also set on `html, body`) for menus, dialogs, titlebars, tabs and the view tab strip. The per-window
+  font choice (#47) builds on `--font-content`. Sizes are unchanged.
 - **View only.** `ConnectionState.viewOnly` is true after any `view_only` error, including one that
   rejects a call, and false after a `hello`. The input is disabled with a notice while it is true.
 - **Login.** Without a session `/ws` answers 401, which the page sees as a close before any `hello`; an
