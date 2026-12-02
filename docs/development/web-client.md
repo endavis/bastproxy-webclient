@@ -464,8 +464,9 @@ hides, the arrows still move it, a reload keeps it shaded, **Restore** in the me
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
 window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, and a shaded window. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
 
-`e2e/output-perf.spec.ts` replays 5000 lines, streams 300 coloured ones and asserts the p95 gap between
-animation frames stays under 50 ms (it logs p50, p95 and max), the panel stays pinned with no "Jump to
+`e2e/output-perf.spec.ts` replays 5000 lines, streams 300 coloured ones and asserts that all
+300 reach the DOM in at most one update and one scroll to the end per animation frame (it logs the frame
+gaps p50, p95 and max but does not assert them, as they depend on the machine), the panel stays pinned with no "Jump to
 newest" button, the cap of 5000 `.line` children holds and no page or console error occurs.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
