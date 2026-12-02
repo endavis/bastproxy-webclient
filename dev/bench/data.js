@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796205173686,
+  "lastUpdate": 1796220974664,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1593,6 +1593,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2208276104350803e-7",
             "extra": "mean: 1.1302491815638473 usec\nrounds: 92799"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8216b01806eb95cd60608103b408dd20180688fc",
+          "message": "feat: show the proxy's output replay after a page reload (merges PR #64, addresses #63)\n\nHandle the replay server message from core 8ed6423b: the first replay\nof a connection replaces the output lines, later ones append, and no\nreplay or an empty one leaves them alone, so a reconnect does not\nduplicate lines. Re-vendor socket-v1.schema.json from that commit.\n\nAddresses #63\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T14:15:23Z",
+          "tree_id": "db7aa7e408d281c2dd70b639f1504158e5d5b382",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/8216b01806eb95cd60608103b408dd20180688fc"
+        },
+        "date": 1796220973999,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12826900.045417301,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2379624780688008e-8",
+            "extra": "mean: 77.96115947416871 nsec\nrounds: 129921"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13175436.503453592,
+            "unit": "iter/sec",
+            "range": "stddev: 1.26552118612746e-8",
+            "extra": "mean: 75.8988136550828 nsec\nrounds: 137970"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9865103.849633034,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0691246951538703e-8",
+            "extra": "mean: 101.36740730176889 nsec\nrounds: 101782"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3482501.667311208,
+            "unit": "iter/sec",
+            "range": "stddev: 5.653577585582296e-8",
+            "extra": "mean: 287.1498984154361 nsec\nrounds: 192865"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 780511.7297094829,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7424111668003477e-7",
+            "extra": "mean: 1.281210726163223 usec\nrounds: 84168"
           }
         ]
       }
