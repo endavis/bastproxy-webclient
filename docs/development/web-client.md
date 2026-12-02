@@ -236,6 +236,13 @@ the proxy's replay of recent output, then live output.
 | `palette.ts`, `colours.css` | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ |
 | `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize` |
 
+- **Output batching.** `createLineStore().push` collects live lines and publishes them once per
+  animation frame (`requestAnimationFrame`, or a 16 ms timeout without one), so a burst of output costs
+  one array copy, one keyed `{#each}` diff and at most one scroll per frame. Reading the store
+  (`subscribe`, so `get(store)`) publishes waiting lines first; `append`, `replace` and `clear` stay
+  synchronous, so replay handling in `connection.ts` is unchanged. The scheduler is the second argument
+  of `createLineStore`, which tests use to step frames. `.line` has `content-visibility: auto` with
+  `contain-intrinsic-block-size`, so off-screen lines of a full 5000-line panel skip layout and paint.
 - **Colours.** A span gets CSS classes (`fg-N`, `bg-N`, `bold`) from `colours.css`. There are no inline
   styles and no `{@html}`: span text goes in only through `{span.text}`, so `<b>` in MUD output stays
   literal text. The proxy already sends spans, so nothing parses ANSI.
@@ -456,6 +463,11 @@ and Auto off, set in the window menu, surviving a close and a reload. It also sh
 hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (the body's computed font changes, a reload keeps it, **Default font** clears it). It also raises a window on click, sends one to the back from its menu, keeps the order after a reload and checks the menu bar popups stay above the windows.
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
 window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, and a shaded window. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
+
+`e2e/output-perf.spec.ts` replays 5000 lines, streams 300 coloured ones and asserts that all
+300 reach the DOM in at most one update and one scroll to the end per animation frame (it logs the frame
+gaps p50, p95 and max but does not assert them, as they depend on the machine), the panel stays pinned with no "Jump to
+newest" button, the cap of 5000 `.line` children holds and no page or console error occurs.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
 `uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system

@@ -210,6 +210,23 @@ describe("output and input", () => {
     expect(get(conn.lines).map((l) => l.record)).toEqual(["b", "c"]);
   });
 
+  it("notifies once per frame for a burst of output frames", () => {
+    const { conn, socket } = opened();
+    let calls = 0;
+    const stop = conn.lines.subscribe(() => {
+      calls += 1;
+    });
+    calls = 0;
+    for (let index = 0; index < 100; index += 1) {
+      socket.receive({ type: "output", spans: [], prompt: false, record: `r${index}` });
+    }
+    expect(calls).toBe(0);
+    vi.advanceTimersByTime(32);
+    expect(calls).toBe(1);
+    stop();
+    expect(get(conn.lines)).toHaveLength(100);
+  });
+
   it("sends typed input and sizes while open, and nothing while not", () => {
     const conn = make();
     expect(conn.sendInput("look")).toBe(false);

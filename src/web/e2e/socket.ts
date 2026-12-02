@@ -24,6 +24,40 @@ export const output = (text: string, options: { prompt?: boolean; record: string
     record: options.record,
   });
 
+/** One output frame with a coloured and a plain span, for tests that need styled lines. */
+export const colouredOutput = (index: number): string =>
+  JSON.stringify({
+    v: 1,
+    type: "output",
+    spans: [
+      { text: `line ${index} `, fg: 1 + (index % 7), bg: null, bold: index % 3 === 0 },
+      {
+        text: "some text that runs on for a while to look like MUD output",
+        fg: null,
+        bg: null,
+        bold: false,
+      },
+    ],
+    prompt: false,
+    record: `r${index}`,
+  });
+
+export const replay = (count: number): string =>
+  JSON.stringify({
+    v: 1,
+    type: "replay",
+    lines: Array.from({ length: count }, (_, index) => ({
+      v: 1,
+      type: "output",
+      spans: [
+        { text: `old ${index} `, fg: 2 + (index % 5), bg: null, bold: false },
+        { text: "replayed text that runs on for a while", fg: null, bg: null, bold: false },
+      ],
+      prompt: false,
+      record: `p${index}`,
+    })),
+  });
+
 export const viewOnlyError = (): string =>
   JSON.stringify({
     v: 1,

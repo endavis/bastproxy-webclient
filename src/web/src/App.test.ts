@@ -120,6 +120,8 @@ describe("App", () => {
       prompt: false,
       record: "r1",
     });
+    vi.advanceTimersByTime(20);
+    flushSync();
     expect(target.querySelector(".line span")?.textContent).toBe("Welcome");
     expect(target.textContent).toContain("Connected to proxy 9.9");
   });

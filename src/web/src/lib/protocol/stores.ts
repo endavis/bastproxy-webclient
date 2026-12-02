@@ -11,24 +11,82 @@ export interface LineStore extends Readable<readonly OutputLine[]> {
   clear(): void;
 }
 
-/** The newest `max` output lines. The oldest go first. */
-export function createLineStore(max: number): LineStore {
-  const { subscribe, update, set } = writable<readonly OutputLine[]>([]);
-  const newest = (lines: readonly OutputLine[]): readonly OutputLine[] =>
+/** Run `flush` once, later; the returned function cancels it. */
+export type Scheduler = (flush: () => void) => () => void;
+
+/** One flush per animation frame, or about 16 ms apart where there is no frame clock. */
+export const defaultSchedule: Scheduler = (flush) => {
+  if (typeof requestAnimationFrame === "function") {
+    const handle = requestAnimationFrame(flush);
+    return () => {
+      cancelAnimationFrame(handle);
+    };
+  }
+  const handle = setTimeout(flush, 16);
+  return () => {
+    clearTimeout(handle);
+  };
+};
+
+/**
+ * The newest `max` output lines. The oldest go first.
+ *
+ * `push` collects lines and publishes them once per scheduled flush, so a burst of output
+ * costs one array copy and one notification per frame. Reading the store (`subscribe`)
+ * publishes what is waiting first, so a reader never sees stale lines. `append`, `replace`
+ * and `clear` are synchronous.
+ */
+export function createLineStore(max: number, schedule: Scheduler = defaultSchedule): LineStore {
+  const { subscribe, set } = writable<readonly OutputLine[]>([]);
+  let current: readonly OutputLine[] = [];
+  let pending: OutputLine[] = [];
+  let cancel: (() => void) | null = null;
+
+  const newest = <T>(lines: readonly T[]): readonly T[] =>
     lines.length > max ? lines.slice(lines.length - max) : lines;
+  const publish = (lines: readonly OutputLine[]): void => {
+    current = lines;
+    set(lines);
+  };
+  const drop = (): void => {
+    cancel?.();
+    cancel = null;
+    pending = [];
+  };
+  const flush = (): void => {
+    cancel = null;
+    if (pending.length === 0) return;
+    const added = pending;
+    pending = [];
+    publish(newest([...current, ...added]));
+  };
+  const flushNow = (): void => {
+    cancel?.();
+    flush();
+  };
+
   return {
-    subscribe,
+    subscribe(run, invalidate) {
+      flushNow();
+      return subscribe(run, invalidate);
+    },
     push(line: OutputLine): void {
-      update((lines) => newest([...lines, line]));
+      pending.push(line);
+      // Lines past the cap can never show; keep the buffer bounded during a long burst.
+      if (pending.length > 2 * max) pending = pending.slice(pending.length - max);
+      cancel ??= schedule(flush);
     },
     append(added: readonly OutputLine[]): void {
-      update((lines) => newest([...lines, ...added]));
+      flushNow();
+      publish(newest([...current, ...added]));
     },
     replace(all: readonly OutputLine[]): void {
-      set(newest([...all]));
+      drop();
+      publish(newest([...all]));
     },
     clear(): void {
-      set([]);
+      drop();
+      publish([]);
     },
   };
 }
