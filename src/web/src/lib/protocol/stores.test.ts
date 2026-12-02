@@ -38,3 +38,34 @@ describe("createTopicStore", () => {
     expect(get(store).size).toBe(0);
   });
 });
+
+describe("createLineStore append and replace", () => {
+  it("appends in order and keeps the newest lines up to the cap", () => {
+    const store = createLineStore(3);
+    store.push(line("a"));
+    store.append([line("b"), line("c")]);
+    expect(get(store).map((l) => l.record)).toEqual(["a", "b", "c"]);
+    store.append([line("d"), line("e")]);
+    expect(get(store).map((l) => l.record)).toEqual(["c", "d", "e"]);
+  });
+
+  it("replaces the content, keeping the newest lines up to the cap", () => {
+    const store = createLineStore(2);
+    store.push(line("x"));
+    store.replace([line("a"), line("b"), line("c")]);
+    expect(get(store).map((l) => l.record)).toEqual(["b", "c"]);
+  });
+
+  it("notifies once per append and per replace", () => {
+    const store = createLineStore(10);
+    let calls = 0;
+    const stop = store.subscribe(() => {
+      calls += 1;
+    });
+    calls = 0;
+    store.append([line("a"), line("b")]);
+    store.replace([line("c"), line("d")]);
+    stop();
+    expect(calls).toBe(2);
+  });
+});
