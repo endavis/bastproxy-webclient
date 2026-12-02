@@ -579,3 +579,81 @@ describe("view-only", () => {
     expect(get(conn.state).viewOnly).toBe(false);
   });
 });
+
+describe("replay", () => {
+  const item = (record: string, text = record, prompt = false): Record<string, unknown> => ({
+    v: 1,
+    type: "output",
+    spans: [{ text, fg: 3, bg: null, bold: false }],
+    prompt,
+    record,
+  });
+  const records = (conn: Connection): string[] => get(conn.lines).map((l) => l.record);
+
+  it("shows the replay and then live output, without the envelope fields", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a", "A"), item("b", "B", true)] });
+    socket.receive({ type: "output", spans: [], prompt: false, record: "c" });
+    expect(records(conn)).toEqual(["a", "b", "c"]);
+    expect(get(conn.lines)[0]).toEqual({
+      spans: [{ text: "A", fg: 3, bg: null, bold: false }],
+      prompt: false,
+      record: "a",
+    });
+    expect(get(conn.lines)[1]?.prompt).toBe(true);
+  });
+
+  it("appends several replays in a row in order", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a")] });
+    socket.receive({ type: "replay", lines: [item("b"), item("c")] });
+    socket.receive({ type: "output", spans: [], prompt: false, record: "d" });
+    expect(records(conn)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("does not duplicate lines after a reconnect", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a"), item("b")] });
+    socket.receive({ type: "output", spans: [], prompt: false, record: "c" });
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello();
+    last().receive({ type: "replay", lines: [item("a"), item("b"), item("c")] });
+    last().receive({ type: "replay", lines: [item("d")] });
+    expect(records(conn)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("keeps the lines on a reconnect that sends no replay", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a")] });
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello();
+    expect(records(conn)).toEqual(["a"]);
+  });
+
+  it("keeps the lines when the replay is empty", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "output", spans: [], prompt: false, record: "a" });
+    socket.receive({ type: "replay", lines: [] });
+    expect(records(conn)).toEqual(["a"]);
+  });
+
+  it("keeps at most 5000 lines across replays", () => {
+    const { conn, socket } = opened();
+    const first = Array.from({ length: 3000 }, (_, i) => item(`r${i}`));
+    const second = Array.from({ length: 2001 }, (_, i) => item(`r${3000 + i}`));
+    socket.receive({ type: "replay", lines: first });
+    socket.receive({ type: "replay", lines: second });
+    const kept = records(conn);
+    expect(kept).toHaveLength(5000);
+    expect(kept[0]).toBe("r1");
+    expect(kept[4999]).toBe("r5000");
+  });
+
+  it("keeps the last maxLines of a longer replay", () => {
+    const { conn, socket } = opened({ maxLines: 2 });
+    socket.receive({ type: "replay", lines: [item("a"), item("b"), item("c")] });
+    expect(records(conn)).toEqual(["b", "c"]);
+  });
+});

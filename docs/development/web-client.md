@@ -146,9 +146,15 @@ UI: panels build on it. The protocol is described in the
 | File | Holds |
 | :--- | :--- |
 | `types.ts` | Message types, error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage` |
-| `stores.ts` | `createLineStore` (the newest output lines) and `createTopicStore` (the state of each topic) |
+| `stores.ts` | `createLineStore` (the newest output lines, with `push`, `append` and `replace`) and `createTopicStore` (the state of each topic) |
 | `connection.ts` | `createConnection`: the socket, reconnects, calls and subscriptions; `socketUrl` |
 | `index.ts` | The public exports |
+
+After hello the proxy may send `replay` messages: the recent MUD output, oldest first, possibly several in a
+row. The client shows them like `output`. The first replay of each connection replaces the lines, and later
+ones append, so a reconnect does not show a line twice. A connection with no replay, or an empty one (replay
+turned off, for example), leaves the lines alone. The store keeps at most 5000 lines. See the
+[core docs](https://github.com/endavis/bastproxy/blob/main/docs/web-server.md#client-socket).
 
 `createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,
 `close`, `sendInput`, `sendCols`, `call`, `subscribe`/`unsubscribe` and `watch`. `state.topicHints` holds
@@ -215,7 +221,8 @@ pass. The example views are also the renderer's test inputs.
 panel, the input line and the status bar below it. The title stays in the page as a visually hidden
 `h1`. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location) })` and
 passes it to `App` as the required `connection` prop; `App` calls `connect()` when it mounts and
-`close()` when it unmounts. Tests give it a connection on a fake socket.
+`close()` when it unmounts. Tests give it a connection on a fake socket. After a page reload the panel shows
+the proxy's replay of recent output, then live output.
 
 | File (`src/lib/terminal/`) | Holds |
 | :--- | :--- |

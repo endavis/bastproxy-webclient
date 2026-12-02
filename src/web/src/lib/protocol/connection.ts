@@ -149,6 +149,7 @@ export function createConnection(options: ConnectionOptions): Connection {
 
   let socket: SocketLike | null = null;
   let isOpen = false;
+  let replayed = false;
   let attempt = 0;
   let nextId = 1;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -292,6 +293,20 @@ export function createConnection(options: ConnectionOptions): Connection {
       case "output":
         lines.push({ spans: message.spans, prompt: message.prompt, record: message.record });
         return;
+      case "replay": {
+        if (message.lines.length === 0) return;
+        const replay = message.lines.map((line) => ({
+          spans: line.spans,
+          prompt: line.prompt,
+          record: line.record,
+        }));
+        // The first replay of a connection replaces what a lost connection left, so a
+        // reconnect does not show lines twice; later ones continue the same history.
+        if (replayed) lines.append(replay);
+        else lines.replace(replay);
+        replayed = true;
+        return;
+      }
       case "snapshot":
       case "update":
         if (wanted.has(message.topic) || isWatched(message.topic)) {
@@ -321,6 +336,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     const created = createSocket(options.url);
     socket = created;
     isOpen = false;
+    replayed = false;
     patch({ status: "connecting", retryInMs: null });
     created.onmessage = (event: MessageEvent): void => {
       if (typeof event.data !== "string") return;

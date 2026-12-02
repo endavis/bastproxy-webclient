@@ -6,6 +6,7 @@ export const PROTOCOL_VERSION = 1;
 export const SERVER_MESSAGE_TYPES = [
   "hello",
   "output",
+  "replay",
   "snapshot",
   "update",
   "result",
@@ -73,6 +74,10 @@ interface HelloMessage extends Envelope<"hello"> {
   topic_hints?: unknown;
 }
 interface OutputMessage extends Envelope<"output">, OutputLine {}
+/** The recent output the proxy sends once after hello, oldest first. */
+interface ReplayMessage extends Envelope<"replay"> {
+  lines: OutputMessage[];
+}
 interface SnapshotMessage extends Envelope<"snapshot"> {
   topic: string;
   data: unknown;
@@ -103,7 +108,13 @@ export interface ErrorMessage extends Envelope<"error"> {
   id?: CallId;
 }
 export type ServerMessage =
-  HelloMessage | OutputMessage | SnapshotMessage | UpdateMessage | ResultMessage | ErrorMessage;
+  | HelloMessage
+  | OutputMessage
+  | ReplayMessage
+  | SnapshotMessage
+  | UpdateMessage
+  | ResultMessage
+  | ErrorMessage;
 
 interface InputMessage extends Envelope<"input"> {
   text: string;
@@ -140,6 +151,7 @@ export const MESSAGE_FIELDS = {
     optional: ["topic_hints"],
   },
   output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
+  replay: { required: [...BASE, "lines"], optional: [] },
   snapshot: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
   update: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
   result: { required: [...BASE, "id", "ok", "reply"], optional: ["reason"] },
@@ -200,14 +212,28 @@ function isOptionalString(value: unknown): boolean {
   return value === undefined || typeof value === "string";
 }
 
+function isOutput(m: Fields): boolean {
+  return isSpans(m["spans"]) && typeof m["prompt"] === "boolean" && typeof m["record"] === "string";
+}
+
+function isOutputMessage(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    MESSAGE_FIELDS.output.required.every((field) => field in value) &&
+    value["v"] === PROTOCOL_VERSION &&
+    value["type"] === "output" &&
+    isOutput(value)
+  );
+}
+
 const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
   hello: (m) =>
     typeof m["protocol"] === "number" &&
     typeof m["proxy"] === "string" &&
     typeof m["connection"] === "string" &&
     isStringArray(m["topics"]),
-  output: (m) =>
-    isSpans(m["spans"]) && typeof m["prompt"] === "boolean" && typeof m["record"] === "string",
+  output: isOutput,
+  replay: (m) => Array.isArray(m["lines"]) && m["lines"].every(isOutputMessage),
   snapshot: (m) => typeof m["topic"] === "string" && isOptionalString(m["unavailable"]),
   update: (m) => typeof m["topic"] === "string" && isOptionalString(m["unavailable"]),
   result: (m) =>

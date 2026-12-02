@@ -112,3 +112,40 @@ describe("parseServerMessage", () => {
     expect(parseServerMessage(raw)).toBeNull();
   });
 });
+
+describe("parseServerMessage replay", () => {
+  const item = (record: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    v: 1,
+    type: "output",
+    spans: [span],
+    prompt: false,
+    record,
+    ...extra,
+  });
+
+  it("accepts a replay of output lines", () => {
+    const message = parseServerMessage(frame({ type: "replay", lines: [item("a"), item("b")] }));
+    expect(message).toMatchObject({ type: "replay" });
+  });
+
+  it("accepts an empty replay", () => {
+    expect(parseServerMessage(frame({ type: "replay", lines: [] }))).not.toBeNull();
+  });
+
+  it.each([
+    ["lines that are not an array", frame({ type: "replay", lines: "x" })],
+    ["no lines", frame({ type: "replay" })],
+    [
+      "an item without a record",
+      frame({ type: "replay", lines: [{ v: 1, type: "output", spans: [], prompt: false }] }),
+    ],
+    [
+      "an item that is not output",
+      frame({ type: "replay", lines: [item("a", { type: "update" })] }),
+    ],
+    ["an item of another version", frame({ type: "replay", lines: [item("a", { v: 2 })] })],
+    ["an item with bad spans", frame({ type: "replay", lines: [item("a", { spans: [{}] })] })],
+  ])("rejects %s", (_name, raw) => {
+    expect(parseServerMessage(raw)).toBeNull();
+  });
+});

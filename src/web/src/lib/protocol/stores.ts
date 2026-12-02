@@ -4,19 +4,28 @@ import type { ErrorCode, OutputLine } from "./types";
 
 export interface LineStore extends Readable<readonly OutputLine[]> {
   push(line: OutputLine): void;
+  /** Add lines after the existing ones, in one update. */
+  append(lines: readonly OutputLine[]): void;
+  /** Make these lines the whole content, in one update. */
+  replace(lines: readonly OutputLine[]): void;
   clear(): void;
 }
 
 /** The newest `max` output lines. The oldest go first. */
 export function createLineStore(max: number): LineStore {
   const { subscribe, update, set } = writable<readonly OutputLine[]>([]);
+  const newest = (lines: readonly OutputLine[]): readonly OutputLine[] =>
+    lines.length > max ? lines.slice(lines.length - max) : lines;
   return {
     subscribe,
     push(line: OutputLine): void {
-      update((lines) => {
-        const next = [...lines, line];
-        return next.length > max ? next.slice(next.length - max) : next;
-      });
+      update((lines) => newest([...lines, line]));
+    },
+    append(added: readonly OutputLine[]): void {
+      update((lines) => newest([...lines, ...added]));
+    },
+    replace(all: readonly OutputLine[]): void {
+      set(newest([...all]));
     },
     clear(): void {
       set([]);
