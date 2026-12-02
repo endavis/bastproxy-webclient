@@ -1,0 +1,380 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  applyWidth,
+  isView,
+  parseView,
+  viewSpanClass,
+  windowTabs,
+  type TableNode,
+  type TabsNode,
+  type TextNode,
+  type View,
+  type ViewSpan,
+} from "./model";
+
+let warn: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  warn.mockRestore();
+});
+
+const span = (text: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  text,
+  fg: null,
+  bg: null,
+  bold: false,
+  ...extra,
+});
+
+const text = (...lines: string[]): Record<string, unknown> => ({
+  type: "text",
+  lines: lines.map((line) => ({ spans: [span(line)] })),
+});
+
+const view = (body: unknown[], extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  v: 1,
+  type: "view",
+  body,
+  ...extra,
+});
+
+const tab = (label: string, body: unknown[] = []): Record<string, unknown> => ({
+  type: "tab",
+  id: label.toLowerCase(),
+  label,
+  body,
+});
+
+function parsed(value: unknown): View {
+  const result = parseView(value);
+  if (result === null) throw new Error("not a view");
+  return result;
+}
+
+describe("isView", () => {
+  it("accepts a version 1 view", () => {
+    expect(isView(view([]))).toBe(true);
+  });
+
+  it.each([
+    ["null", null],
+    ["a string", "view"],
+    ["an array", [1]],
+    ["another type", { v: 1, type: "table", body: [] }],
+    ["another version", { v: 2, type: "view", body: [] }],
+    ["no version", { type: "view", body: [] }],
+  ])("refuses %s", (_name, value) => {
+    expect(isView(value)).toBe(false);
+  });
+});
+
+describe("parseView", () => {
+  it("is null for anything that is not a view", () => {
+    expect(parseView({ hp: 1 })).toBeNull();
+    expect(parseView(null)).toBeNull();
+  });
+
+  it("keeps the title, header, footer and body", () => {
+    const result = parsed(
+      view([text("a")], { title: "T", header: [{ spans: [span("h")] }], footer: [] }),
+    );
+    expect(result.title).toBe("T");
+    expect(result.header).toHaveLength(1);
+    expect(result.footer).toEqual([]);
+    expect(result.body).toHaveLength(1);
+  });
+
+  it("has no title when it is missing, empty or not a string", () => {
+    expect(parsed(view([])).title).toBeUndefined();
+    expect(parsed(view([], { title: "" })).title).toBeUndefined();
+    expect(parsed(view([], { title: 5 })).title).toBeUndefined();
+  });
+
+  it("treats a body, header or footer that is not a list as empty", () => {
+    const result = parsed({ v: 1, type: "view", body: "x", header: 1, footer: {} });
+    expect(result.body).toEqual([]);
+    expect(result.header).toEqual([]);
+    expect(result.footer).toEqual([]);
+  });
+
+  it("reads span styles and keeps the palette indexes", () => {
+    const result = parsed(
+      view([
+        {
+          type: "text",
+          lines: [
+            {
+              spans: [
+                span("a", { fg: 10, bg: 255, bold: true, italic: true, underline: true }),
+                span("b", { fg: 256, bg: -1 }),
+                span("c", { fg: 1.5, bg: "red" }),
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+    const spans = (result.body[0] as TextNode).lines[0]?.spans ?? [];
+    expect(spans[0]).toEqual({
+      text: "a",
+      fg: 10,
+      bg: 255,
+      bold: true,
+      italic: true,
+      underline: true,
+    });
+    expect(spans[1]).toMatchObject({ fg: null, bg: null, italic: false });
+    expect(spans[2]).toMatchObject({ fg: null, bg: null });
+  });
+
+  it("skips a span with no text, with one warning", () => {
+    const result = parsed(
+      view([
+        {
+          type: "text",
+          lines: [{ spans: [{ fg: 1 }, "x", span("kept")] }],
+        },
+      ]),
+    );
+    expect((result.body[0] as TextNode).lines[0]?.spans.map((s) => s.text)).toEqual(["kept"]);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats spans that are not a list as empty", () => {
+    const result = parsed(view([{ type: "text", lines: [{ spans: "x" }, { spans: [] }] }]));
+    expect((result.body[0] as TextNode).lines.map((l) => l.spans)).toEqual([[], []]);
+  });
+
+  it("reads the line alignment and falls back to left", () => {
+    const result = parsed(
+      view([
+        {
+          type: "text",
+          lines: [
+            { spans: [], align: "center" },
+            { spans: [], align: "right" },
+            { spans: [], align: "justify" },
+            { spans: [] },
+          ],
+        },
+      ]),
+    );
+    expect((result.body[0] as TextNode).lines.map((l) => l.align)).toEqual([
+      "center",
+      "right",
+      "left",
+      "left",
+    ]);
+  });
+
+  it("skips a line that is not an object, and text without lines is empty", () => {
+    const result = parsed(view([{ type: "text", lines: [3, { spans: [] }] }, { type: "text" }]));
+    expect((result.body[0] as TextNode).lines).toHaveLength(1);
+    expect((result.body[1] as TextNode).lines).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a link and drops a bad one but keeps its text", () => {
+    const result = parsed(
+      view([
+        {
+          type: "text",
+          lines: [
+            {
+              spans: [
+                span("one", { link: { command: "go", args: "north" } }),
+                span("two", { link: { command: "go", args: ["a", "b"] } }),
+                span("three", { link: { command: "go" } }),
+                span("four", { link: { command: "go", args: [1] } }),
+                span("five", { link: { command: "" } }),
+                span("six", { link: "go" }),
+                span("seven", { link: { args: "x" } }),
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+    const spans = (result.body[0] as TextNode).lines[0]?.spans ?? [];
+    expect(spans.map((s) => s.link)).toEqual([
+      { command: "go", args: "north" },
+      { command: "go", args: ["a", "b"] },
+      { command: "go" },
+      { command: "go" },
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(spans.map((s) => s.text)).toHaveLength(7);
+  });
+
+  it("reads a table: columns, widths, rows, header and footer", () => {
+    const table = parsed(
+      view([
+        {
+          type: "table",
+          columns: [
+            { id: "a", header: [span("A")], align: "right", width: 8 },
+            { id: "b", header: [span("B")], width: 0 },
+            { id: "c", header: [span("C")], width: 1.5 },
+            { id: "d", header: "x", align: "bad", width: 1001 },
+          ],
+          rows: [{ type: "row", cells: [[span("1")], [span("2")]] }],
+          header: { type: "row", cells: [[span("h")]] },
+          footer: { type: "row", cells: [] },
+        },
+      ]),
+    ).body[0] as TableNode;
+    expect(table.columns.map((c) => c.width)).toEqual([8, undefined, undefined, undefined]);
+    expect(table.columns.map((c) => c.align)).toEqual(["right", "left", "left", "left"]);
+    expect(table.columns[3]?.header).toEqual([]);
+    expect(table.rows[0]?.cells).toHaveLength(2);
+    expect(table.header?.cells).toHaveLength(1);
+    expect(table.footer?.cells).toEqual([]);
+  });
+
+  it("skips a column, row, header or footer that is malformed", () => {
+    const table = parsed(
+      view([
+        {
+          type: "table",
+          columns: [{ header: [] }, 4, { id: "a", header: [] }],
+          rows: [{ type: "row" }, { type: "row", cells: [] }],
+          header: 7,
+          footer: { type: "row" },
+        },
+      ]),
+    ).body[0] as TableNode;
+    expect(table.columns.map((c) => c.id)).toEqual(["a"]);
+    expect(table.rows).toHaveLength(1);
+    expect(table.header).toBeUndefined();
+    expect(table.footer).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(5);
+  });
+
+  it("skips a table with no columns or rows lists", () => {
+    const result = parsed(
+      view([
+        { type: "table", columns: [] },
+        { type: "table", rows: [] },
+      ]),
+    );
+    expect(result.body).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads tabs and their bodies, skipping a bad tab", () => {
+    const tabs = parsed(
+      view([
+        {
+          type: "tabs",
+          tabs: [
+            tab("One", [text("x")]),
+            { type: "tab", id: "no-label", body: [] },
+            { type: "tab", id: "empty", label: "", body: [] },
+            "x",
+            { type: "tab", id: "nobody", label: "Two" },
+          ],
+        },
+      ]),
+    ).body[0] as TabsNode;
+    expect(tabs.tabs.map((t) => t.label)).toEqual(["One", "Two"]);
+    expect(tabs.tabs[0]?.body).toHaveLength(1);
+    expect(tabs.tabs[1]?.body).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it("skips tabs that is not a list", () => {
+    expect(parsed(view([{ type: "tabs" }])).body).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips an unknown node with one warning and keeps its neighbours", () => {
+    const result = parsed(view([text("a"), { type: "chart", data: [] }, text("b")]));
+    expect(result.body.map((n) => n.type)).toEqual(["text", "text"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("chart");
+  });
+
+  it("skips a node that is not an object and one with no type", () => {
+    const result = parsed(view(["x", {}, text("a")]));
+    expect(result.body).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips unknown nodes inside a tab", () => {
+    const tabs = parsed(view([{ type: "tabs", tabs: [tab("One", [{ type: "x" }, text("k")])] }]))
+      .body[0] as TabsNode;
+    expect(tabs.tabs[0]?.body).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("viewSpanClass", () => {
+  const base: ViewSpan = {
+    text: "x",
+    fg: null,
+    bg: null,
+    bold: false,
+    italic: false,
+    underline: false,
+  };
+
+  it("is empty for a plain span", () => {
+    expect(viewSpanClass(base)).toBe("");
+  });
+
+  it("lists every style the span has", () => {
+    expect(
+      viewSpanClass({ ...base, fg: 10, bg: 4, bold: true, italic: true, underline: true }),
+    ).toBe("fg-10 bg-4 bold italic underline");
+  });
+});
+
+describe("windowTabs", () => {
+  it("is the labels and bodies of a body that is one tabs node", () => {
+    const result = windowTabs(
+      parsed(view([{ type: "tabs", tabs: [tab("A", [text("1")]), tab("B")] }])),
+    );
+    expect(result?.labels).toEqual(["A", "B"]);
+    expect(result?.bodies.map((b) => b.length)).toEqual([1, 0]);
+  });
+
+  it("is null for tabs next to other nodes, a plain body, no tabs and repeated labels", () => {
+    expect(windowTabs(parsed(view([{ type: "tabs", tabs: [tab("A")] }, text("x")])))).toBeNull();
+    expect(windowTabs(parsed(view([text("x")])))).toBeNull();
+    expect(windowTabs(parsed(view([])))).toBeNull();
+    expect(windowTabs(parsed(view([{ type: "tabs", tabs: [] }])))).toBeNull();
+    expect(
+      windowTabs(
+        parsed(
+          view([
+            {
+              type: "tabs",
+              tabs: [
+                { ...tab("A"), id: "a1" },
+                { ...tab("A"), id: "a2" },
+              ],
+            },
+          ]),
+        ),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("applyWidth", () => {
+  it("writes the width in characters through CSSOM and removes it", () => {
+    const col = document.createElement("col");
+    applyWidth(col, 8);
+    expect(col.style.width).toBe("8ch");
+    applyWidth(col, undefined);
+    expect(col.style.width).toBe("");
+    expect(col.getAttribute("style") ?? "").toBe("");
+  });
+});

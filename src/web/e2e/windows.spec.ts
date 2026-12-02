@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { hello, output, snapshot, topicRemoved, update } from "./socket";
@@ -423,5 +426,27 @@ test("a window shades to its titlebar, stays shaded after a reload and restores 
   const restored = await box.boundingBox();
   if (restored === null) throw new Error("no box");
   expect(Math.round(restored.height)).toBe(Math.round(full.height));
+  expect(harness.problems).toEqual([]);
+});
+
+test("a view renders with window tabs and a column width under the strict CSP", async ({
+  page,
+}) => {
+  const full = JSON.parse(
+    readFileSync(join(process.cwd(), "src", "lib", "protocol", "views", "full.json"), "utf8"),
+  ) as unknown;
+  const harness = await start(page, { data: full });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Build service");
+  await expect(window.getByRole("tab", { name: "Overview" })).toBeVisible();
+  await expect(window.getByRole("tab", { name: "Actions" })).toBeVisible();
+  await expect(window.getByRole("columnheader", { name: "Job" })).toBeVisible();
+  const width = await window
+    .locator("col")
+    .first()
+    .evaluate((element) => element.getBoundingClientRect().width);
+  expect(width).toBeGreaterThan(0);
+  await window.getByRole("tab", { name: "Actions" }).click();
+  await expect(window.getByRole("button", { name: "show details" })).toBeVisible();
   expect(harness.problems).toEqual([]);
 });

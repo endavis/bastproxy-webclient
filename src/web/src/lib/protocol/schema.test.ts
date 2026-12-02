@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { ALIGNS, NODE_TYPES, SPAN_KEYS, VIEW_VERSION } from "../view/model";
 import { HINT_KEYS } from "./hints";
 import {
   CALL_REASONS,
@@ -118,5 +119,69 @@ describe("provider display hints", () => {
     const items = (props["fields"] as Json)["items"] as Json;
     expect(sorted(items["required"] as string[])).toEqual(["label", "name"]);
     expect(items["additionalProperties"]).toBe(false);
+  });
+});
+
+const VIEW_FILES = [
+  "view-v1.schema",
+  "views/text",
+  "views/table",
+  "views/tabs",
+  "views/header-footer",
+  "views/full",
+];
+
+function viewFile(name: string): string {
+  return join(dir, ...`${name}.json`.split("/"));
+}
+
+describe.each(VIEW_FILES)("the vendored view file %s", (name) => {
+  const bytes = readFileSync(viewFile(name));
+  const origin = JSON.parse(readFileSync(viewFile(`${name}.source`), "utf8")) as Json;
+
+  it("matches the sha256 recorded in its source file", () => {
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(origin["sha256"]);
+  });
+
+  it("records a full commit and core's repository", () => {
+    expect(origin["commit"]).toMatch(/^[0-9a-f]{40}$/);
+    expect(origin["repository"]).toBe("https://github.com/endavis/bastproxy");
+  });
+
+  it("is byte-for-byte core's file when BASTPROXY_CORE_DIR points at a core checkout", (ctx) => {
+    const core = process.env["BASTPROXY_CORE_DIR"];
+    if (core === undefined || core === "") ctx.skip();
+    const theirs = readFileSync(join(core ?? "", ...(origin["path"] as string).split("/")));
+    expect(theirs.equals(bytes)).toBe(true);
+  });
+});
+
+describe("the view renderer", () => {
+  const viewSchema = JSON.parse(readFileSync(viewFile("view-v1.schema"), "utf8")) as Json;
+  const viewDefs = viewSchema["$defs"] as Record<string, Json>;
+
+  function viewDef(name: string): Json {
+    const found = viewDefs[name];
+    if (found === undefined) throw new Error(`no $defs/${name} in the view schema`);
+    return found;
+  }
+
+  it("renders the view version the schema declares", () => {
+    expect((viewSchema["properties"] as Record<string, Json>)["v"]?.["const"]).toBe(VIEW_VERSION);
+  });
+
+  it("knows the node types the schema lists", () => {
+    const refs = (viewDef("node")["oneOf"] as { $ref: string }[]).map((item) =>
+      item.$ref.replace("#/$defs/", ""),
+    );
+    expect(sorted(refs)).toEqual(sorted(NODE_TYPES));
+  });
+
+  it("knows the alignments the schema lists", () => {
+    expect(sorted(viewDef("align")["enum"] as string[])).toEqual(sorted(ALIGNS));
+  });
+
+  it("knows the span keys the schema lists", () => {
+    expect(sorted(Object.keys(viewDef("vspan")["properties"] as Json))).toEqual(sorted(SPAN_KEYS));
   });
 });

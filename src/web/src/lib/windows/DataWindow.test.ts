@@ -346,3 +346,108 @@ describe("DataWindow shading", () => {
     expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto open/hide"]);
   });
 });
+
+describe("DataWindow with a view", () => {
+  const span = (text: string): Record<string, unknown> => ({
+    text,
+    fg: null,
+    bg: null,
+    bold: false,
+  });
+  const tab = (label: string): Record<string, unknown> => ({
+    type: "tab",
+    id: label.toLowerCase(),
+    label,
+    body: [{ type: "text", lines: [{ spans: [span(`in ${label}`)] }] }],
+  });
+  const textView = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    v: 1,
+    type: "view",
+    body: [{ type: "text", lines: [{ spans: [span("view text")] }] }],
+    ...extra,
+  });
+
+  function ready(data: unknown): void {
+    store.set({ status: "ready", data, unavailable: null });
+    flushSync();
+  }
+
+  it("renders the view, not the generic data view", () => {
+    render();
+    ready(textView());
+    expect(target.textContent).toContain("view text");
+    expect(target.querySelector("dl")).toBeNull();
+  });
+
+  it("titles the window with the view's title, unless the hints have one", () => {
+    render();
+    ready(textView({ title: "From view" }));
+    expect(title().textContent).toContain("From view");
+    void unmount(app as object);
+    target.replaceChildren();
+    render({ hints: { title: "From hints" } });
+    ready(textView({ title: "From view" }));
+    expect(title().textContent).toContain("From hints");
+  });
+
+  it("titles the window with the topic when the view has no title", () => {
+    render();
+    ready(textView());
+    expect(title().textContent).toContain("test.alpha");
+  });
+
+  it("gives a view that is one tabs node the window's tab bar", () => {
+    render();
+    ready({ v: 1, type: "view", body: [{ type: "tabs", tabs: [tab("A"), tab("B")] }] });
+    const buttons = [...target.querySelectorAll<HTMLButtonElement>(".tabs button")];
+    expect(buttons.map((b) => b.textContent.trim())).toEqual(["A", "B"]);
+    expect(target.textContent).toContain("in A");
+    buttons[1]?.click();
+    flushSync();
+    expect(target.textContent).toContain("in B");
+  });
+
+  it("drops the tab bar when the topic stops sending a view", () => {
+    render();
+    ready({ v: 1, type: "view", body: [{ type: "tabs", tabs: [tab("A"), tab("B")] }] });
+    expect(target.querySelector(".tabs")).not.toBeNull();
+    ready({ hp: 5 });
+    expect(target.querySelector(".tabs")).toBeNull();
+    expect(target.textContent).toContain("hp");
+  });
+
+  it("falls back to the generic view for another view version", () => {
+    render();
+    ready({ v: 2, type: "view", body: [] });
+    expect(target.querySelector("dl")).not.toBeNull();
+  });
+
+  it("runs a link through the source's call", async () => {
+    const call = vi.fn().mockResolvedValue({ lines: [], data: null });
+    app = mount(DataWindow, {
+      target,
+      props: {
+        topic: "test.alpha",
+        source: { subscribe, unsubscribe, call },
+        rect,
+        onmove,
+        onclose,
+        onremoved,
+      },
+    });
+    flushSync();
+    ready({
+      v: 1,
+      type: "view",
+      body: [
+        {
+          type: "text",
+          lines: [{ spans: [{ ...span("act"), link: { command: "ping", args: "now" } }] }],
+        },
+      ],
+    });
+    target.querySelector<HTMLButtonElement>("button.link")?.click();
+    await tick();
+    expect(call).toHaveBeenCalledWith("ping", "now");
+  });
+});
