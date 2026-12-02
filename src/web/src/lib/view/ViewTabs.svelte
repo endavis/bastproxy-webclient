@@ -73,6 +73,7 @@
   }
   button {
     font: inherit;
+    font-family: var(--font-interface);
     color: inherit;
     background: transparent;
     border: 1px solid transparent;

@@ -355,6 +355,7 @@
     border-bottom-color: #8fb4ff;
   }
   .body {
+    font-family: var(--font-content);
     flex: 1;
     min-height: 0;
     padding: 0.25rem 0.5rem;

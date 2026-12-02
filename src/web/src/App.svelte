@@ -303,7 +303,12 @@
     height: 100%;
     margin: 0;
   }
+  :global(:root) {
+    --font-content: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    --font-interface: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
   :global(html, body) {
+    font-family: var(--font-interface);
     background: #000;
     color: #e5e5e5;
   }

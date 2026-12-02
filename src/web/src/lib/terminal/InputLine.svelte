@@ -73,7 +73,7 @@
   input {
     flex: 1;
     min-width: 0;
-    font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-content);
     font-size: 14px;
   }
   p {
