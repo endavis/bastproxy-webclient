@@ -330,4 +330,64 @@ describe("WindowShell tabs", () => {
     flushSync();
     expect(tabs()).toHaveLength(0);
   });
+
+  describe("layering", () => {
+    async function menuLabels(): Promise<HTMLButtonElement[]> {
+      target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+      await tick();
+      flushSync();
+      return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    }
+
+    it("sets the inline z-index from the layer and leaves it unset without one", () => {
+      render({ layer: 7 });
+      expect(section().style.zIndex).toBe("7");
+      void unmount(app as object);
+      app = undefined;
+      target.replaceChildren();
+      render();
+      expect(section().style.zIndex).toBe("");
+    });
+
+    it("asks to be raised on pointerdown and on focus", () => {
+      const onraise = vi.fn();
+      render({ onraise });
+      section().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      expect(onraise).toHaveBeenCalledTimes(1);
+      title().dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      expect(onraise).toHaveBeenCalledTimes(2);
+    });
+
+    it("has the two menu items only with handlers, and they call them and refocus", async () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+      flushSync();
+      const onraise = vi.fn();
+      const onlower = vi.fn();
+      render({ onraise, onlower });
+      const items = await menuLabels();
+      expect(items.map((node) => node.textContent.trim())).toEqual([
+        "Shade",
+        "Bring to front",
+        "Send to back",
+      ]);
+      items[2]?.click();
+      await tick();
+      await tick();
+      expect(onlower).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(host.querySelector("input"));
+      (await menuLabels())[1]?.click();
+      await tick();
+      expect(onraise).toHaveBeenCalled();
+      void unmount(line);
+      host.remove();
+    });
+
+    it("has neither item without handlers", async () => {
+      render();
+      const items = await menuLabels();
+      expect(items.map((node) => node.textContent.trim())).toEqual(["Shade"]);
+    });
+  });
 });

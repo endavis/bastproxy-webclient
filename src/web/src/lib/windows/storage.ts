@@ -13,6 +13,8 @@ export interface WindowRecord extends Rect {
   fontFamily?: string;
   /** The font size in percent, 50 to 200; absent when never chosen. */
   fontSize?: number;
+  /** The stacking position, a positive integer; higher is in front. Absent when never set. */
+  layer?: number;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -24,6 +26,10 @@ export function browserStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+function isLayer(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -49,7 +55,7 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
     ) {
       return null;
     }
-    const { autoOpen, shaded, activeTab, fontFamily, fontSize } = record;
+    const { autoOpen, shaded, activeTab, fontFamily, fontSize, layer } = record;
     return {
       open,
       x,
@@ -61,6 +67,7 @@ export function loadWindow(storage: Storage | null, topic: string): WindowRecord
       ...(typeof activeTab === "string" ? { activeTab } : {}),
       ...(isFontFamily(fontFamily) ? { fontFamily } : {}),
       ...(isFontSize(fontSize) ? { fontSize } : {}),
+      ...(isLayer(layer) ? { layer } : {}),
     };
   } catch {
     return null;

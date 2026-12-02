@@ -77,6 +77,7 @@
         existing?.rect ??
         defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
       setWindow(topic, { ...existing, open: true, rect });
+      windowStore.raise(topic);
     }
     await tick();
     focusInput();
@@ -100,6 +101,7 @@
       existing?.rect ??
       defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
     setWindow(topic, { ...existing, open: true, rect });
+    if (existing?.layer === undefined) windowStore.raise(topic);
   }
 
   // Empty data hides an auto window; saved state follows, and the watch stays so the next
@@ -146,6 +148,14 @@
 
   function setFont(topic: string, change: WindowFont): void {
     windowStore.patch(topic, change);
+  }
+
+  function raiseWindow(topic: string): void {
+    windowStore.raise(topic);
+  }
+
+  function lowerWindow(topic: string): void {
+    windowStore.lower(topic);
   }
 
   function chooseTab(topic: string, activeTab: string): void {
@@ -266,43 +276,54 @@
   {#if connState}
     <StatusBar state={connState} {helloSeen} />
   {/if}
-  {#each openTopics as topic (topic)}
-    {@const win = windows[topic]}
-    {#if win}
-      <DataWindow
-        {topic}
-        source={connection}
-        rect={win.rect}
-        hints={topicHints[topic] ?? null}
-        autoOpen={win.autoOpen !== false}
-        shaded={win.shaded === true}
-        activeTab={win.activeTab ?? null}
-        fontFamily={win.fontFamily}
-        fontSize={win.fontSize}
-        onfont={(change: WindowFont) => {
-          setFont(topic, change);
-        }}
-        onshade={(shaded: boolean) => {
-          shadeWindow(topic, shaded);
-        }}
-        ontab={(tab: string) => {
-          chooseTab(topic, tab);
-        }}
-        ontoggleauto={() => {
-          toggleAuto(topic);
-        }}
-        onmove={(rect: Rect) => {
-          moveWindow(topic, rect);
-        }}
-        onclose={() => {
-          closeWindow(topic);
-        }}
-        onremoved={() => {
-          closeWindow(topic);
-        }}
-      />
-    {/if}
-  {/each}
+  {#if openTopics.length > 0}
+    <div class="windows">
+      {#each openTopics as topic (topic)}
+        {@const win = windows[topic]}
+        {#if win}
+          <DataWindow
+            {topic}
+            source={connection}
+            rect={win.rect}
+            hints={topicHints[topic] ?? null}
+            autoOpen={win.autoOpen !== false}
+            shaded={win.shaded === true}
+            activeTab={win.activeTab ?? null}
+            fontFamily={win.fontFamily}
+            fontSize={win.fontSize}
+            layer={win.layer}
+            onraise={() => {
+              raiseWindow(topic);
+            }}
+            onlower={() => {
+              lowerWindow(topic);
+            }}
+            onfont={(change: WindowFont) => {
+              setFont(topic, change);
+            }}
+            onshade={(shaded: boolean) => {
+              shadeWindow(topic, shaded);
+            }}
+            ontab={(tab: string) => {
+              chooseTab(topic, tab);
+            }}
+            ontoggleauto={() => {
+              toggleAuto(topic);
+            }}
+            onmove={(rect: Rect) => {
+              moveWindow(topic, rect);
+            }}
+            onclose={() => {
+              closeWindow(topic);
+            }}
+            onremoved={() => {
+              closeWindow(topic);
+            }}
+          />
+        {/if}
+      {/each}
+    </div>
+  {/if}
   {#if aboutOpen}
     <AboutDialog proxy={connState?.proxy ?? null} onclose={closeAbout} />
   {/if}
@@ -331,6 +352,15 @@
     padding: 0.125rem 0.5rem;
     background: #1e2433;
     border-bottom: 1px solid #3a4560;
+  }
+  .windows {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .windows :global(.window) {
+    pointer-events: auto;
   }
   .visually-hidden {
     position: absolute;

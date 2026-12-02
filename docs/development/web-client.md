@@ -272,7 +272,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | :--- | :--- |
 | `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy` and `applyRect` |
 | `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
-| `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set` and `patch`; the one place that loads and saves per-window state, which `App` uses |
+| `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise` and `lower`; the one place that loads and saves per-window state, which `App` uses |
 | `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontItems` (the font menu items) and `applyFont` |
 | `tabs.ts` | `WindowTabs` (the content's side of the tab contract) and `pickActive` |
 | `WindowShell.svelte` | The window chrome: title bar, drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs` |
@@ -343,8 +343,9 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   otherwise the focus stays where it was.
 - **Per-window menu.** Every window's title bar has a **Menu ▾** button (`aria-label` "Menu for
   <title>", list aligned to its right edge) built from `Menu.svelte` with its `name` and `align`
-  props. Its first item is **Shade** (**Restore** when shaded), a plain `menuitem`. After it comes
-  the checkable **Auto open/hide** (`menuitemcheckbox`), only for a topic with `open_on_change`. The
+  props. Its first item is **Shade** (**Restore** when shaded), a plain `menuitem`. After it come
+  **Bring to front** and **Send to back** (plain items, only when the owner passes `onraise` and
+  `onlower`; see Layering), then the checkable **Auto open/hide** (`menuitemcheckbox`), only for a topic with `open_on_change`. The
   choice is `autoOpen` in the topic's storage record, which `loadWindow` ignores when it is not a
   boolean. After the options come the font items when the owner passes `onfont` (see Per-window
   font). Picking an item returns the focus to the input once the menu has closed; Escape returns it
@@ -364,6 +365,16 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   items appear only when `WindowShell` gets `onfont`. A choice calls `onfont` with the changed part,
   and the focus returns to the input. The font applies to the window's `.body` only, not its title bar
   or menu. **Font: Default** keeps `--font-content`; **Font: Sans-serif** is `var(--font-interface)`.
+- **Layering.** Each window has an optional `layer`, a positive integer saved with the rest of its
+  record; a higher layer is in front. `windowStore.raise(topic)` and `lower(topic)` rank every known
+  topic 1 to N (a window with no layer ranks 0, so lowest), put the topic last or first, and save
+  only the topics whose layer changed; they do nothing when the topic is already the sole top or
+  bottom. Opening a window from the Window menu raises it; a window opened by an update is raised
+  only when it has no saved layer. A press (a capturing `pointerdown`, which does not stop the drag
+  or move the focus) or a focus inside a window raises it. The windows sit in one `.windows`
+  wrapper (fixed, `z-index: 5`, `pointer-events: none`, rendered only while a window is open), so
+  any number of layers stays above the output panel and below the menu bar popups and the dialog;
+  each `.window` gets its layer as an inline `z-index`, set through the CSSOM.
 - **Tabs.** Content calls `tabs.declare([...names])` on the `WindowTabs` its snippet receives, from an
   `$effect` whenever its list changes, and renders the section for `tabs.active` (the contract is
   documented in `tabs.ts`). The shell shows a tab bar (`role="tablist"`, buttons with `role="tab"`
@@ -373,12 +384,12 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   name that is no longer declared falls back to the first tab (`pickActive`). A press on the tab bar
   does not start a drag. A view that is one `tabs` node declares its labels (see Views).
 - **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded`, `activeTab`,
-  `fontFamily` and `fontSize` once set) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
+  `fontFamily`, `fontSize` and `layer` once set) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
   field of the wrong type is dropped and the rest of the record is kept, so records saved before
-  those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
+  those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
   open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
   Blocked or full storage only means nothing is remembered.
-- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), and a view
+- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the layer as `element.style.zIndex` in `WindowShell`, and a view
   column's width in `applyWidth` (an `{@attach}` on `<col>`, as `NNch`), the only places that write
   styles; view colours reuse the `colours.css` classes and alignment uses classes. The CSSOM is not blocked by a `style-src` without `'unsafe-inline'`, unlike a `style=`
   attribute or a Svelte `style:` directive. The e2e tests run under the preview's CSP and fail on a
@@ -432,7 +443,7 @@ states, all asserting no page or console error. It also covers hinted windows: o
 with labelled fields, the input still focused and a countdown (`page.clock`), the empty text, hiding on empty data
 (and staying hidden after a reload), the focus returning to the input when the hidden window held it,
 and Auto off, set in the window menu, surviving a close and a reload. It also shades a window (the body
-hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (the body's computed font changes, a reload keeps it, **Default font** clears it).
+hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (the body's computed font changes, a reload keeps it, **Default font** clears it). It also raises a window on click, sends one to the back from its menu, keeps the order after a reload and checks the menu bar popups stay above the windows.
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
 window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, and a shaded window. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
 

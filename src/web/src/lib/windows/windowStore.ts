@@ -12,6 +12,7 @@ export interface WindowState {
   activeTab?: string;
   fontFamily?: string;
   fontSize?: number;
+  layer?: number;
 }
 
 export interface WindowStore extends Readable<Record<string, WindowState>> {
@@ -21,6 +22,10 @@ export interface WindowStore extends Readable<Record<string, WindowState>> {
   set(topic: string, state: WindowState): void;
   /** Change part of a topic's state and save it; nothing happens for an unknown topic. */
   patch(topic: string, partial: Partial<WindowState>): void;
+  /** Put a topic's window in front of every other; nothing happens if it already is. */
+  raise(topic: string): void;
+  /** Put a topic's window behind every other; nothing happens if it already is. */
+  lower(topic: string): void;
 }
 
 /** The per-topic window state, backed by `storage` (looked up on each use). */
@@ -37,12 +42,41 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
       ...(state.activeTab === undefined ? {} : { activeTab: state.activeTab }),
       ...(state.fontFamily === undefined ? {} : { fontFamily: state.fontFamily }),
       ...(state.fontSize === undefined ? {} : { fontSize: state.fontSize }),
+      ...(state.layer === undefined ? {} : { layer: state.layer }),
     });
   }
 
   function set(topic: string, state: WindowState): void {
     store.update((all) => ({ ...all, [topic]: state }));
     persist(topic, state);
+  }
+
+  // Rank every known topic 1..N (unlayered ones rank 0, so lowest), with `topic` moved to the
+  // end that was asked for, and save only the topics whose layer changed.
+  function reorder(topic: string, front: boolean): void {
+    const all = get(store);
+    if (all[topic] === undefined) return;
+    const others = Object.keys(all)
+      .filter((name) => name !== topic)
+      .sort((a, b) => (all[a]?.layer ?? 0) - (all[b]?.layer ?? 0));
+    const rank = (name: string): number => all[name]?.layer ?? 0;
+    const sole = front
+      ? others.every((name) => rank(name) < rank(topic))
+      : others.every((name) => rank(name) > rank(topic));
+    if (sole && (all[topic]?.layer !== undefined || others.length > 0)) return;
+    const order = front ? [...others, topic] : [topic, ...others];
+    const changed = order.filter((name, at) => all[name]?.layer !== at + 1);
+    if (changed.length === 0) return;
+    const next = { ...all };
+    order.forEach((name, at) => {
+      const state = all[name];
+      if (state !== undefined) next[name] = { ...state, layer: at + 1 };
+    });
+    store.set(next);
+    for (const name of changed) {
+      const state = next[name];
+      if (state !== undefined) persist(name, state);
+    }
   }
 
   return {
@@ -52,6 +86,12 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
       const existing = get(store)[topic];
       if (existing === undefined) return;
       set(topic, { ...existing, ...partial });
+    },
+    raise(topic) {
+      reorder(topic, true);
+    },
+    lower(topic) {
+      reorder(topic, false);
     },
     restore(topics) {
       const loaded: Record<string, WindowState> = {};
@@ -68,6 +108,7 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
           ...(record.activeTab === undefined ? {} : { activeTab: record.activeTab }),
           ...(record.fontFamily === undefined ? {} : { fontFamily: record.fontFamily }),
           ...(record.fontSize === undefined ? {} : { fontSize: record.fontSize }),
+          ...(record.layer === undefined ? {} : { layer: record.layer }),
         };
       }
       if (Object.keys(loaded).length > 0) store.update((all) => ({ ...loaded, ...all }));

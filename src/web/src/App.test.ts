@@ -814,4 +814,59 @@ describe("App data windows", () => {
       expect(sentOf("unsubscribe").filter((m) => m["topic"] === "test.quest")).toHaveLength(1);
     });
   });
+
+  describe("layering", () => {
+    const zOf = (topic: string): string =>
+      target.querySelector<HTMLElement>(`section[data-window="${topic}"]`)?.style.zIndex ?? "";
+
+    it("puts the windows in one stacking wrapper", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      expect(target.querySelector(".windows > section")).not.toBeNull();
+    });
+
+    it("puts a hand-opened window above the one opened before it", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await toggle(1);
+      expect(Number(zOf("test.beta"))).toBeGreaterThan(Number(zOf("test.alpha")));
+    });
+
+    it("raises a window on click", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await toggle(1);
+      target
+        .querySelector<HTMLElement>('section[data-window="test.alpha"]')
+        ?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      flushSync();
+      expect(Number(zOf("test.alpha"))).toBeGreaterThan(Number(zOf("test.beta")));
+    });
+
+    it("sends a window to layer 1 from its menu", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await toggle(1);
+      target
+        .querySelector<HTMLButtonElement>('section[data-window="test.beta"] button[aria-haspopup]')
+        ?.click();
+      await tick();
+      await tick();
+      flushSync();
+      const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+        (node) => node.textContent.trim() === "Send to back",
+      );
+      item?.click();
+      await tick();
+      flushSync();
+      expect(zOf("test.beta")).toBe("1");
+      expect(JSON.parse(localStorage.getItem(key("test.beta")) ?? "{}")).toMatchObject({
+        layer: 1,
+      });
+    });
+  });
 });
