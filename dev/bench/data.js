@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796200014365,
+  "lastUpdate": 1796202080111,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1475,6 +1475,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.178382278255872e-7",
             "extra": "mean: 1.705133573171607 usec\nrounds: 62681"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "38065b4ab8ade3d27903489148e4949273949cee",
+          "message": "feat: render countdown spans in views (merges PR #60, addresses #59)\n\nRe-vendor view-v1.schema.json and the example views from core\n06a06fc2, including the new countdown example. A span with a valid\ncountdown shows the time left in its format (auto, mm:ss, h:mm:ss),\nticks once a second and shows its text after the end time. One shared\nclock store drives every countdown and stops when none is mounted.\n\nAddresses #59\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T09:00:37Z",
+          "tree_id": "6a62e4edab2f1df692dbd4b4f77e14d85d0de0c0",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/38065b4ab8ade3d27903489148e4949273949cee"
+        },
+        "date": 1796202079360,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9185267.808008315,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2916110560620097e-8",
+            "extra": "mean: 108.86998843170743 nsec\nrounds: 95951"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9349825.552375285,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5093278637857388e-8",
+            "extra": "mean: 106.9538671495271 nsec\nrounds: 99691"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6377101.436638411,
+            "unit": "iter/sec",
+            "range": "stddev: 3.809510331157303e-8",
+            "extra": "mean: 156.81105435373698 nsec\nrounds: 69066"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2504616.209057697,
+            "unit": "iter/sec",
+            "range": "stddev: 8.14849735784923e-8",
+            "extra": "mean: 399.2627678378822 nsec\nrounds: 192087"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 547968.9546868196,
+            "unit": "iter/sec",
+            "range": "stddev: 2.2530316711201049e-7",
+            "extra": "mean: 1.8249209037244263 usec\nrounds: 58425"
           }
         ]
       }
