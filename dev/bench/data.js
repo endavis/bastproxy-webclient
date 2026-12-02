@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796220974664,
+  "lastUpdate": 1796243254176,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1652,6 +1652,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7424111668003477e-7",
             "extra": "mean: 1.281210726163223 usec\nrounds: 84168"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7286a63bd41373da94eadd54ec1b525305a99d2b",
+          "message": "feat: change a data window's font from its menu (merges PR #65, addresses #47)\n\nAdd per-window font family and size entries to the window menu. The\nchoice is stored in the window's record and state (so it goes into saved\nlayouts), validated on load, and applied to the window body through the\nCSSOM to stay within the strict CSP.\n\nAddresses #47\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T20:26:50Z",
+          "tree_id": "6f68f15d72a9a0bad44330e9536594701ceb33d6",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/7286a63bd41373da94eadd54ec1b525305a99d2b"
+        },
+        "date": 1796243253321,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 15128199.522951314,
+            "unit": "iter/sec",
+            "range": "stddev: 8.897296415731508e-9",
+            "extra": "mean: 66.1017194070503 nsec\nrounds: 153140"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 14696840.777758766,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5299653803092445e-8",
+            "extra": "mean: 68.04183396429895 nsec\nrounds: 155063"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11029382.653488915,
+            "unit": "iter/sec",
+            "range": "stddev: 1.101991576985853e-8",
+            "extra": "mean: 90.6669059744401 nsec\nrounds: 112310"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3779846.1022517523,
+            "unit": "iter/sec",
+            "range": "stddev: 3.580351786818863e-8",
+            "extra": "mean: 264.56103580626575 nsec\nrounds: 192382"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 790168.9115754709,
+            "unit": "iter/sec",
+            "range": "stddev: 9.485549547832507e-8",
+            "extra": "mean: 1.2655521944113939 usec\nrounds: 84624"
           }
         ]
       }
