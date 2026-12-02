@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796202080111,
+  "lastUpdate": 1796205173686,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1534,6 +1534,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.2530316711201049e-7",
             "extra": "mean: 1.8249209037244263 usec\nrounds: 58425"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bb84e179b2c41ba7dfdf6d3e3844fe7960bc6689",
+          "message": "feat: monospace for window content and one interface font for the chrome (merges PR #62, addresses #61)\n\nDefine --font-content (monospace) and --font-interface (system sans-serif)\nonce on :root. The output panel, input line and data window bodies use the\ncontent font; menus, dialogs, titlebars and tabs use the interface font.\nFont sizes are unchanged. Add e2e tests for the computed font families.\n\nAddresses #61\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T09:52:14Z",
+          "tree_id": "5f3a0bad10bb112a601a1b4fa82aebdcf8048ecb",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/bb84e179b2c41ba7dfdf6d3e3844fe7960bc6689"
+        },
+        "date": 1796205172862,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 17165799.617452957,
+            "unit": "iter/sec",
+            "range": "stddev: 7.640639251171379e-9",
+            "extra": "mean: 58.25536953042791 nsec\nrounds: 173071"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 17027394.08707061,
+            "unit": "iter/sec",
+            "range": "stddev: 6.233430212781209e-9",
+            "extra": "mean: 58.72889268237051 nsec\nrounds: 174277"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 12214586.81181878,
+            "unit": "iter/sec",
+            "range": "stddev: 9.85402132347808e-9",
+            "extra": "mean: 81.86932684717624 nsec\nrounds: 127861"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4617574.616217771,
+            "unit": "iter/sec",
+            "range": "stddev: 4.1961036743595056e-8",
+            "extra": "mean: 216.56390705367622 nsec\nrounds: 48996"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 884760.6495201079,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2208276104350803e-7",
+            "extra": "mean: 1.1302491815638473 usec\nrounds: 92799"
           }
         ]
       }
