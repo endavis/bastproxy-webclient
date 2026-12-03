@@ -14,3 +14,20 @@ export function measureWidth(section: HTMLElement, body: HTMLElement): number {
     body.style.removeProperty("width");
   }
 }
+
+/**
+ * The height a window needs to show its body without scrolling, at the width it has now: the
+ * body's content height plus everything else in the section (titlebar, tabs, border). The body
+ * normally flexes to the section's height, so it is measured with `flex: none`, which lets it
+ * take its content height; `scrollHeight` is not used because it cannot shrink below the box.
+ * The property is set through the CSSOM and removed again before returning.
+ */
+export function measureHeight(section: HTMLElement, body: HTMLElement): number {
+  const chrome = section.offsetHeight - body.offsetHeight;
+  body.style.setProperty("flex", "none");
+  try {
+    return Math.ceil(body.getBoundingClientRect().height) + chrome;
+  } finally {
+    body.style.removeProperty("flex");
+  }
+}

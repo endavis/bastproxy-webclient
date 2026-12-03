@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { measureWidth } from "./autosize";
+import { measureHeight, measureWidth } from "./autosize";
 
 function sized(element: HTMLElement, offsetWidth: number, clientWidth: number): void {
   Object.defineProperty(element, "offsetWidth", { value: offsetWidth, configurable: true });
@@ -49,5 +49,42 @@ describe("measureWidth", () => {
     measureWidth(section, body);
     expect(body.style.getPropertyValue("font-size")).toBe("120%");
     expect(body.style.getPropertyValue("font-family")).toBe("monospace");
+  });
+});
+
+describe("measureHeight", () => {
+  function heights(section: number, body: number): [HTMLElement, HTMLElement] {
+    const outer = document.createElement("section");
+    const inner = document.createElement("div");
+    Object.defineProperty(outer, "offsetHeight", { value: section, configurable: true });
+    Object.defineProperty(inner, "offsetHeight", { value: body, configurable: true });
+    return [outer, inner];
+  }
+
+  it("adds the chrome to the ceiling of the body's content height", () => {
+    const [section, body] = heights(200, 150);
+    body.getBoundingClientRect = (): DOMRect => ({ height: 90.2 }) as DOMRect;
+    expect(measureHeight(section, body)).toBe(91 + 50);
+  });
+
+  it("measures with flex: none and leaves no flex behind", () => {
+    const [section, body] = heights(200, 150);
+    let seen = "";
+    body.getBoundingClientRect = (): DOMRect => {
+      seen = body.style.getPropertyValue("flex");
+      return { height: 50 } as DOMRect;
+    };
+    measureHeight(section, body);
+    expect(seen).toBe("0 0 auto"); // jsdom expands `none`
+    expect(body.style.getPropertyValue("flex")).toBe("");
+  });
+
+  it("removes the flex even when measuring throws", () => {
+    const [section, body] = heights(200, 150);
+    body.getBoundingClientRect = (): DOMRect => {
+      throw new Error("boom");
+    };
+    expect(() => measureHeight(section, body)).toThrow("boom");
+    expect(body.style.getPropertyValue("flex")).toBe("");
   });
 });

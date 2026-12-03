@@ -200,7 +200,7 @@ test("a window with auto width grows when a longer row arrives, survives a reloa
     await page.getByRole("button", { name: "Menu for test.alpha" }).click();
   };
   await openMenu();
-  await page.getByRole("menuitemcheckbox", { name: "Auto-size width" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
   await expect(page.getByLabel("Command")).toBeFocused();
   const before = await box.boundingBox();
   if (before === null) throw new Error("no box");
@@ -223,10 +223,9 @@ test("a window with auto width grows when a longer row arrives, survives a reloa
   await page.reload();
   await expect(win(page, "test.alpha")).toContainText("hp");
   await openMenu();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Auto-size width" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: "✓ Auto-size", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
 
   // A manual resize turns it off, and the width then stays put. After the reload the window is
@@ -239,10 +238,9 @@ test("a window with auto width grows when a longer row arrives, survives a reloa
   await page.mouse.move(cornerBox.x + 60, cornerBox.y, { steps: 5 });
   await page.mouse.up();
   await openMenu();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Auto-size width" })).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }),
+  ).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
   const resized = await win(page, "test.alpha").boundingBox();
   if (resized === null) throw new Error("no box");
@@ -250,6 +248,32 @@ test("a window with auto width grows when a longer row arrives, survives a reloa
   await expect(win(page, "test.alpha")).toContainText("11");
   const after = await win(page, "test.alpha").boundingBox();
   expect(Math.round(after?.width ?? 0)).toBe(Math.round(resized.width));
+  expect(harness.problems).toEqual([]);
+});
+
+test("an auto-sized window grows when rows are added and shrinks when they go", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("no viewport");
+  const height = async (): Promise<number> => (await box.boundingBox())?.height ?? 0;
+  const small = await height();
+
+  const rows = (count: number): string[] => Array.from({ length: count }, (_, i) => `row ${i}`);
+  harness.route().send(update("test.alpha", { hp: 10, items: rows(12) }));
+  await expect.poll(height).toBeGreaterThan(small);
+  const grown = await height();
+  expect(grown).toBeLessThanOrEqual(viewport.height);
+
+  harness.route().send(update("test.alpha", { hp: 10, items: rows(2) }));
+  await expect.poll(height).toBeLessThan(grown);
+  expect(await height()).toBeGreaterThanOrEqual(80);
   expect(harness.problems).toEqual([]);
 });
 

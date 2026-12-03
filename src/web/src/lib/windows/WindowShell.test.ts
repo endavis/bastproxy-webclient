@@ -2,10 +2,10 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import InputLine from "../terminal/InputLine.svelte";
-import { measureWidth } from "./autosize";
+import { measureHeight, measureWidth } from "./autosize";
 import TabbedShell from "./testing/TabbedShell.svelte";
 
-vi.mock("./autosize", () => ({ measureWidth: vi.fn() }));
+vi.mock("./autosize", () => ({ measureWidth: vi.fn(), measureHeight: vi.fn() }));
 
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
@@ -397,6 +397,7 @@ describe("WindowShell tabs", () => {
 
 describe("auto width", () => {
   const measure = vi.mocked(measureWidth);
+  const measureTall = vi.mocked(measureHeight);
 
   async function menuItems(): Promise<HTMLButtonElement[]> {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
@@ -415,6 +416,8 @@ describe("auto width", () => {
   beforeEach(() => {
     measure.mockReset();
     measure.mockReturnValue(rect.width);
+    measureTall.mockReset();
+    measureTall.mockReturnValue(rect.height);
   });
 
   it("has no menu item without onautowidth", async () => {
@@ -432,7 +435,7 @@ describe("auto width", () => {
     });
     const items = await menuItems();
     const labels = items.map((node) => node.textContent.trim());
-    expect(labels.slice(0, 4)).toEqual(["Shade", "Auto", "Auto-size width", "Font: Default"]);
+    expect(labels.slice(0, 4)).toEqual(["Shade", "Auto", "Auto-size", "Font: Default"]);
     expect(items[2]?.getAttribute("role")).toBe("menuitemcheckbox");
     expect(items[2]?.getAttribute("aria-checked")).toBe("true");
   });
@@ -491,16 +494,22 @@ describe("auto width", () => {
     expect(onmove).toHaveBeenCalledWith({ ...rect, width: 450 });
   });
 
-  it("turns off on Shift+Left and Shift+Right, but not on Shift+Down", () => {
+  it("turns off on Shift with any arrow", () => {
     const onautowidth = vi.fn();
     render({ autoWidth: true, onautowidth });
+    for (const arrow of ["ArrowDown", "ArrowRight", "ArrowLeft"]) {
+      onautowidth.mockReset();
+      key(arrow, true);
+      expect(onautowidth).toHaveBeenCalledWith(false);
+    }
+  });
+
+  it("does not turn off on Shift+Up or Shift+Down while shaded", () => {
+    const onautowidth = vi.fn();
+    render({ autoWidth: true, shaded: true, onautowidth });
+    key("ArrowUp", true);
     key("ArrowDown", true);
     expect(onautowidth).not.toHaveBeenCalled();
-    key("ArrowRight", true);
-    expect(onautowidth).toHaveBeenCalledWith(false);
-    onautowidth.mockReset();
-    key("ArrowLeft", true);
-    expect(onautowidth).toHaveBeenCalledWith(false);
   });
 
   it("turns off when the corner changes the width, after saving it", () => {
@@ -522,9 +531,12 @@ describe("auto width", () => {
     expect(calls).toEqual(["move", "off"]);
   });
 
-  it("keeps auto width when a corner drag only changes the height", () => {
-    const onautowidth = vi.fn();
+  it("turns off when a corner drag changes only the height, after saving it", () => {
+    const calls: string[] = [];
+    const onautowidth = vi.fn(() => calls.push("off"));
+    onmove.mockImplementation(() => calls.push("move"));
     render({ autoWidth: true, onautowidth });
+    calls.length = 0;
     const corner = target.querySelector<HTMLElement>(".corner");
     corner?.dispatchEvent(
       new MouseEvent("pointerdown", { clientX: 400, clientY: 300, button: 0, bubbles: true }),
@@ -535,16 +547,64 @@ describe("auto width", () => {
     corner?.dispatchEvent(
       new MouseEvent("pointerup", { clientX: 400, clientY: 340, bubbles: true }),
     );
-    expect(onautowidth).not.toHaveBeenCalled();
+    expect(calls).toEqual(["move", "off"]);
+  });
+
+  it("sizes the height to the measured height on mount and reports it", () => {
+    measureTall.mockReturnValue(350);
+    render({ autoWidth: true });
+    expect(section().style.height).toBe("350px");
+    expect(onmove).toHaveBeenCalledWith({ ...rect, height: 350 });
+  });
+
+  it("shrinks when the content shrinks", async () => {
+    measureTall.mockReturnValue(350);
+    render({ autoWidth: true }, ["one", "two"]);
+    measureTall.mockReturnValue(120);
+    onmove.mockReset();
+    target.querySelector(".body")?.append(document.createElement("p"));
+    await settle();
+    expect(onmove).toHaveBeenCalledWith({ ...rect, height: 120 });
+  });
+
+  it("clamps the height to the viewport and the minimum, moving y up near the bottom", () => {
+    measureTall.mockReturnValue(1500);
+    render({ autoWidth: true });
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, y: 0, height: 800 });
+    void unmount(app as object);
+    app = undefined;
+    target.replaceChildren();
+    measureTall.mockReturnValue(20);
+    render({ autoWidth: true });
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, height: 80 });
+    if (app) void unmount(app);
+    app = undefined;
+    target.replaceChildren();
+    measureTall.mockReturnValue(750);
+    render({ autoWidth: true });
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, y: 50, height: 750 });
+  });
+
+  it("applies the width before measuring the height", () => {
+    measure.mockReturnValue(400);
+    let seen = "";
+    measureTall.mockImplementation(() => {
+      seen = section().style.width;
+      return rect.height;
+    });
+    render({ autoWidth: true });
+    expect(seen).toBe("400px");
   });
 
   it("does not measure while shaded or when off", () => {
     render({ autoWidth: true, shaded: true });
     expect(measure).not.toHaveBeenCalled();
+    expect(measureTall).not.toHaveBeenCalled();
     void unmount(app as object);
     app = undefined;
     target.replaceChildren();
     render({ autoWidth: false });
     expect(measure).not.toHaveBeenCalled();
+    expect(measureTall).not.toHaveBeenCalled();
   });
 });

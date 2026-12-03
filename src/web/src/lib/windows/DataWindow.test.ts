@@ -489,7 +489,7 @@ describe("DataWindow with a view", () => {
     await tick();
     flushSync();
     const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
-      (node) => node.textContent.trim() === "Auto-size width",
+      (node) => node.textContent.trim() === "Auto-size",
     );
     expect(item?.getAttribute("aria-checked")).toBe("true");
     item?.click();
