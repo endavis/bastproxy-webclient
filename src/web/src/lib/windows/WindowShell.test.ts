@@ -2,10 +2,15 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import InputLine from "../terminal/InputLine.svelte";
-import { measureHeight, measureWidth } from "./autosize";
+import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
+import RenamableShell from "./testing/RenamableShell.svelte";
 import TabbedShell from "./testing/TabbedShell.svelte";
 
-vi.mock("./autosize", () => ({ measureWidth: vi.fn(), measureHeight: vi.fn() }));
+vi.mock("./autosize", () => ({
+  measureWidth: vi.fn(),
+  measureHeight: vi.fn(),
+  measureTitleWidth: vi.fn(),
+}));
 
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
@@ -409,6 +414,7 @@ describe("WindowShell tabs", () => {
 describe("auto width", () => {
   const measure = vi.mocked(measureWidth);
   const measureTall = vi.mocked(measureHeight);
+  const measureBar = vi.mocked(measureTitleWidth);
 
   async function menuItems(): Promise<HTMLButtonElement[]> {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
@@ -429,6 +435,8 @@ describe("auto width", () => {
     measure.mockReturnValue(rect.width);
     measureTall.mockReset();
     measureTall.mockReturnValue(rect.height);
+    measureBar.mockReset();
+    measureBar.mockReturnValue(0);
   });
 
   it("has no menu item without onautowidth", async () => {
@@ -617,5 +625,73 @@ describe("auto width", () => {
     render({ autoWidth: false });
     expect(measure).not.toHaveBeenCalled();
     expect(measureTall).not.toHaveBeenCalled();
+  });
+
+  it("sizes to the title bar when it is wider than the content", () => {
+    measure.mockReturnValue(200);
+    measureBar.mockReturnValue(420);
+    render({ autoWidth: true });
+    expect(section().style.width).toBe("420px");
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 420 });
+  });
+
+  it("sizes to the content when it is wider than the title bar", () => {
+    measure.mockReturnValue(450);
+    measureBar.mockReturnValue(220);
+    render({ autoWidth: true });
+    expect(section().style.width).toBe("450px");
+  });
+
+  it("measures the title bar of the section", () => {
+    render({ autoWidth: true });
+    expect(measureBar).toHaveBeenCalledWith(section(), title());
+  });
+
+  it("clamps a wide title bar to the viewport", () => {
+    measureBar.mockReturnValue(1500);
+    render({ autoWidth: true });
+    expect(onmove).toHaveBeenLastCalledWith({ ...rect, x: 0, width: 1000 });
+  });
+
+  it("applies the title bar width before measuring the height", () => {
+    measureBar.mockReturnValue(420);
+    let seen = "";
+    measureTall.mockImplementation(() => {
+      seen = section().style.width;
+      return rect.height;
+    });
+    render({ autoWidth: true });
+    expect(seen).toBe("420px");
+  });
+
+  it("measures again when the title changes", async () => {
+    app = mount(RenamableShell, {
+      target,
+      props: {
+        title: "Short",
+        name: "test.topic",
+        rect,
+        names: [],
+        autoWidth: true,
+        onmove,
+        onclose,
+      },
+    });
+    flushSync();
+    measureBar.mockReturnValue(480);
+    onmove.mockReset();
+    (app as unknown as { rename: (next: string) => void }).rename("A much longer title");
+    await settle();
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 480 });
+  });
+
+  it("does not measure the title bar while shaded or when off", () => {
+    render({ autoWidth: true, shaded: true });
+    expect(measureBar).not.toHaveBeenCalled();
+    void unmount(app as object);
+    app = undefined;
+    target.replaceChildren();
+    render({ autoWidth: false });
+    expect(measureBar).not.toHaveBeenCalled();
   });
 });

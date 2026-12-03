@@ -3,7 +3,7 @@
 
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
-  import { measureHeight, measureWidth } from "./autosize";
+  import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
   import { applyFont, fontMenu, type WindowFont } from "./font";
   import {
     applyRect,
@@ -80,6 +80,7 @@
   let current: Rect = $derived(clampRect(rect, viewport()));
   let element: HTMLElement | undefined = $state();
   let body: HTMLElement | undefined = $state();
+  let bar: HTMLElement | undefined = $state();
   let drag: { mode: "move" | "resize"; px: number; py: number; start: Rect } | null = null;
 
   // The saved tab follows the prop, and a click sets it at once, before the owner passes it back.
@@ -120,8 +121,11 @@
   // Size the width and height to the body's content. Measuring touches the DOM, so what it reads that is
   // not a dependency of the effect (the current rect) is read untracked.
   function fit(): void {
-    if (!autoWidth || shaded || element === undefined || body === undefined) return;
-    const wide = fitWidth(current, measureWidth(element, body), viewport());
+    if (!autoWidth || shaded || element === undefined || body === undefined || bar === undefined)
+      return;
+    // The title bar sets a floor: a window narrower than it cuts the title and wraps the buttons.
+    const needed = Math.max(measureWidth(element, body), measureTitleWidth(element, bar));
+    const wide = fitWidth(current, needed, viewport());
     // The height depends on the width (rows wrap), so apply the width before measuring it.
     applyRect(element, wide, shaded);
     const next = fitHeight(wide, measureHeight(element, body), viewport());
@@ -138,7 +142,7 @@
 
   $effect(() => {
     // Read so a change to any of them re-measures; the font is applied by an earlier effect.
-    void [autoWidth, shaded, fontFamily, fontSize, element, body];
+    void [autoWidth, shaded, fontFamily, fontSize, title, element, body, bar];
     untrack(fit);
   });
 
@@ -359,6 +363,7 @@
 >
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
   <div
+    bind:this={bar}
     class="title"
     role="group"
     tabindex="0"
