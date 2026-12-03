@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796289436174,
+  "lastUpdate": 1796300551739,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2124,6 +2124,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3591738972286058e-7",
             "extra": "mean: 1.5632736787002752 usec\nrounds: 64009"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7bff7da7a8afdafec24cf53dc448a8af804c7167",
+          "message": "feat: link the proxy's page index and data index from the Help menu (merges PR #80, addresses #78)\n\nAdd Proxy pages and Data index entries after About in the Help menu.\nEach opens the proxy's / or /data/ on the current origin in a new tab\nwith noopener, then returns the focus to the input.\n\nAddresses #78\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T12:21:44Z",
+          "tree_id": "ce3d7ebd641d37c12bc83976b74a50a99544c1aa",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/7bff7da7a8afdafec24cf53dc448a8af804c7167"
+        },
+        "date": 1796300551069,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8088722.585872087,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2488444589983465e-8",
+            "extra": "mean: 123.6289153675042 nsec\nrounds: 85310"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8308099.125132805,
+            "unit": "iter/sec",
+            "range": "stddev: 1.549121398696308e-8",
+            "extra": "mean: 120.36447627049887 nsec\nrounds: 86791"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 4766571.712588462,
+            "unit": "iter/sec",
+            "range": "stddev: 5.749621893135264e-8",
+            "extra": "mean: 209.79438898590598 nsec\nrounds: 53894"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2141159.6413405132,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3897372037848145e-7",
+            "extra": "mean: 467.0366378538366 nsec\nrounds: 185564"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 458062.4187388475,
+            "unit": "iter/sec",
+            "range": "stddev: 2.2828378062158523e-7",
+            "extra": "mean: 2.1831085875877636 usec\nrounds: 47918"
           }
         ]
       }
