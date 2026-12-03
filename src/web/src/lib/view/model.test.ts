@@ -95,6 +95,13 @@ describe("parseView", () => {
     expect(parsed(view([], { title: 5 })).title).toBeUndefined();
   });
 
+  it("keeps center only when it is exactly true", () => {
+    expect(parsed(view([], { center: true })).center).toBe(true);
+    expect(parsed(view([])).center).toBeUndefined();
+    expect(parsed(view([], { center: false })).center).toBeUndefined();
+    expect(parsed(view([], { center: "yes" })).center).toBeUndefined();
+  });
+
   it("treats a body, header or footer that is not a list as empty", () => {
     const result = parsed({ v: 1, type: "view", body: "x", header: 1, footer: {} });
     expect(result.body).toEqual([]);

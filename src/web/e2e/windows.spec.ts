@@ -781,3 +781,100 @@ test("windows are raised on click, sent back from the menu, keep their order aft
   expect(hit).toBe("menuitemcheckbox");
   expect(harness.problems).toEqual([]);
 });
+
+const gridLine = (text: string): Record<string, unknown> => ({
+  spans: [{ text, fg: null, bg: null, bold: false }],
+});
+
+const gridView = (rows: string[], center: boolean): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Grid",
+  ...(center ? { center: true } : {}),
+  body: [{ type: "text", lines: rows.map(gridLine) }],
+});
+
+test("a view with center is centred in its window and an unflagged one is not", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: gridView(["a#b", "ccc"], true) });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Grid");
+  await expect(window).toContainText("a#b");
+  const block = window.locator(".body .block");
+  const area = await window.locator(".body").boundingBox();
+  const box = await block.boundingBox();
+  if (area === null || box === null) throw new Error("no box");
+  const left = box.x - area.x;
+  const right = area.x + area.width - (box.x + box.width);
+  const top = box.y - area.y;
+  const bottom = area.y + area.height - (box.y + box.height);
+  expect(Math.abs(left - right)).toBeLessThan(3);
+  expect(Math.abs(top - bottom)).toBeLessThan(3);
+  expect(left).toBeGreaterThan(20);
+  expect(harness.problems).toEqual([]);
+});
+
+test("an unflagged view stays at the top left", async ({ page }) => {
+  await start(page, { data: gridView(["a#b", "ccc"], false) });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Grid");
+  await expect(window).toContainText("a#b");
+  await expect(window.locator(".body .block")).toHaveCount(0);
+  const area = await window.locator(".body").boundingBox();
+  const line = await window.getByText("a#b").boundingBox();
+  if (area === null || line === null) throw new Error("no box");
+  expect(line.x - area.x).toBeLessThan(20);
+  expect(line.y - area.y).toBeLessThan(20);
+});
+
+test("a centred block larger than its window scrolls and starts at its middle", async ({
+  page,
+}) => {
+  const rows = Array.from(
+    { length: 80 },
+    (_, row) => `${String(row).padStart(2, "0")}${"x".repeat(160)}`,
+  );
+  const harness = await start(page, { data: gridView(rows, true) });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Grid");
+  await expect(window).toContainText("00xxx");
+  const scroll = await window.locator(".body").evaluate((element) => ({
+    left: element.scrollLeft,
+    top: element.scrollTop,
+    maxLeft: element.scrollWidth - element.clientWidth,
+    maxTop: element.scrollHeight - element.clientHeight,
+  }));
+  expect(scroll.maxLeft).toBeGreaterThan(0);
+  expect(scroll.maxTop).toBeGreaterThan(0);
+  expect(Math.abs(scroll.left - scroll.maxLeft / 2)).toBeLessThan(3);
+  expect(Math.abs(scroll.top - scroll.maxTop / 2)).toBeLessThan(3);
+  // The block's start edge is still reachable.
+  await window.locator(".body").evaluate((element) => {
+    element.scrollTo(0, 0);
+  });
+  await expect(window.getByText("00xxx")).toBeInViewport();
+  expect(harness.problems).toEqual([]);
+});
+
+test("auto-size measures a centred block without clipping or scrolling it", async ({ page }) => {
+  await start(page, { data: gridView(["a#b", "x".repeat(60)], true) });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Grid");
+  await expect(window).toContainText("a#b");
+  await page.getByRole("button", { name: "M: Menu for Grid" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await expect
+    .poll(async () =>
+      window.locator(".body").evaluate((body) => ({
+        x: body.scrollWidth <= body.clientWidth,
+        y: body.scrollHeight <= body.clientHeight,
+      })),
+    )
+    .toEqual({ x: true, y: true });
+  const body = await window.locator(".body").boundingBox();
+  const block = await window.locator(".body .block").boundingBox();
+  if (body === null || block === null) throw new Error("no box");
+  expect(block.width).toBeGreaterThan(300);
+  expect(body.width - block.width).toBeLessThan(40);
+});

@@ -538,3 +538,19 @@ describe("countdowns", () => {
     expect(target.querySelector(".line .fg-11")?.hasAttribute("style")).toBe(false);
   });
 });
+
+describe("center", () => {
+  it("wraps a flagged view's content in one centred block", () => {
+    show(view([text("ab", "cd")], { center: true }));
+    const block = target.querySelector(".center .fill .block");
+    expect(block).not.toBeNull();
+    expect(block?.textContent).toContain("ab");
+    expect(block?.textContent).toContain("cd");
+  });
+
+  it("leaves an unflagged view unwrapped", () => {
+    show(view([text("ab")]));
+    expect(target.querySelector(".center")).toBeNull();
+    expect(target.textContent).toContain("ab");
+  });
+});

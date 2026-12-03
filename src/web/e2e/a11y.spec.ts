@@ -228,3 +228,36 @@ test("axe finds nothing with a shaded data window", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Restore test.alpha" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with a centred view open", async ({ page }) => {
+  const view = {
+    v: 1,
+    type: "view",
+    title: "Grid",
+    center: true,
+    body: [
+      {
+        type: "text",
+        lines: [
+          { spans: [{ text: "a#b", fg: null, bg: null, bold: false }] },
+          { spans: [{ text: "ccc", fg: null, bg: null, bold: false }] },
+        ],
+      },
+    ],
+  };
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, view));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await expect(page.getByRole("region", { name: "Grid" })).toContainText("a#b");
+  expect(await violations(page)).toEqual([]);
+});

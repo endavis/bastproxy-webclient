@@ -331,6 +331,14 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   row, rows, a footer, column alignment and `width` in characters) nodes, and `tabs`, is rendered; the
   view's `header` and `footer` lines sit above and below the body, outside the tab panels. Text is only
   interpolated, never `{@html}`, also in tab labels and column headers.
+  - **Centre.** A view root with `"center": true` (core #945; any other value is ignored) is drawn
+    as one block centred horizontally and vertically in the window's content area: `ViewRenderer`
+    wraps the header, body, footer and status line in a `.center` box (`min-width` and `min-height`
+    100 percent) and puts the body in a `.block` with auto margins, so the lines keep their columns
+    relative to each other. Auto margins, not `justify-content`, so a block larger than the window
+    grows the box and scrolls from its start edge; it is scrolled to its middle once when it first
+    appears, and later updates do not move the scroll. Auto-size measures the block as usual. A view
+    without the flag renders as before.
   - **Tabs.** When the whole body is exactly one `tabs` node with unique labels, the labels go to the
     window's tab bar through `tabs.declare`, so the choice is saved as `activeTab`; the declaration is
     cleared when the view goes away. Every other `tabs` node (nested, next to other nodes, repeated
