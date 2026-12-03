@@ -288,6 +288,43 @@ describe("App menu bar and About dialog", () => {
     flushSync();
     expect(document.activeElement).toBe(help());
   });
+
+  async function helpItemLabels(): Promise<string[]> {
+    help().click();
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    return [...target.querySelectorAll('[role="menuitem"]')].map((n) => n.textContent.trim());
+  }
+
+  async function pickHelpItem(label: string): Promise<void> {
+    help().click();
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    [...target.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((n) => n.textContent.trim() === label)
+      ?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+  }
+
+  it("lists About, Proxy pages and Data index in the Help menu", async () => {
+    render(makeConnection());
+    last().hello();
+    expect(await helpItemLabels()).toEqual(["About", "Proxy pages", "Data index"]);
+  });
+
+  it.each([
+    ["Proxy pages", "/"],
+    ["Data index", "/data/"],
+  ])("%s opens %s in a new tab and returns the focus to the input", async (label, path) => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(makeConnection());
+    last().hello();
+    await pickHelpItem(label);
+    expect(open).toHaveBeenCalledWith(`${window.location.origin}${path}`, "_blank", "noopener");
+    expect(document.activeElement).toBe(target.querySelector("input"));
+    open.mockRestore();
+  });
 });
 
 describe("App data windows", () => {

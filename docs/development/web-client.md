@@ -230,7 +230,7 @@ pass. The example views are also the renderer's test inputs.
 
 ## Terminal view
 
-`App.svelte` is the terminal view on the protocol client: a menu bar (Window, then Help with About), the output
+`App.svelte` is the terminal view on the protocol client: a menu bar (Window, then Help with About, Proxy pages and Data index), the output
 panel, the input line and the status bar below it. The title stays in the page as a visually hidden
 `h1`. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location) })` and
 passes it to `App` as the required `connection` prop; `App` calls `connect()` when it mounts and
@@ -443,7 +443,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 The input line keeps the keyboard unless text is being selected. `lib/terminal/focus.ts` holds all of
 it: `keepFocus` (a Svelte attachment on the input) focuses it on mount and listens on the document for a
 primary-button `click` and for a printable `keydown` with no Ctrl, Cmd or Alt (AltGr counts as typing),
-and `focusInput()` is the one call that returns focus (the menu and About dialog call it when they close).
+and `focusInput()` is the one call that returns focus (the menu and About dialog call it when they close; so do the Help entries Proxy pages and Data index, which open `<origin>/` and `<origin>/data/` in a new tab with `window.open(url, "_blank", "noopener")`, the URLs built by `lib/menu/proxyLinks.ts`).
 `focusInput()` does nothing when the input is disabled (view only), already focused, text is
 selected, or a `dialog[open]` or `[role=menu]` is in the page. A region marked `data-owns-focus` (the
 menu bar and the dialog) keeps its own focus: `ownsFocus()` makes the document click and key handlers
@@ -471,7 +471,7 @@ No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black o
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
 sideways, that the input line sits inside the window with the status bar below it at the bottom, and that the
 output panel fills the space between the header and the input line, also with the Help menu and the
-About dialog open. `e2e/menu.spec.ts` covers About's contents, closing it (x, Escape, backdrop) with the
+About dialog open. `e2e/menu.spec.ts` covers the URL each of Proxy pages and Data index opens, About's contents, closing it (x, Escape, backdrop) with the
 focus returning to the input, the keyboard-only flow, and the focus rules above. `e2e/socket.ts` holds the mock frame
 builders these tests share. `e2e/windows.spec.ts` covers opening, updating and closing a window with the
 input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
