@@ -382,7 +382,7 @@
   >
     <span class="name">{title}</span>
     <span class="buttons">
-      <Menu label="Menu ▾" name="Menu for {title}" align="end" {items} />
+      <Menu label="M ▾" title="Menu" name="M: Menu for {title}" align="end" {items} />
       <button
         type="button"
         aria-label="{shaded ? 'Restore' : 'Shade'} {title}"

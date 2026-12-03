@@ -245,8 +245,8 @@ describe("DataWindow with hints", () => {
 
   it("has a window menu labelled by the title, and no pressed Auto button", () => {
     render({ hints });
-    expect(menuButton()?.getAttribute("aria-label")).toBe("Menu for Test alpha");
-    expect(menuButton()?.textContent.trim()).toBe("Menu \u25be");
+    expect(menuButton()?.getAttribute("aria-label")).toBe("M: Menu for Test alpha");
+    expect(menuButton()?.textContent.trim()).toBe("M \u25be");
     expect(target.querySelector("button[aria-pressed]")).toBeNull();
     expect(section().getAttribute("data-window")).toBe("test.alpha");
   });

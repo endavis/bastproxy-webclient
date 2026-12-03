@@ -61,6 +61,15 @@ afterEach(() => {
 });
 
 describe("Menu", () => {
+  it("renders the title as a tooltip only when given", () => {
+    expect(button().hasAttribute("title")).toBe(false);
+    if (app) void unmount(app);
+    target.replaceChildren();
+    app = mount(Menu, { target, props: { label: "M ▾", title: "Menu", items: [] } });
+    flushSync();
+    expect(button().getAttribute("title")).toBe("Menu");
+  });
+
   it("starts closed with the menu button's aria attributes", () => {
     expect(button().getAttribute("aria-haspopup")).toBe("menu");
     expect(button().getAttribute("aria-expanded")).toBe("false");

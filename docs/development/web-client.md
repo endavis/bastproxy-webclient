@@ -368,9 +368,9 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 - **Hiding and focus.** Hiding never takes the focus: the app checks whether the focus is inside the
   window (`[data-window=<topic>]`) and only then returns it to the input after the window is gone;
   otherwise the focus stays where it was.
-- **Per-window menu.** Every window's title bar has a **Menu ▾** button (`aria-label` "Menu for
-  <title>", list aligned to its right edge) built from `Menu.svelte` with its `name` and `align`
-  props. Its first item is **Shade** (**Restore** when shaded), a plain `menuitem`. After it come
+- **Per-window menu.** Every window's title bar has a **M ▾** button (tooltip "Menu", `aria-label`
+  "M: Menu for <title>", which starts with the visible "M" so axe label-content-name-mismatch passes; list aligned to its right edge) built from `Menu.svelte` with its `name`,
+  `title` (the tooltip) and `align` props. Its first item is **Shade** (**Restore** when shaded), a plain `menuitem`. After it come
   **Bring to front** and **Send to back** (plain items, only when the owner passes `onraise` and
   `onlower`; see Layering), then the checkable **Auto open/hide** (`menuitemcheckbox`), only for a topic with `open_on_change`. The
   choice is `autoOpen` in the topic's storage record, which `loadWindow` ignores when it is not a

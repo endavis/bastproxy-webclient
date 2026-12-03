@@ -9,12 +9,15 @@
     label,
     items,
     name,
+    title,
     align = "start",
   }: {
     label: string;
     items: readonly MenuItem[];
     /** Accessible name for the button when the label alone does not say what it opens. */
     name?: string;
+    /** Tooltip for the button, for a label too short to say what it opens. */
+    title?: string;
     /** Which edge of the button the list lines up with. */
     align?: "start" | "end";
   } = $props();
@@ -265,6 +268,7 @@
     id={buttonId}
     type="button"
     aria-label={name}
+    {title}
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls={menuId}
