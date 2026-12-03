@@ -3,11 +3,12 @@
 
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
-  import { measureWidth } from "./autosize";
+  import { measureHeight, measureWidth } from "./autosize";
   import { applyFont, fontItems, type WindowFont } from "./font";
   import {
     applyRect,
     clampRect,
+    fitHeight,
     fitWidth,
     moveBy,
     resizeBy,
@@ -50,7 +51,7 @@
     name: string;
     rect: Rect;
     shaded?: boolean;
-    /** Whether the window's width follows its content. */
+    /** Whether the window's width and height follow its content (kept as `autoWidth` for saved windows). */
     autoWidth?: boolean;
     activeTab?: string | null;
     /** A family id from the fixed list; absent for the stylesheet's font. */
@@ -116,12 +117,20 @@
     if (body) applyFont(body, fontFamily, fontSize);
   });
 
-  // Size the width to the body's content. Measuring touches the DOM, so what it reads that is
+  // Size the width and height to the body's content. Measuring touches the DOM, so what it reads that is
   // not a dependency of the effect (the current rect) is read untracked.
   function fit(): void {
     if (!autoWidth || shaded || element === undefined || body === undefined) return;
-    const next = fitWidth(current, measureWidth(element, body), viewport());
-    if (next.width !== current.width || next.x !== current.x) {
+    const wide = fitWidth(current, measureWidth(element, body), viewport());
+    // The height depends on the width (rows wrap), so apply the width before measuring it.
+    applyRect(element, wide, shaded);
+    const next = fitHeight(wide, measureHeight(element, body), viewport());
+    if (
+      next.width !== current.width ||
+      next.x !== current.x ||
+      next.height !== current.height ||
+      next.y !== current.y
+    ) {
       current = next;
       onmove(next);
     }
@@ -189,8 +198,14 @@
     const { mode, start } = drag;
     drag = null;
     onmove(current);
-    // A manual resize of the width ends auto width.
-    if (autoWidth && mode === "resize" && current.width !== start.width) onautowidth?.(false);
+    // A manual resize of the width or the height ends auto-size.
+    if (
+      autoWidth &&
+      mode === "resize" &&
+      (current.width !== start.width || current.height !== start.height)
+    ) {
+      onautowidth?.(false);
+    }
     focusInput();
   }
 
@@ -210,9 +225,9 @@
     const step = delta[event.key];
     if (step === undefined) return;
     event.preventDefault();
-    if (autoWidth && event.shiftKey && step[0] !== 0) onautowidth?.(false);
     // A shaded window has no height to change.
     if (shaded && event.shiftKey && step[0] === 0) return;
+    if (autoWidth && event.shiftKey) onautowidth?.(false);
     current = event.shiftKey
       ? resizeBy(current, step[0], step[1], viewport())
       : moveBy(current, step[0], step[1], viewport());
@@ -282,7 +297,7 @@
       ? []
       : [
           {
-            label: "Auto-size width",
+            label: "Auto-size",
             checked: autoWidth,
             select: () => {
               void toggleAutoWidth();

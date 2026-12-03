@@ -56,6 +56,11 @@ export function fitWidth(rect: Rect, width: number, viewport: Viewport): Rect {
   return clampRect({ ...rect, width }, viewport);
 }
 
+/** Set the height, then fit the rect inside the viewport; y moves up near the bottom edge. */
+export function fitHeight(rect: Rect, height: number, viewport: Viewport): Rect {
+  return clampRect({ ...rect, height }, viewport);
+}
+
 /**
  * Write the rect to the element. This is the only place that writes styles: it goes through the
  * CSSOM, which a `style-src` without 'unsafe-inline' allows, unlike a style attribute. A shaded
