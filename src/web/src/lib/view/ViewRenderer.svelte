@@ -67,25 +67,68 @@
     focusInput();
   }
 
+  /** Scrolls the window's content so the middle of an oversized block is in view. */
+  function middle(node: HTMLElement): void {
+    const scroller = node.parentElement;
+    if (scroller === null) return;
+    scroller.scrollLeft = Math.max(0, (scroller.scrollWidth - scroller.clientWidth) / 2);
+    scroller.scrollTop = Math.max(0, (scroller.scrollHeight - scroller.clientHeight) / 2);
+  }
+
   function onlink(link: ViewLink): void {
     void run(link);
   }
 </script>
 
-<ViewLines lines={view.header} {onlink} />
-<ViewNodes nodes={shown} {onlink} />
-<ViewLines lines={view.footer} {onlink} />
-<div class="status" role="status">
-  {#each status as line, row (row)}
-    <div>
-      {#each line as span, index (index)}
-        <span class={spanClass(span)}>{span.text}</span>
-      {/each}
-    </div>
-  {/each}
-</div>
+{#snippet statusLine()}
+  <div class="status" role="status">
+    {#each status as line, row (row)}
+      <div>
+        {#each line as span, index (index)}
+          <span class={spanClass(span)}>{span.text}</span>
+        {/each}
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet body()}
+  <ViewNodes nodes={shown} {onlink} />
+{/snippet}
+
+{#if view.center === true}
+  <div class="center" use:middle>
+    <ViewLines lines={view.header} {onlink} />
+    <div class="fill"><div class="block">{@render body()}</div></div>
+    <ViewLines lines={view.footer} {onlink} />
+    {@render statusLine()}
+  </div>
+{:else}
+  <ViewLines lines={view.header} {onlink} />
+  {@render body()}
+  <ViewLines lines={view.footer} {onlink} />
+  {@render statusLine()}
+{/if}
 
 <style>
+  /* min-width and min-height fill the content area; a larger block grows the box and scrolls.
+     Auto margins (not justify-content) centre a smaller block yet never push a larger one off the
+     scrollable start edge. */
+  .center {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 100%;
+    min-height: 100%;
+  }
+  .fill {
+    display: flex;
+    flex: 1 0 auto;
+  }
+  .block {
+    margin: auto;
+  }
   .status {
     white-space: pre-wrap;
   }

@@ -95,6 +95,8 @@ export interface View {
   header: ViewLine[];
   footer: ViewLine[];
   body: ViewNode[];
+  /** The body is centred as one block in the window's content area. */
+  center?: boolean;
 }
 
 type Fields = Record<string, unknown>;
@@ -305,6 +307,7 @@ export function parseView(value: unknown): View | null {
     body: parseNodes(value["body"]),
   };
   if (typeof value["title"] === "string" && value["title"] !== "") view.title = value["title"];
+  if (value["center"] === true) view.center = true;
   return view;
 }
 
