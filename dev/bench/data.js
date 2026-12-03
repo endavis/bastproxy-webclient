@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796300551739,
+  "lastUpdate": 1796305435628,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2183,6 +2183,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.2828378062158523e-7",
             "extra": "mean: 2.1831085875877636 usec\nrounds: 47918"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e1d2cfa5362b5b31f32dcf5717f119268864c22c",
+          "message": "fix: keep auto-size from shrinking a window below its title bar (merges PR #82, addresses #81)\n\nAuto-size measured only the body, so a window with a long title and\nshort content shrank until the title was cut and the Menu, Shade and\nClose buttons wrapped onto a second line.\n\nAdd measureTitleWidth, which measures the title bar's one-line width\nthrough the CSSOM like measureWidth does the body, and fit to the\nlarger of the two. The window also refits when its title changes.\nManual resizing is unchanged.\n\nAddresses #81\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T13:43:11Z",
+          "tree_id": "3a06a1653946981ee2cb0bd84e68004c79556f61",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/e1d2cfa5362b5b31f32dcf5717f119268864c22c"
+        },
+        "date": 1796305435016,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8140887.46702875,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4081505715574919e-8",
+            "extra": "mean: 122.83673052232703 nsec\nrounds: 83313"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8170156.10935195,
+            "unit": "iter/sec",
+            "range": "stddev: 3.248521325928421e-8",
+            "extra": "mean: 122.39668209709633 nsec\nrounds: 86193"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5231877.63136416,
+            "unit": "iter/sec",
+            "range": "stddev: 1.201480720739983e-7",
+            "extra": "mean: 191.13596885469582 nsec\nrounds: 54069"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2138049.0379069676,
+            "unit": "iter/sec",
+            "range": "stddev: 8.097932998173352e-8",
+            "extra": "mean: 467.71611982246435 nsec\nrounds: 186220"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 450968.77730021597,
+            "unit": "iter/sec",
+            "range": "stddev: 3.1115065116961635e-7",
+            "extra": "mean: 2.217448414026869 usec\nrounds: 47195"
           }
         ]
       }
