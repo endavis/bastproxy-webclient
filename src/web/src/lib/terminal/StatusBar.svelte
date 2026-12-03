@@ -22,12 +22,20 @@
     }
   });
 
+  const closeTitle = $derived.by((): string | undefined => {
+    const last = state.lastClose;
+    if (last === null) return undefined;
+    const when = new Date(last.at).toLocaleTimeString();
+    const why = last.reason !== "" ? last.reason : (last.description ?? "no description");
+    return `Last close at ${when}: code ${last.code}, ${why}`;
+  });
+
   const needsLogin = $derived(
     state.status === "session-ended" || (state.status === "reconnecting" && !helloSeen),
   );
 </script>
 
-<div class="status" role="status">
+<div class="status" role="status" title={closeTitle}>
   <span class="state">{text}</span>
   {#if state.message !== null}
     <span class="message">{state.message}</span>

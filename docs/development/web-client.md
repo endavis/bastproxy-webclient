@@ -175,6 +175,12 @@ the provider display hints of the last hello (below). `state.status` is one of:
 - `session-ended`: close code 4001 (logout or an invalid session). It does not retry.
 - `closed`: the user called `close`.
 
+Every close the proxy or network causes is logged to the browser console (`info` for 1000, 1001 and
+4001, `warn` otherwise) with the code, reason, `wasClean`, how long the socket was open and the reconnect
+delay. `state.lastClose` keeps the last one (time, code, reason, a description of the code) across a
+reconnect, and the status bar shows it as its tooltip. A close the client starts with `close()` is not
+logged.
+
 Closes with 1008 (the client fell behind) or 1009 (a message too large) set a message for the user
 and reconnect. A call rejects with a `CallError` whose `reason` is the proxy's reason or error code,
 `timeout` after 30 s, or `disconnected` when the socket is not open or closes first. A topic the

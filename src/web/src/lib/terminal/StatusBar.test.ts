@@ -16,6 +16,7 @@ function render(change: Partial<ConnectionState>, helloSeen = false): string {
     topicHints: {},
     retryInMs: null,
     viewOnly: false,
+    lastClose: null,
     ...change,
   };
   app = mount(StatusBar, { target, props: { state, helloSeen } });
@@ -66,5 +67,20 @@ describe("StatusBar", () => {
 
   it("shows no login notice while open", () => {
     expect(render({ status: "open" }, true)).not.toContain("#bp.core.web.login");
+  });
+
+  it("has a tooltip from the last close", () => {
+    render({
+      status: "open",
+      lastClose: { at: 0, code: 1006, reason: "", wasClean: false, description: "Dropped." },
+    });
+    const title = target.querySelector(".status")?.getAttribute("title") ?? "";
+    expect(title).toContain("1006");
+    expect(title).toContain("Dropped.");
+  });
+
+  it("has no tooltip without a last close", () => {
+    render({ status: "open" });
+    expect(target.querySelector(".status")?.hasAttribute("title")).toBe(false);
   });
 });

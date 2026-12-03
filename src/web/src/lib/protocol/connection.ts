@@ -32,6 +32,17 @@ export interface SocketLike {
 type ConnectionStatus =
   "connecting" | "open" | "reconnecting" | "update-client" | "session-ended" | "closed";
 
+/** The most recent socket close the proxy or network caused. */
+interface LastClose {
+  /** When the socket closed, as epoch milliseconds. */
+  at: number;
+  code: number;
+  reason: string;
+  wasClean: boolean;
+  /** What the code means, or null for a code with no description. */
+  description: string | null;
+}
+
 export interface ConnectionState {
   status: ConnectionStatus;
   /** What to tell the user about the last close or error, else null. */
@@ -46,6 +57,8 @@ export interface ConnectionState {
   retryInMs: number | null;
   /** True after a view_only error: this client may watch but not send. Cleared by hello. */
   viewOnly: boolean;
+  /** The last close of the socket, kept across a reconnect; null before the first. */
+  lastClose: LastClose | null;
 }
 
 export interface ConnectionOptions {
@@ -114,6 +127,17 @@ const CLOSE_MESSAGES: Readonly<Record<number, string>> = {
   1011: "The proxy stopped hearing from this client.",
 };
 
+/** CLOSE_MESSAGES plus the codes with no user message; used for the log and lastClose only. */
+const CLOSE_DESCRIPTIONS: Readonly<Record<number, string>> = {
+  ...CLOSE_MESSAGES,
+  1000: "The connection closed normally.",
+  1005: "The connection closed without a status code.",
+  1006: "The connection dropped without a close from the proxy, usually the network or the browser sleeping.",
+  4001: "The session ended (logout or an invalid session).",
+};
+
+const QUIET_CLOSE_CODES: ReadonlySet<number> = new Set([1000, 1001, CLOSE_SESSION_ENDED]);
+
 interface PendingCall {
   resolve: (reply: Reply) => void;
   reject: (error: CallError) => void;
@@ -138,6 +162,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     topicHints: {},
     retryInMs: null,
     viewOnly: false,
+    lastClose: null,
   });
   const lines = createLineStore(options.maxLines ?? 5000);
   const topicStates = createTopicStore();
@@ -154,6 +179,7 @@ export function createConnection(options: ConnectionOptions): Connection {
   // The record of the newest output line received, to resume from after a dropped socket.
   let lastRecord: string | null = null;
   let attempt = 0;
+  let openedAt: number | null = null;
   let nextId = 1;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -199,10 +225,32 @@ export function createConnection(options: ConnectionOptions): Connection {
     patch({ status, message, retryInMs: null });
   }
 
-  function scheduleReconnect(message: string | null): void {
-    const delay = Math.min(initialBackoffMs * 2 ** attempt, maxBackoffMs);
+  function recordClose(event: CloseEvent, reconnectInMs: number | null): LastClose {
+    const now = Date.now();
+    const openMs = openedAt === null ? null : now - openedAt;
+    openedAt = null;
+    const closed: LastClose = {
+      at: now,
+      code: event.code,
+      reason: event.reason,
+      wasClean: event.wasClean,
+      description: CLOSE_DESCRIPTIONS[event.code] ?? null,
+    };
+    const log = QUIET_CLOSE_CODES.has(event.code) ? console.info : console.warn;
+    log("web socket closed", {
+      code: event.code,
+      reason: event.reason,
+      wasClean: event.wasClean,
+      description: closed.description,
+      openMs,
+      reconnectInMs,
+    });
+    return closed;
+  }
+
+  function scheduleReconnect(message: string | null, lastClose: LastClose, delay: number): void {
     attempt += 1;
-    patch({ status: "reconnecting", message, retryInMs: delay });
+    patch({ status: "reconnecting", message, retryInMs: delay, lastClose });
     retryTimer = setTimeout(() => {
       retryTimer = null;
       open(true);
@@ -212,14 +260,17 @@ export function createConnection(options: ConnectionOptions): Connection {
   function handleClose(event: CloseEvent): void {
     dropSocket();
     if (event.code === CLOSE_SESSION_ENDED) {
+      const lastClose = recordClose(event, null);
       patch({
+        lastClose,
         status: "session-ended",
         message: "The session ended. Log in again with the proxy's login command.",
         retryInMs: null,
       });
       return;
     }
-    scheduleReconnect(CLOSE_MESSAGES[event.code] ?? null);
+    const delay = Math.min(initialBackoffMs * 2 ** attempt, maxBackoffMs);
+    scheduleReconnect(CLOSE_MESSAGES[event.code] ?? null, recordClose(event, delay), delay);
   }
 
   function handleResult(message: ResultMessage): void {
@@ -360,6 +411,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     socket = created;
     isOpen = false;
     replayed = false;
+    openedAt = Date.now();
     patch({ status: "connecting", retryInMs: null });
     created.onmessage = (event: MessageEvent): void => {
       if (typeof event.data !== "string") return;

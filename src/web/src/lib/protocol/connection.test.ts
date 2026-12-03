@@ -36,8 +36,8 @@ class MockSocket implements SocketLike {
     this.onmessage?.(new MessageEvent("message", { data }));
   }
 
-  serverClose(code: number): void {
-    this.onclose?.(new CloseEvent("close", { code }));
+  serverClose(code: number, reason = "", wasClean = false): void {
+    this.onclose?.(new CloseEvent("close", { code, reason, wasClean }));
   }
 
   hello(topics: string[] = ["t1", "t2"], protocol = 1, extra: Record<string, unknown> = {}): void {
@@ -814,5 +814,80 @@ describe("resume", () => {
     last().receive({ type: "replay", resumed: true, lines: [item("b")] });
     last().receive({ type: "replay", lines: [item("c")] });
     expect(records(conn)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("last close", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is null before any close", () => {
+    const { conn } = opened();
+    expect(get(conn.state).lastClose).toBeNull();
+  });
+
+  it("is set on a drop with a description, and survives the reconnect", () => {
+    const { conn, socket } = opened();
+    vi.setSystemTime(new Date(5000));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    socket.serverClose(1006);
+    const closed = get(conn.state).lastClose;
+    expect(closed).toMatchObject({ at: 5000, code: 1006, wasClean: false });
+    expect(closed?.description).toContain("dropped without a close");
+    vi.advanceTimersByTime(500);
+    last().hello();
+    expect(get(conn.state).lastClose).toEqual(closed);
+  });
+
+  it("is set by a session-ended close", () => {
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const { conn, socket } = opened();
+    socket.serverClose(4001);
+    expect(get(conn.state).lastClose?.code).toBe(4001);
+    expect(get(conn.state).lastClose?.description).toContain("session ended");
+  });
+
+  it("has a null description for an unknown code", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { conn, socket } = opened();
+    socket.serverClose(4999);
+    expect(get(conn.state).lastClose?.description).toBeNull();
+  });
+
+  it("logs a drop as a warning with the details", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { socket } = opened();
+    vi.advanceTimersByTime(2000);
+    socket.serverClose(1006, "gone", false);
+    expect(warn).toHaveBeenCalledWith(
+      "web socket closed",
+      expect.objectContaining({
+        code: 1006,
+        reason: "gone",
+        wasClean: false,
+        openMs: 2000,
+        reconnectInMs: 500,
+      }),
+    );
+  });
+
+  it("logs a normal close as info", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { socket } = opened();
+    socket.serverClose(1001, "", true);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("logs nothing when the client closes", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { conn } = opened();
+    conn.close();
+    expect(info).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    expect(get(conn.state).lastClose).toBeNull();
   });
 });
