@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796307521550,
+  "lastUpdate": 1796309993177,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2301,6 +2301,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.133763825712777e-7",
             "extra": "mean: 1.750666685065496 usec\nrounds: 61600"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a4989920e6d0a9ebc973d996f9a15c7b64d59463",
+          "message": "feat: shorten the window menu button to M with its down arrow (merges PR #86, addresses #85)\n\nThe window title bar's menu button showed \"Menu ▾\", which takes title-bar\nwidth the window title needs. It now shows \"M ▾\" with a \"Menu\" tooltip\n(new optional title prop on Menu.svelte). The accessible name becomes\n\"M: Menu for <title>\" so it starts with the visible \"M\", which axe's\nlabel-content-name-mismatch rule requires. Menu bar menus are unchanged.\n\nAddresses #85\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T14:59:09Z",
+          "tree_id": "13bf712ab63a357d05598ba88de40e0ecaa65a71",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/a4989920e6d0a9ebc973d996f9a15c7b64d59463"
+        },
+        "date": 1796309992841,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 13696570.320016652,
+            "unit": "iter/sec",
+            "range": "stddev: 7.0229208351731265e-9",
+            "extra": "mean: 73.01097841541868 nsec\nrounds: 141443"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13967497.868393032,
+            "unit": "iter/sec",
+            "range": "stddev: 6.9425010335575704e-9",
+            "extra": "mean: 71.59478450774594 nsec\nrounds: 146757"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 10581763.204329178,
+            "unit": "iter/sec",
+            "range": "stddev: 9.669887148272497e-9",
+            "extra": "mean: 94.50220919618414 nsec\nrounds: 108673"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3739754.8298975145,
+            "unit": "iter/sec",
+            "range": "stddev: 3.193518897531423e-8",
+            "extra": "mean: 267.39720796815027 nsec\nrounds: 196040"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 803772.0014881607,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0520335893803914e-7",
+            "extra": "mean: 1.2441339063173744 usec\nrounds: 87146"
           }
         ]
       }
