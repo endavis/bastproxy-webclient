@@ -93,7 +93,7 @@ describe("WindowShell shading", () => {
     render();
     const buttons = [...title().querySelectorAll("button")];
     expect(buttons.map((node) => node.getAttribute("aria-label"))).toEqual([
-      "Menu for Test",
+      "M: Menu for Test",
       "Shade Test",
       "Close Test",
     ]);
@@ -101,6 +101,14 @@ describe("WindowShell shading", () => {
     expect(target.querySelector("button[aria-pressed]")).toBeNull();
     expect(section().classList.contains("shaded")).toBe(false);
     expect(section().style.height).toBe("200px");
+  });
+
+  it("labels the title-bar menu button M with a Menu tooltip and keeps its accessible name", () => {
+    render();
+    const menu = target.querySelector<HTMLButtonElement>("button[aria-haspopup]");
+    expect(menu?.textContent.trim()).toBe("M ▾");
+    expect(menu?.getAttribute("title")).toBe("Menu");
+    expect(menu?.getAttribute("aria-label")).toBe("M: Menu for Test");
   });
 
   it("calls onshade from the button and refocuses the input", async () => {

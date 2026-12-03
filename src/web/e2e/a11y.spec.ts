@@ -126,7 +126,7 @@ test("axe finds nothing with a data window's Font and Type submenus open", async
   await page.getByRole("button", { name: "Window" }).click();
   await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
-  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
   await page.getByRole("menuitem", { name: "Font" }).click();
   await page.getByRole("menuitem", { name: "Type" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Sans-serif" })).toBeVisible();
@@ -195,12 +195,12 @@ test("axe finds nothing with a window menu open, closed and with Auto off", asyn
   await expect(page.getByRole("region", { name: "Test quest" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
-  await page.getByRole("button", { name: "Menu for Test quest" }).click();
+  await page.getByRole("button", { name: "M: Menu for Test quest" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
   await page.getByRole("menuitemcheckbox", { name: "Auto open/hide" }).click();
-  await page.getByRole("button", { name: "Menu for Test quest" }).click();
+  await page.getByRole("button", { name: "M: Menu for Test quest" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toHaveAttribute(
     "aria-checked",
     "false",
