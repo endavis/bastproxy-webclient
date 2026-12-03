@@ -153,7 +153,14 @@ UI: panels build on it. The protocol is described in the
 After hello the proxy may send `replay` messages: the recent MUD output, oldest first, possibly several in a
 row. The client shows them like `output`. The first replay of each connection replaces the lines, and later
 ones append, so a reconnect does not show a line twice. A connection with no replay, or an empty one (replay
-turned off, for example), leaves the lines alone. The store keeps at most 5000 lines. See the
+turned off, for example), leaves the lines alone.
+
+After an automatic reconnect the client opens `/ws?resume=<record>`, where the record is that of the newest
+line it received (live or replayed) and only when it is 32 lowercase hex characters; the first connect and a
+`close()` then `connect()` use the plain URL. The first replay of such a socket carries `resumed`. With
+`true` it holds only the lines missed since that record, possibly none: the client keeps its panel and
+appends the ones it does not hold, so the scroll position stays. With `false` the proxy did not know the
+record and sent the whole buffer, which replaces the panel as before. The store keeps at most 5000 lines. See the
 [core docs](https://github.com/endavis/bastproxy/blob/main/docs/web-server.md#client-socket).
 
 `createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,

@@ -58,6 +58,24 @@ export const replay = (count: number): string =>
     })),
   });
 
+/** A replay of the given output records, with the resume flag when the socket asked to resume. */
+export const resumedReplay = (
+  records: { text: string; record: string }[],
+  resumed: boolean,
+): string =>
+  JSON.stringify({
+    v: 1,
+    type: "replay",
+    resumed,
+    lines: records.map(({ text, record }) => ({
+      v: 1,
+      type: "output",
+      spans: [{ text, fg: null, bg: null, bold: false }],
+      prompt: false,
+      record,
+    })),
+  });
+
 export const viewOnlyError = (): string =>
   JSON.stringify({
     v: 1,
