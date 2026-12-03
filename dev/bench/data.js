@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796285054504,
+  "lastUpdate": 1796285397804,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2006,6 +2006,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.794496909938879e-7",
             "extra": "mean: 1.817482362973555 usec\nrounds: 61558"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d6676706cf4dce0afd82eef7ce662b2ad8360205",
+          "message": "feat: group a window's font entries under Font, with Type and Size submenus (merges PR #77, addresses #70)\n\n* feat: add nested submenu support to the shared Menu component\n\nMenu items can now carry their own items instead of select. A group\nrenders as a menuitem with aria-haspopup and aria-expanded and opens a\nnested role=\"menu\" list. Right, Enter and Space open it; Left and Escape\nclose it and return focus to the parent; Up and Down move within it;\nselecting a leaf closes the whole Menu. Submenus flip to the other side\nnear the viewport edge through classes, with no inline styles.\n\nFirst part of #70. The window Menu's font entries are not regrouped yet.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: group a window's font entries under Font, with Type and Size submenus\n\nThe window Menu now shows one Font entry. Font > Type lists Default and\nthe families with the current one checked; Font > Size has Larger,\nSmaller and Default with the same 50-200 percent limits. Type > Default\nclears only the family and Size > Default clears only the size.\n\nA submenu opened from a list that flipped to the left now opens on the\nsame side, so it no longer covers its parent's list.\n\nAdds unit tests, e2e tests for corner placement and Enter, Space and\nArrow keys on a group in a real browser, and an axe check with the\nsubmenu open. Updates the web client docs.\n\nSecond part of #70.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T08:09:20Z",
+          "tree_id": "0803fc47222c5640136938bd9cda8c2c6977c26e",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d6676706cf4dce0afd82eef7ce662b2ad8360205"
+        },
+        "date": 1796285396844,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 16248422.675506854,
+            "unit": "iter/sec",
+            "range": "stddev: 5.555148336742354e-9",
+            "extra": "mean: 61.54443541817858 nsec\nrounds: 165317"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 16471937.59562783,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2944307560928672e-8",
+            "extra": "mean: 60.709312076645524 nsec\nrounds: 169234"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 12261544.067782143,
+            "unit": "iter/sec",
+            "range": "stddev: 4.0348005588518124e-8",
+            "extra": "mean: 81.55579708982599 nsec\nrounds: 128668"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4709639.516612219,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4447547339796906e-8",
+            "extra": "mean: 212.33047592553945 nsec\nrounds: 48495"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 867557.73051027,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8741277141452432e-7",
+            "extra": "mean: 1.152661044714375 usec\nrounds: 92791"
           }
         ]
       }
