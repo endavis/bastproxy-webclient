@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796305435628,
+  "lastUpdate": 1796307521550,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2242,6 +2242,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.1115065116961635e-7",
             "extra": "mean: 2.217448414026869 usec\nrounds: 47195"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8cac624b667080253b3b551c68b61d505ccad595",
+          "message": "fix: keep the output panel pinned when wrapped lines grow the layout (merges PR #84, addresses #83)\n\nWith content-visibility on each line, scrollToEnd measured unrendered\nlines at the 1.3em estimate. When wrapped lines were then laid out at\ntheir real height, scrollHeight grew, the scroll event saw a gap over\n4 px and unpinned the panel, showing Jump to newest without any user\nscroll.\n\nThe panel now unpins only when scrollTop moves up from the last\nposition it set or saw. A follow-up frame re-scrolls once if layout\ngrew after a scroll, and a ResizeObserver keeps a pinned panel at the\nbottom on resize. content-visibility and the per-frame batching stay.\n\nAddresses #83\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T14:17:37Z",
+          "tree_id": "d524a3750214450e0940b56e88c7c5542687c6e0",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/8cac624b667080253b3b551c68b61d505ccad595"
+        },
+        "date": 1796307520811,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10025204.84655753,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3287295089817986e-8",
+            "extra": "mean: 99.7485852215161 nsec\nrounds: 100362"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10483299.259241812,
+            "unit": "iter/sec",
+            "range": "stddev: 1.025980140544912e-8",
+            "extra": "mean: 95.38981720076579 nsec\nrounds: 106565"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8128924.7205822095,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0914878222569421e-8",
+            "extra": "mean: 123.01750039190645 nsec\nrounds: 82933"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2785963.389045926,
+            "unit": "iter/sec",
+            "range": "stddev: 4.5112164551808924e-8",
+            "extra": "mean: 358.94226174395544 nsec\nrounds: 184570"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 571210.961247365,
+            "unit": "iter/sec",
+            "range": "stddev: 3.133763825712777e-7",
+            "extra": "mean: 1.750666685065496 usec\nrounds: 61600"
           }
         ]
       }
