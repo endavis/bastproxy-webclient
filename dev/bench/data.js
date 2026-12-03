@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796258694505,
+  "lastUpdate": 1796285054504,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1947,6 +1947,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.5152040710392985e-7",
             "extra": "mean: 1.7126206801500006 usec\nrounds: 61721"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7b23a3fc711a38cc8bd958d30d61dee59f80a9c1",
+          "message": "feat: auto-size also fits a data window's height to its rows (merges PR #76, addresses #69)\n\nThe window Menu option now fits the height to the rendered body as well\nas the width, on the same triggers (content, font, viewport). The height\nis clamped to the viewport and the minimum window size, and a shaded\nwindow is not resized. A manual resize that changes the width or the\nheight, or Shift with any arrow, turns the option off. The Menu entry is\nrenamed \"Auto-size\"; the stored autoWidth field is unchanged, so saved\nwindows keep their setting.\n\nAddresses #69\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T08:03:30Z",
+          "tree_id": "01a64752ff6f27175b4566d469240e87b6d8e5bc",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/7b23a3fc711a38cc8bd958d30d61dee59f80a9c1"
+        },
+        "date": 1796285054067,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9407453.19072095,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3600647833529141e-8",
+            "extra": "mean: 106.29869527135688 nsec\nrounds: 100473"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9657454.949357647,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2144335138221813e-8",
+            "extra": "mean: 103.54694950624788 nsec\nrounds: 101082"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6614680.605242687,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3347023069229915e-8",
+            "extra": "mean: 151.17887917481858 nsec\nrounds: 69315"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2548240.206514824,
+            "unit": "iter/sec",
+            "range": "stddev: 8.829903088122877e-8",
+            "extra": "mean: 392.4276830117517 nsec\nrounds: 197864"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 550211.6666287289,
+            "unit": "iter/sec",
+            "range": "stddev: 3.794496909938879e-7",
+            "extra": "mean: 1.817482362973555 usec\nrounds: 61558"
           }
         ]
       }
