@@ -277,6 +277,51 @@ test("an auto-sized window grows when rows are added and shrinks when they go", 
   expect(harness.problems).toEqual([]);
 });
 
+test("an auto-sized window with a long title and short content keeps its whole title bar", async ({
+  page,
+}) => {
+  const longTitle = "A deliberately long window title for the auto-size check";
+  const harness = await start(page, {
+    hints: { [QUEST]: { title: longTitle, fields: [{ name: "hp", label: "HP" }] } },
+    data: { hp: 1 },
+  });
+  await toggle(page, longTitle);
+  const box = win(page, longTitle);
+  await expect(box).toContainText("HP");
+  const bar = box.locator(".title");
+  const barBefore = await bar.boundingBox();
+  const boxBefore = await box.boundingBox();
+  if (barBefore === null || boxBefore === null) throw new Error("no title bar");
+
+  await page.getByRole("button", { name: `Menu for ${longTitle}` }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  // The title is not cut: the name shows in full.
+  const name = box.locator(".name");
+  await expect.poll(() => name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const barAfter = await bar.boundingBox();
+  const boxAfter = await box.boundingBox();
+  if (barAfter === null || boxAfter === null) throw new Error("no box");
+  // The bar is one row: no taller than a button plus its padding (the default width wraps it), and
+  // the window did not grow taller.
+  const closeButton = await box.getByRole("button", { name: `Close ${longTitle}` }).boundingBox();
+  if (closeButton === null) throw new Error("no close button");
+  expect(barAfter.height).toBeLessThanOrEqual(closeButton.height + 12);
+  expect(barAfter.height).toBeLessThanOrEqual(barBefore.height);
+  expect(boxAfter.height).toBeLessThanOrEqual(boxBefore.height);
+  // Menu, Shade and Close sit inside the title bar.
+  for (const label of [`Menu for ${longTitle}`, `Shade ${longTitle}`, `Close ${longTitle}`]) {
+    const button = await box.getByRole("button", { name: label }).boundingBox();
+    if (button === null) throw new Error(`no ${label}`);
+    expect(button.x).toBeGreaterThanOrEqual(barAfter.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(barAfter.x + barAfter.width + 1);
+    expect(button.y).toBeGreaterThanOrEqual(barAfter.y);
+    expect(button.y + button.height).toBeLessThanOrEqual(barAfter.y + barAfter.height + 1);
+  }
+  expect(harness.problems).toEqual([]);
+});
+
 test("a window moves and resizes with the keyboard, and Escape returns to the input", async ({
   page,
 }) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { measureHeight, measureWidth } from "./autosize";
+import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
 
 function sized(element: HTMLElement, offsetWidth: number, clientWidth: number): void {
   Object.defineProperty(element, "offsetWidth", { value: offsetWidth, configurable: true });
@@ -49,6 +49,39 @@ describe("measureWidth", () => {
     measureWidth(section, body);
     expect(body.style.getPropertyValue("font-size")).toBe("120%");
     expect(body.style.getPropertyValue("font-family")).toBe("monospace");
+  });
+});
+
+describe("measureTitleWidth", () => {
+  it("adds the border to the title bar's max-content width", () => {
+    const section = document.createElement("section");
+    const bar = document.createElement("div");
+    sized(section, 302, 300);
+    bar.getBoundingClientRect = (): DOMRect => ({ width: 200.2 }) as DOMRect;
+    expect(measureTitleWidth(section, bar)).toBe(201 + 2);
+  });
+
+  it("measures with width: max-content and leaves no width behind", () => {
+    const section = document.createElement("section");
+    const bar = document.createElement("div");
+    let seen = "";
+    bar.getBoundingClientRect = (): DOMRect => {
+      seen = bar.style.getPropertyValue("width");
+      return { width: 50 } as DOMRect;
+    };
+    measureTitleWidth(section, bar);
+    expect(seen).toBe("max-content");
+    expect(bar.style.getPropertyValue("width")).toBe("");
+  });
+
+  it("removes the width even when measuring throws", () => {
+    const section = document.createElement("section");
+    const bar = document.createElement("div");
+    bar.getBoundingClientRect = (): DOMRect => {
+      throw new Error("boom");
+    };
+    expect(() => measureTitleWidth(section, bar)).toThrow("boom");
+    expect(bar.style.getPropertyValue("width")).toBe("");
   });
 });
 

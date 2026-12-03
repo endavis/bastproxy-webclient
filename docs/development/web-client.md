@@ -294,10 +294,10 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
 | `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise` and `lower`; the one place that loads and saves per-window state, which `App` uses |
 | `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont` |
-| `autosize.ts` | `measureWidth(section, body)` and `measureHeight(section, body)`: the width and the height the body needs, for auto-size |
+| `autosize.ts` | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size |
 | `tabs.ts` | `WindowTabs` (the content's side of the tab contract) and `pickActive` |
 | `WindowShell.svelte` | The window chrome: title bar, drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs` |
-| `testing/` | `TabbedContent.svelte` and `TabbedShell.svelte`, fixtures for the shell's tab tests |
+| `testing/` | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests |
 | `DataView.svelte` | The recursive renderer |
 | `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS` |
 | `clock.ts` | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed |
@@ -381,14 +381,14 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 - **Auto-size.** With **Auto-size** on, the window's width and height follow its content. `measureWidth`
   reads the body's vertical scrollbar and the section's border, sets `width: max-content` on the
   body, takes the ceiling of its bounding width, removes the property again (in a `finally`) and
-  returns the sum. `fitWidth` clamps it to 160 px and the viewport, moving `x` left near the right
+  returns the sum. `measureTitleWidth` does the same for the `.title` bar (its max-content width plus the section's border), so a title is never cut and the buttons never wrap; the window uses the larger of the two widths. `fitWidth` clamps it to 160 px and the viewport, moving `x` left near the right
   edge. The window applies that width, then `measureHeight` takes the body's height at that width
   (rows may wrap) and adds the chrome (the section's height less the body's: titlebar, tabs,
   border). It sets `flex: none` on the body so it takes its content height, and removes it again in
   a `finally`; `scrollHeight` is not used because it cannot shrink. `fitHeight` clamps the result to
   80 px and the viewport, moving `y` up near the bottom edge, and the window saves the new rect
   through `onmove`. It measures when auto-size, shaded, the
-  font or the window changes, when the body's DOM changes (a `MutationObserver` on the body, only
+  font, the title or the window changes, when the body's DOM changes (a `MutationObserver` on the body, only
   while on), and when the browser window is resized. It does not measure while shaded. A manual
   resize of the width or the height (the corner, or Shift with any arrow) turns it off through
   `onautowidth(false)`, after the new rect is saved; Shift with Up or Down on a shaded window does not.
@@ -426,7 +426,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
   open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
   Blocked or full storage only means nothing is remembered.
-- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the layer as `element.style.zIndex` in `WindowShell`, the temporary `width: max-content` and `flex: none` of auto-size in `measureWidth` and `measureHeight`, and a view
+- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the layer as `element.style.zIndex` in `WindowShell`, the temporary `width: max-content` and `flex: none` of auto-size in `measureWidth`, `measureTitleWidth` and `measureHeight`, and a view
   column's width in `applyWidth` (an `{@attach}` on `<col>`, as `NNch`), the only places that write
   styles; view colours reuse the `colours.css` classes and alignment uses classes. The CSSOM is not blocked by a `style-src` without `'unsafe-inline'`, unlike a `style=`
   attribute or a Svelte `style:` directive. The e2e tests run under the preview's CSP and fail on a
