@@ -674,3 +674,145 @@ describe("replay", () => {
     expect(records(conn)).toEqual(["b", "c"]);
   });
 });
+
+describe("resume", () => {
+  const ID = "0123456789abcdef0123456789abcdef";
+  const ID2 = "fedcba9876543210fedcba9876543210";
+  const item = (record: string, text = record): Record<string, unknown> => ({
+    v: 1,
+    type: "output",
+    spans: [{ text, fg: 3, bg: null, bold: false }],
+    prompt: false,
+    record,
+  });
+  const live = (socket: MockSocket, record: string): void => {
+    socket.receive({ type: "output", spans: [], prompt: false, record });
+  };
+  const records = (conn: Connection): string[] => get(conn.lines).map((l) => l.record);
+  const drop = (socket: MockSocket): void => {
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(30000);
+  };
+
+  it("opens the plain URL on the first connect", () => {
+    opened();
+    expect(last().url).toBe("ws://proxy/ws");
+  });
+
+  it("resumes from the last live record on an automatic reconnect", () => {
+    const { socket } = opened();
+    live(socket, ID);
+    drop(socket);
+    expect(last().url).toBe(`ws://proxy/ws?resume=${ID}`);
+  });
+
+  it("resumes from the last record of a replay", () => {
+    const { socket } = opened();
+    socket.receive({ type: "replay", lines: [item(ID2), item(ID)] });
+    drop(socket);
+    expect(last().url).toBe(`ws://proxy/ws?resume=${ID}`);
+  });
+
+  it("resumes from the newest record after a second drop", () => {
+    const { socket } = opened();
+    live(socket, ID);
+    drop(socket);
+    last().hello();
+    live(last(), ID2);
+    drop(last());
+    expect(last().url).toBe(`ws://proxy/ws?resume=${ID2}`);
+  });
+
+  it("sends no resume after close and connect", () => {
+    const { conn, socket } = opened();
+    live(socket, ID);
+    conn.close();
+    conn.connect();
+    expect(last().url).toBe("ws://proxy/ws");
+  });
+
+  it("sends no resume when no output arrived", () => {
+    const { socket } = opened();
+    drop(socket);
+    expect(last().url).toBe("ws://proxy/ws");
+  });
+
+  it.each(["r1", "0123456789ABCDEF0123456789ABCDEF", `${ID}0`, "0123456789abcdef"])(
+    "sends no resume for the record %s",
+    (record) => {
+      const { socket } = opened();
+      live(socket, record);
+      drop(socket);
+      expect(last().url).toBe("ws://proxy/ws");
+    },
+  );
+
+  it("keeps an existing query on the URL", () => {
+    const conn = createConnection({
+      url: "ws://proxy/ws?x=1",
+      createSocket: (url) => new MockSocket(url),
+    });
+    conn.connect();
+    last().hello();
+    live(last(), ID);
+    drop(last());
+    expect(last().url).toBe(`ws://proxy/ws?x=1&resume=${ID}`);
+  });
+
+  it("appends the missed lines of a resumed replay", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a"), item("b")] });
+    live(socket, ID);
+    drop(socket);
+    last().hello();
+    last().receive({ type: "replay", resumed: true, lines: [item("c"), item("d")] });
+    expect(records(conn)).toEqual(["a", "b", ID, "c", "d"]);
+  });
+
+  it("keeps the panel when a resumed replay is empty", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a")] });
+    drop(socket);
+    last().hello();
+    last().receive({ type: "replay", resumed: true, lines: [] });
+    last().receive({ type: "replay", resumed: true, lines: [item("b")] });
+    expect(records(conn)).toEqual(["a", "b"]);
+  });
+
+  it("does not repeat a line the panel already holds", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a"), item("b")] });
+    drop(socket);
+    last().hello();
+    last().receive({ type: "replay", resumed: true, lines: [item("b"), item("c")] });
+    expect(records(conn)).toEqual(["a", "b", "c"]);
+  });
+
+  it("replaces the panel when the resume was refused", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a"), item("b")] });
+    drop(socket);
+    last().hello();
+    last().receive({ type: "replay", resumed: false, lines: [item("x"), item("y")] });
+    expect(records(conn)).toEqual(["x", "y"]);
+  });
+
+  it("replaces the panel when a reconnect replay says nothing of resuming", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a")] });
+    drop(socket);
+    last().hello();
+    last().receive({ type: "replay", lines: [item("x")] });
+    expect(records(conn)).toEqual(["x"]);
+  });
+
+  it("appends the later replays of a resumed connection", () => {
+    const { conn, socket } = opened();
+    socket.receive({ type: "replay", lines: [item("a")] });
+    drop(socket);
+    last().hello();
+    last().receive({ type: "replay", resumed: true, lines: [item("b")] });
+    last().receive({ type: "replay", lines: [item("c")] });
+    expect(records(conn)).toEqual(["a", "b", "c"]);
+  });
+});

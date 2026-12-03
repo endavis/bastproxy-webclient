@@ -128,6 +128,15 @@ describe("parseServerMessage replay", () => {
     expect(message).toMatchObject({ type: "replay" });
   });
 
+  it.each([true, false])("accepts resumed %s", (resumed) => {
+    const message = parseServerMessage(frame({ type: "replay", lines: [], resumed }));
+    expect(message).toMatchObject({ type: "replay", resumed });
+  });
+
+  it.each([["yes"], [1], [null]])("rejects resumed %j that is not a boolean", (resumed) => {
+    expect(parseServerMessage(frame({ type: "replay", lines: [], resumed }))).toBeNull();
+  });
+
   it("accepts an empty replay", () => {
     expect(parseServerMessage(frame({ type: "replay", lines: [] }))).not.toBeNull();
   });

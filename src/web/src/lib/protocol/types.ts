@@ -77,6 +77,8 @@ interface OutputMessage extends Envelope<"output">, OutputLine {}
 /** The recent output the proxy sends once after hello, oldest first. */
 interface ReplayMessage extends Envelope<"replay"> {
   lines: OutputMessage[];
+  /** On the first replay of a resumed socket: true for only the missed lines, false for all. */
+  resumed?: boolean;
 }
 interface SnapshotMessage extends Envelope<"snapshot"> {
   topic: string;
@@ -151,7 +153,7 @@ export const MESSAGE_FIELDS = {
     optional: ["topic_hints"],
   },
   output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
-  replay: { required: [...BASE, "lines"], optional: [] },
+  replay: { required: [...BASE, "lines"], optional: ["resumed"] },
   snapshot: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
   update: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
   result: { required: [...BASE, "id", "ok", "reply"], optional: ["reason"] },
@@ -233,7 +235,10 @@ const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
     typeof m["connection"] === "string" &&
     isStringArray(m["topics"]),
   output: isOutput,
-  replay: (m) => Array.isArray(m["lines"]) && m["lines"].every(isOutputMessage),
+  replay: (m) =>
+    Array.isArray(m["lines"]) &&
+    m["lines"].every(isOutputMessage) &&
+    (m["resumed"] === undefined || typeof m["resumed"] === "boolean"),
   snapshot: (m) => typeof m["topic"] === "string" && isOptionalString(m["unavailable"]),
   update: (m) => typeof m["topic"] === "string" && isOptionalString(m["unavailable"]),
   result: (m) =>

@@ -103,6 +103,7 @@ export function socketUrl(location: Pick<Location, "protocol" | "host">): string
 
 const CLOSE_SESSION_ENDED = 4001;
 const CLOSE_NORMAL = 1000;
+const RESUME_RECORD = /^[0-9a-f]{32}$/;
 
 const CLOSE_MESSAGES: Readonly<Record<number, string>> = {
   1001: "The proxy is shutting down or reloading the web plugin.",
@@ -150,6 +151,8 @@ export function createConnection(options: ConnectionOptions): Connection {
   let socket: SocketLike | null = null;
   let isOpen = false;
   let replayed = false;
+  // The record of the newest output line received, to resume from after a dropped socket.
+  let lastRecord: string | null = null;
   let attempt = 0;
   let nextId = 1;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -202,7 +205,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     patch({ status: "reconnecting", message, retryInMs: delay });
     retryTimer = setTimeout(() => {
       retryTimer = null;
-      open();
+      open(true);
     }, delay);
   }
 
@@ -291,15 +294,27 @@ export function createConnection(options: ConnectionOptions): Connection {
         }
         return;
       case "output":
+        lastRecord = message.record;
         lines.push({ spans: message.spans, prompt: message.prompt, record: message.record });
         return;
       case "replay": {
-        if (message.lines.length === 0) return;
+        if (message.lines.length === 0) {
+          if (message.resumed === true) replayed = true;
+          return;
+        }
         const replay = message.lines.map((line) => ({
           spans: line.spans,
           prompt: line.prompt,
           record: line.record,
         }));
+        lastRecord = replay[replay.length - 1]?.record ?? lastRecord;
+        if (message.resumed === true) {
+          // Only the lines missed since the resume record: keep the panel and add the new ones.
+          replayed = true;
+          const held = new Set(get(lines).map((line) => line.record));
+          lines.append(replay.filter((line) => !held.has(line.record)));
+          return;
+        }
         // The first replay of a connection replaces what a lost connection left, so a
         // reconnect does not show lines twice; later ones continue the same history.
         if (replayed) lines.append(replay);
@@ -332,8 +347,16 @@ export function createConnection(options: ConnectionOptions): Connection {
     }
   }
 
-  function open(): void {
-    const created = createSocket(options.url);
+  /** The socket URL; a reconnect asks to resume after the last line this client has. */
+  function socketUrlFor(resume: boolean): string {
+    if (!resume || lastRecord === null || !RESUME_RECORD.test(lastRecord)) return options.url;
+    const url = new URL(options.url);
+    url.searchParams.set("resume", lastRecord);
+    return url.toString();
+  }
+
+  function open(resume: boolean): void {
+    const created = createSocket(socketUrlFor(resume));
     socket = created;
     isOpen = false;
     replayed = false;
@@ -352,7 +375,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     connect(): void {
       if (socket !== null || retryTimer !== null) return;
       attempt = 0;
-      open();
+      open(false);
     },
     close(): void {
       stop("closed", null, CLOSE_NORMAL);
