@@ -5,6 +5,7 @@
   import type { OutputLine } from "./lib/protocol/types";
   import AboutDialog from "./lib/menu/AboutDialog.svelte";
   import Menu from "./lib/menu/Menu.svelte";
+  import { proxyLinks } from "./lib/menu/proxyLinks";
   import { tick } from "svelte";
 
   import { focusInput } from "./lib/terminal/focus";
@@ -214,7 +215,25 @@
         aboutOpen = true;
       },
     },
+    {
+      label: "Proxy pages",
+      select: () => {
+        void openProxyPage("pages");
+      },
+    },
+    {
+      label: "Data index",
+      select: () => {
+        void openProxyPage("data");
+      },
+    },
   ];
+
+  async function openProxyPage(which: "pages" | "data"): Promise<void> {
+    window.open(proxyLinks(window.location)[which], "_blank", "noopener");
+    await tick();
+    focusInput();
+  }
 
   function closeAbout(): void {
     aboutOpen = false;

@@ -113,3 +113,17 @@ test("a click on the output with the menu open closes the menu and focuses the i
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(page.getByLabel("Command")).toBeFocused();
 });
+
+for (const [name, path] of [
+  ["Proxy pages", "/"],
+  ["Data index", "/data/"],
+] as const) {
+  test(`${name} opens ${path} on the same origin in a new tab`, async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Help" }).click();
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("menuitem", { name }).click();
+    const opened = await popup;
+    await expect(opened).toHaveURL(`${new URL(page.url()).origin}${path}`);
+  });
+}
