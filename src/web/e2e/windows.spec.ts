@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { hello, output, snapshot, topicRemoved, update } from "./socket";
 
@@ -553,10 +553,14 @@ test("a window's font is set from its menu, survives a reload and resets", async
   const before = await computed();
 
   await page.getByRole("button", { name: "Menu for test.alpha" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Font: Sans-serif" }).click();
+  await page.getByRole("menuitem", { name: "Font" }).click();
+  await page.getByRole("menuitem", { name: "Type" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Sans-serif" }).click();
   await expect(page.getByLabel("Command")).toBeFocused();
   await page.getByRole("button", { name: "Menu for test.alpha" }).click();
-  await page.getByRole("menuitem", { name: "Larger font" }).click();
+  await page.getByRole("menuitem", { name: "Font" }).click();
+  await page.getByRole("menuitem", { name: "Size" }).click();
+  await page.getByRole("menuitem", { name: "Larger" }).click();
   const chosen = await computed();
   expect(chosen.family).not.toBe(before.family);
   expect(chosen.size).toBeGreaterThan(before.size);
@@ -567,12 +571,102 @@ test("a window's font is set from its menu, survives a reload and resets", async
   expect(await computed()).toEqual(chosen);
 
   await page.getByRole("button", { name: "Menu for test.alpha" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Font: Sans-serif" })).toHaveAttribute(
+  await page.getByRole("menuitem", { name: "Font" }).click();
+  await page.getByRole("menuitem", { name: "Type" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Sans-serif" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
-  await page.getByRole("menuitem", { name: "Default font" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Default" }).click();
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("menuitem", { name: "Font" }).click();
+  await page.getByRole("menuitem", { name: "Size" }).click();
+  await page.getByRole("menuitem", { name: "Default" }).click();
   expect(await computed()).toEqual(before);
+  expect(harness.problems).toEqual([]);
+});
+
+test.describe("a window's Font submenu", () => {
+  test.use({ viewport: { width: 700, height: 420 } });
+
+  test("opens inside the viewport when the window is in the bottom-right corner", async ({
+    page,
+  }) => {
+    const harness = await start(page);
+    await toggle(page, "test.alpha");
+    const box = win(page, "test.alpha");
+    await expect(box).toContainText("hp");
+    const title = page.getByRole("group", { name: /test\.alpha window/ });
+    await title.hover();
+    await page.mouse.down();
+    await page.mouse.move(5000, 5000, { steps: 5 });
+    await page.mouse.up();
+
+    await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+    await page.getByRole("menuitem", { name: "Font" }).click();
+    await page.getByRole("menuitem", { name: "Type" }).click();
+    const viewport = page.viewportSize();
+    if (viewport === null) throw new Error("no viewport");
+    const lists = page.getByRole("menu");
+    await expect(lists).toHaveCount(3);
+    for (const index of [0, 1, 2]) {
+      const rect = await lists.nth(index).boundingBox();
+      if (rect === null) throw new Error("no list");
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.y).toBeGreaterThanOrEqual(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(viewport.height);
+    }
+    // The nested lists opened leftwards, since there is no room on the right.
+    await expect(lists.nth(1)).toHaveClass(/flip-x/);
+    await expect(page.getByRole("menuitemcheckbox", { name: "Sans-serif" })).toBeVisible();
+    expect(harness.problems).toEqual([]);
+  });
+});
+
+test("a window's Font submenu works with the keyboard, Enter and Space alike", async ({ page }) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  const font = (): Locator => page.getByRole("menuitem", { name: "Font" });
+  await page.getByRole("button", { name: "Menu for test.alpha" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Shade" })).toBeFocused();
+  for (
+    let step = 0;
+    step < 4 && !(await font().evaluate((e) => e === e.ownerDocument.activeElement));
+    step += 1
+  ) {
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(font()).toBeFocused();
+
+  for (const key of ["Enter", " ", "ArrowRight"]) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole("menuitem", { name: "Type" })).toBeFocused();
+    await expect(font()).toHaveAttribute("aria-expanded", "true");
+    // Give a late keyup or click time to toggle the submenu shut again.
+    await page.waitForTimeout(200);
+    await expect(font()).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("menuitem", { name: "Type" })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(font()).toBeFocused();
+    await expect(font()).toHaveAttribute("aria-expanded", "false");
+  }
+
+  await page.keyboard.press(" ");
+  await expect(page.getByRole("menuitem", { name: "Type" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Size" })).toBeFocused();
+  await page.keyboard.press(" ");
+  await expect(page.getByRole("menuitem", { name: "Larger" })).toBeFocused();
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("menuitem", { name: "Larger" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByLabel("Command")).toBeFocused();
+  const sent = harness.received.filter((message) => message["type"] === "subscribe");
+  expect(sent).toHaveLength(1);
   expect(harness.problems).toEqual([]);
 });
 

@@ -76,13 +76,16 @@
   /** Open the group at `index` of the list at `depth`, closing whatever else was open below it. */
   async function openGroup(depth: number, index: number, listId: string): Promise<void> {
     const childId = `${listId}-${String(index)}`;
+    // A list opens on the side its parent opened on, so it does not cover its parent's list.
+    const leftward = flips[listId]?.x === true;
+    flips[childId] = { x: leftward, y: false };
     path = [...path.slice(0, depth), index];
     await tick();
     const child = listById(childId);
     if (!child) return;
     const rect = child.getBoundingClientRect();
     flips[childId] = {
-      x: rect.right > window.innerWidth,
+      x: leftward ? rect.left >= 0 : rect.right > window.innerWidth,
       y: rect.bottom > window.innerHeight,
     };
     entries(child)[0]?.focus();

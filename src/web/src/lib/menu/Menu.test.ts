@@ -492,6 +492,30 @@ describe("Menu submenus", () => {
     expect(host.querySelectorAll("[style]")).toHaveLength(0);
   });
 
+  it("opens a list inside a flipped one on the same side, so it does not cover the parent", async () => {
+    await click(top());
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 10,
+      right: window.innerWidth + 10,
+      bottom: 10,
+    } as DOMRect);
+    await click(named("Font"));
+    await click(named("Type"));
+    const inner = host.querySelector(`[id="${named("Type").getAttribute("aria-controls") ?? ""}"]`);
+    expect(inner?.classList.contains("flip-x")).toBe(true);
+  });
+
+  it("opens a list inside a flipped one to the right when there is no room on the left", async () => {
+    await click(top());
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    rect.mockReturnValue({ left: 10, right: window.innerWidth + 10, bottom: 10 } as DOMRect);
+    await click(named("Font"));
+    rect.mockReturnValue({ left: -20, right: 100, bottom: 10 } as DOMRect);
+    await click(named("Type"));
+    const inner = host.querySelector(`[id="${named("Type").getAttribute("aria-controls") ?? ""}"]`);
+    expect(inner?.classList.contains("flip-x")).toBe(false);
+  });
+
   it("does not flip a submenu that fits", async () => {
     await openAll();
     const nested = host.querySelector(

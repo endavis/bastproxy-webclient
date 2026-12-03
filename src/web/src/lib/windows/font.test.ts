@@ -1,73 +1,102 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { applyFont, fontItems, isFontFamily, isFontSize, type WindowFont } from "./font";
+import { isGroup, type MenuItem } from "../menu/items";
 
-function labels(font: WindowFont): string[] {
-  return fontItems(font, () => undefined).map((item) => item.label);
+import { applyFont, fontMenu, isFontFamily, isFontSize, type WindowFont } from "./font";
+
+function child(group: MenuItem | undefined, label: string): MenuItem | undefined {
+  return group !== undefined && isGroup(group)
+    ? group.items.find((item) => item.label === label)
+    : undefined;
 }
 
-function pick(font: WindowFont, label: string): ReturnType<typeof vi.fn> {
+/** The labels of a submenu ("Type" or "Size") of the Font group. */
+function labels(font: WindowFont, submenu: string): string[] {
+  const group = child(
+    fontMenu(font, () => undefined),
+    submenu,
+  );
+  return group !== undefined && isGroup(group) ? group.items.map((item) => item.label) : [];
+}
+
+function pick(font: WindowFont, submenu: string, label: string): ReturnType<typeof vi.fn> {
   const onfont = vi.fn();
-  const item = fontItems(font, onfont).find((entry) => entry.label === label);
-  if (item === undefined) throw new Error(`no item ${label}`);
+  const item = child(child(fontMenu(font, onfont), submenu), label);
+  if (item === undefined || isGroup(item)) throw new Error(`no item ${submenu} > ${label}`);
   item.select();
   return onfont;
 }
 
-describe("fontItems", () => {
-  it("lists the families and the size steps, but not Default font, when nothing is set", () => {
-    expect(labels({})).toEqual([
-      "Font: Default",
-      "Font: Monospace",
-      "Font: Courier New",
-      "Font: Consolas",
-      "Font: DejaVu Sans Mono",
-      "Font: Sans-serif",
-      "Larger font",
-      "Smaller font",
+describe("fontMenu", () => {
+  it("is one Font group holding the Type and Size submenus", () => {
+    const menu = fontMenu({}, () => undefined);
+    expect(menu.label).toBe("Font");
+    expect(menu.items.map((item) => item.label)).toEqual(["Type", "Size"]);
+    expect(menu.items.every((item) => isGroup(item))).toBe(true);
+  });
+
+  it("lists Default and the families under Type", () => {
+    expect(labels({}, "Type")).toEqual([
+      "Default",
+      "Monospace",
+      "Courier New",
+      "Consolas",
+      "DejaVu Sans Mono",
+      "Sans-serif",
     ]);
   });
 
-  it("has unique labels", () => {
-    const all = labels({ fontFamily: "sans", fontSize: 120 });
-    expect(new Set(all).size).toBe(all.length);
+  it("lists Larger and Smaller, but not Default, under Size when no size is set", () => {
+    expect(labels({}, "Size")).toEqual(["Larger", "Smaller"]);
+  });
+
+  it("has unique labels in each submenu", () => {
+    for (const submenu of ["Type", "Size"]) {
+      const all = labels({ fontFamily: "sans", fontSize: 120 }, submenu);
+      expect(new Set(all).size).toBe(all.length);
+    }
   });
 
   it("checks Default when no family is set, else the chosen family", () => {
-    const checked = (font: WindowFont): string[] =>
-      fontItems(font, () => undefined)
-        .filter((item) => item.checked === true)
+    const checked = (font: WindowFont): string[] => {
+      const type = child(
+        fontMenu(font, () => undefined),
+        "Type",
+      );
+      if (type === undefined || !isGroup(type)) return [];
+      return type.items
+        .filter((item) => !isGroup(item) && item.checked === true)
         .map((item) => item.label);
-    expect(checked({})).toEqual(["Font: Default"]);
-    expect(checked({ fontFamily: "consolas" })).toEqual(["Font: Consolas"]);
+    };
+    expect(checked({})).toEqual(["Default"]);
+    expect(checked({ fontFamily: "consolas" })).toEqual(["Consolas"]);
   });
 
-  it("selects a family by id", () => {
-    expect(pick({}, "Font: DejaVu Sans Mono")).toHaveBeenCalledWith({ fontFamily: "dejavu" });
-    expect(pick({ fontFamily: "sans" }, "Font: Default")).toHaveBeenCalledWith({
+  it("selects a family by id, and Type Default clears only the family", () => {
+    expect(pick({}, "Type", "DejaVu Sans Mono")).toHaveBeenCalledWith({ fontFamily: "dejavu" });
+    expect(pick({ fontFamily: "sans", fontSize: 120 }, "Type", "Default")).toHaveBeenCalledWith({
       fontFamily: undefined,
     });
   });
 
   it("steps the size by ten percent from 100", () => {
-    expect(pick({}, "Larger font")).toHaveBeenCalledWith({ fontSize: 110 });
-    expect(pick({ fontSize: 110 }, "Smaller font")).toHaveBeenCalledWith({ fontSize: 100 });
-    expect(pick({}, "Smaller font")).toHaveBeenCalledWith({ fontSize: 90 });
+    expect(pick({}, "Size", "Larger")).toHaveBeenCalledWith({ fontSize: 110 });
+    expect(pick({ fontSize: 110 }, "Size", "Smaller")).toHaveBeenCalledWith({ fontSize: 100 });
+    expect(pick({}, "Size", "Smaller")).toHaveBeenCalledWith({ fontSize: 90 });
   });
 
   it("leaves out Larger at the maximum and Smaller at the minimum", () => {
-    expect(labels({ fontSize: 200 })).not.toContain("Larger font");
-    expect(labels({ fontSize: 200 })).toContain("Smaller font");
-    expect(labels({ fontSize: 50 })).not.toContain("Smaller font");
-    expect(labels({ fontSize: 50 })).toContain("Larger font");
+    expect(labels({ fontSize: 200 }, "Size")).not.toContain("Larger");
+    expect(labels({ fontSize: 200 }, "Size")).toContain("Smaller");
+    expect(labels({ fontSize: 50 }, "Size")).not.toContain("Smaller");
+    expect(labels({ fontSize: 50 }, "Size")).toContain("Larger");
   });
 
-  it("offers Default font once anything is set, and it clears both", () => {
-    expect(labels({})).not.toContain("Default font");
-    expect(labels({ fontSize: 120 })).toContain("Default font");
-    expect(labels({ fontFamily: "sans" })).toContain("Default font");
-    expect(pick({ fontSize: 120 }, "Default font")).toHaveBeenCalledWith({
-      fontFamily: undefined,
+  it("offers Size Default only once a size is set, and it clears only the size", () => {
+    expect(labels({}, "Size")).not.toContain("Default");
+    expect(labels({ fontFamily: "sans" }, "Size")).not.toContain("Default");
+    expect(labels({ fontSize: 120 }, "Size")).toContain("Default");
+    expect(pick({ fontFamily: "sans", fontSize: 120 }, "Size", "Default")).toHaveBeenCalledWith({
       fontSize: undefined,
     });
   });

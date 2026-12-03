@@ -161,21 +161,25 @@ describe("WindowShell shading", () => {
     await tick();
     flushSync();
     const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
-    expect(items.map((node) => node.textContent.trim())).toEqual([
-      "Shade",
-      "Auto",
-      "Font: Default",
-      "Font: Monospace",
-      "Font: Courier New",
-      "Font: Consolas",
-      "Font: DejaVu Sans Mono",
-      "Font: Sans-serif",
-      "Larger font",
-      "Smaller font",
-    ]);
+    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto", "Font"]);
     expect(items[1]?.getAttribute("role")).toBe("menuitem");
-    expect(items[3]?.getAttribute("role")).toBe("menuitemcheckbox");
-    expect(items[2]?.getAttribute("aria-checked")).toBe("true");
+    expect(items[2]?.getAttribute("aria-haspopup")).toBe("menu");
+    items[2]?.click();
+    await tick();
+    flushSync();
+    const types = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].map(
+      (node) => node.textContent.trim(),
+    );
+    expect(types).toEqual(["Shade", "Auto", "Font", "Type", "Size"]);
+  });
+
+  it("has no Font group without onfont", async () => {
+    render({ options: [{ label: "Auto", select: vi.fn() }] });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto"]);
   });
 
   it("reports a font choice through onfont and refocuses the input", async () => {
@@ -188,10 +192,17 @@ describe("WindowShell shading", () => {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
     await tick();
     flushSync();
-    const larger = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
-      (node) => node.textContent.trim() === "Larger font",
-    );
-    larger?.click();
+    const find = (name: string): HTMLButtonElement | undefined =>
+      [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+        (node) => node.textContent.trim() === name,
+      );
+    find("Font")?.click();
+    await tick();
+    flushSync();
+    find("Size")?.click();
+    await tick();
+    flushSync();
+    find("Larger")?.click();
     await tick();
     await tick();
     expect(onfont).toHaveBeenCalledWith({ fontSize: 110 });
@@ -435,7 +446,7 @@ describe("auto width", () => {
     });
     const items = await menuItems();
     const labels = items.map((node) => node.textContent.trim());
-    expect(labels.slice(0, 4)).toEqual(["Shade", "Auto", "Auto-size", "Font: Default"]);
+    expect(labels.slice(0, 4)).toEqual(["Shade", "Auto", "Auto-size", "Font"]);
     expect(items[2]?.getAttribute("role")).toBe("menuitemcheckbox");
     expect(items[2]?.getAttribute("aria-checked")).toBe("true");
   });
