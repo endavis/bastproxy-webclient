@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796309993177,
+  "lastUpdate": 1796314658787,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2360,6 +2360,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.0520335893803914e-7",
             "extra": "mean: 1.2441339063173744 usec\nrounds: 87146"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8d79ef6b71fba7c5898f6605b2781a558077f450",
+          "message": "feat: centre a view in its window when the view asks for it (merges PR #88, addresses #87)\n\nA view root with \"center\": true is drawn as one block centred\nhorizontally and vertically in the data window. Lines keep their\ncolumns relative to each other. A block larger than the window scrolls\nand starts with its middle in view. Views without the flag are\nunchanged, and auto-size measures the block as before.\n\nAddresses #87\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T16:16:43Z",
+          "tree_id": "613cae3dd2fc974869e48b299f4a305cec52d7de",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/8d79ef6b71fba7c5898f6605b2781a558077f450"
+        },
+        "date": 1796314658042,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10876251.444211561,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5365889308532215e-8",
+            "extra": "mean: 91.94344256652957 nsec\nrounds: 104669"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10765272.896038989,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4352114011672796e-8",
+            "extra": "mean: 92.8912819635017 nsec\nrounds: 111025"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8138215.354393125,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8670689118469154e-8",
+            "extra": "mean: 122.87706290055175 nsec\nrounds: 84689"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2952307.503429203,
+            "unit": "iter/sec",
+            "range": "stddev: 4.635533011992059e-8",
+            "extra": "mean: 338.7181040045682 nsec\nrounds: 190549"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 616608.2202170359,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2432043077278703e-7",
+            "extra": "mean: 1.6217753302867366 usec\nrounds: 64338"
           }
         ]
       }
