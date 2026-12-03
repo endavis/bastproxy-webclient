@@ -111,6 +111,28 @@ test("axe finds nothing with a data window open", async ({ page }) => {
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing with a data window's Font and Type submenus open", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, { hp: 10, items: ["a", "b"] }));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
+  await page.getByRole("button", { name: "Menu for test.alpha" }).click();
+  await page.getByRole("menuitem", { name: "Font" }).click();
+  await page.getByRole("menuitem", { name: "Type" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Sans-serif" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with a hinted data window open", async ({ page }) => {
   await page.routeWebSocket(/\/ws$/, (ws) => {
     ws.onMessage((data) => {

@@ -24,12 +24,7 @@ const MAX_SIZE = 200;
 const SIZE_STEP = 10;
 const DEFAULT_SIZE = 100;
 
-/** An item in the window menu; the same shape the shell's menu takes. */
-interface FontItem {
-  label: string;
-  select: () => void;
-  checked?: boolean;
-}
+import type { MenuAction, MenuGroup } from "../menu/items";
 
 export function isFontFamily(value: unknown): value is string {
   return typeof value === "string" && FONT_FAMILIES.some((family) => family.id === value);
@@ -43,52 +38,60 @@ export function isFontSize(value: unknown): value is number {
 }
 
 /**
- * The menu items for a window's font. Items that do not apply are left out: Larger at the
- * maximum, Smaller at the minimum, Default font when nothing is set.
+ * The window's Font group, with Type and Size submenus. Entries that do not apply are left out:
+ * Larger at the maximum, Smaller at the minimum, Size Default when no size is set. Each Default
+ * clears only its own half.
  */
-export function fontItems(font: WindowFont, onfont: (change: WindowFont) => void): FontItem[] {
+export function fontMenu(font: WindowFont, onfont: (change: WindowFont) => void): MenuGroup {
   const size = font.fontSize ?? DEFAULT_SIZE;
-  const items: FontItem[] = [
+  const types: MenuAction[] = [
     {
-      label: "Font: Default",
+      label: "Default",
       checked: font.fontFamily === undefined,
       select: () => {
         onfont({ fontFamily: undefined });
       },
     },
     ...FONT_FAMILIES.map((family) => ({
-      label: `Font: ${family.label}`,
+      label: family.label,
       checked: font.fontFamily === family.id,
       select: () => {
         onfont({ fontFamily: family.id });
       },
     })),
   ];
+  const sizes: MenuAction[] = [];
   if (size < MAX_SIZE) {
-    items.push({
-      label: "Larger font",
+    sizes.push({
+      label: "Larger",
       select: () => {
         onfont({ fontSize: Math.min(MAX_SIZE, size + SIZE_STEP) });
       },
     });
   }
   if (size > MIN_SIZE) {
-    items.push({
-      label: "Smaller font",
+    sizes.push({
+      label: "Smaller",
       select: () => {
         onfont({ fontSize: Math.max(MIN_SIZE, size - SIZE_STEP) });
       },
     });
   }
-  if (font.fontFamily !== undefined || font.fontSize !== undefined) {
-    items.push({
-      label: "Default font",
+  if (font.fontSize !== undefined) {
+    sizes.push({
+      label: "Default",
       select: () => {
-        onfont({ fontFamily: undefined, fontSize: undefined });
+        onfont({ fontSize: undefined });
       },
     });
   }
-  return items;
+  return {
+    label: "Font",
+    items: [
+      { label: "Type", items: types },
+      { label: "Size", items: sizes },
+    ],
+  };
 }
 
 /**

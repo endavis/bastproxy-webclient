@@ -236,7 +236,7 @@ the proxy's replay of recent output, then live output.
 | `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom, a "Jump to newest" button after scrolling up, and the character-grid measurement |
 | `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
 | `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
-| `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves |
+| `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth |
 | `../menu/AboutDialog.svelte` | A native `<dialog>` opened with `showModal()`: client version, proxy version, the two repository links and an x close button; Escape and a click on the backdrop close it |
 | `../windows/` | The data windows (see Data windows below) |
 | `StatusBar.svelte` | The connection status, the connection message and the login notice |
@@ -287,7 +287,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect` |
 | `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
 | `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise` and `lower`; the one place that loads and saves per-window state, which `App` uses |
-| `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontItems` (the font menu items) and `applyFont` |
+| `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont` |
 | `autosize.ts` | `measureWidth(section, body)` and `measureHeight(section, body)`: the width and the height the body needs, for auto-size |
 | `tabs.ts` | `WindowTabs` (the content's side of the tab contract) and `pickActive` |
 | `WindowShell.svelte` | The window chrome: title bar, drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs` |
@@ -362,7 +362,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   **Bring to front** and **Send to back** (plain items, only when the owner passes `onraise` and
   `onlower`; see Layering), then the checkable **Auto open/hide** (`menuitemcheckbox`), only for a topic with `open_on_change`. The
   choice is `autoOpen` in the topic's storage record, which `loadWindow` ignores when it is not a
-  boolean. After the options comes the checkable **Auto-size** (`menuitemcheckbox`, checked when on; see Auto-size), only when the owner passes `onautowidth`. After it come the font items when the owner passes `onfont` (see Per-window
+  boolean. After the options comes the checkable **Auto-size** (`menuitemcheckbox`, checked when on; see Auto-size), only when the owner passes `onautowidth`. After it comes the **Font** group when the owner passes `onfont` (see Per-window
   font). Picking an item returns the focus to the input once the menu has closed; Escape returns it
   to the button. Further window options are more entries in the `options` list a `WindowShell` gets.
 - **Shading.** A **Shade** button between **Menu** and **Close** (`aria-label` "Shade <title>", "Restore
@@ -386,14 +386,16 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   while on), and when the browser window is resized. It does not measure while shaded. A manual
   resize of the width or the height (the corner, or Shift with any arrow) turns it off through
   `onautowidth(false)`, after the new rect is saved; Shift with Up or Down on a shaded window does not.
-- **Per-window font.** The window menu lists **Font: Default**, **Font: Monospace**, **Font: Courier
-  New**, **Font: Consolas**, **Font: DejaVu Sans Mono** and **Font: Sans-serif** (checkable
-  `menuitemcheckbox` entries; the current family is checked), then **Larger font** and **Smaller
-  font** (10% steps, 50% to 200%, 100% when unset) and **Default font**, which clears both. Items that
-  do not apply are left out: Larger at 200%, Smaller at 50%, Default font when nothing is set. The
-  items appear only when `WindowShell` gets `onfont`. A choice calls `onfont` with the changed part,
-  and the focus returns to the input. The font applies to the window's `.body` only, not its title bar
-  or menu. **Font: Default** keeps `--font-content`; **Font: Sans-serif** is `var(--font-interface)`.
+- **Per-window font.** The window menu has one **Font** entry, a group (`aria-haspopup="menu"`)
+  with two submenus. **Type** lists **Default**, **Monospace**, **Courier New**, **Consolas**,
+  **DejaVu Sans Mono** and **Sans-serif** (checkable `menuitemcheckbox` entries; the current family is
+  checked). **Size** lists **Larger** and **Smaller** (10% steps, 50% to 200%, 100% when unset) and
+  **Default**. Items that do not apply are left out: Larger at 200%, Smaller at 50%, Size **Default**
+  when no size is set. Each **Default** clears only its own half: Type's clears the family, Size's the
+  size. The group appears only when `WindowShell` gets `onfont`. A choice calls `onfont` with the
+  changed part, and the focus returns to the input. The font applies to the window's `.body` only, not
+  its title bar or menu. Type **Default** keeps `--font-content`; **Sans-serif** is
+  `var(--font-interface)`.
 - **Layering.** Each window has an optional `layer`, a positive integer saved with the rest of its
   record; a higher layer is in front. `windowStore.raise(topic)` and `lower(topic)` rank every known
   topic 1 to N (a window with no layer ranks 0, so lowest), put the topic last or first, and save
@@ -454,10 +456,10 @@ checks coloured output, that `<b>world</b>` stays literal, the `.prompt` line, t
 `{"v":1,"type":"input","text":"look"}`, that `cols` is sent and gets smaller when the viewport narrows,
 and that no `pageerror` or console error (including a CSP violation) occurs.
 
-`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on eight states: connected with output and a
+`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on nine states: connected with output and a
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
-a data window open and a hinted data window open.
+a data window open, a data window with Font and Type open and a hinted data window open.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
@@ -472,7 +474,7 @@ states, all asserting no page or console error. It also covers hinted windows: o
 with labelled fields, the input still focused and a countdown (`page.clock`), the empty text, hiding on empty data
 (and staying hidden after a reload), the focus returning to the input when the hidden window held it,
 and Auto off, set in the window menu, surviving a close and a reload. It also grows and shrinks an auto-sized window as rows come and go. It also shades a window (the body
-hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (the body's computed font changes, a reload keeps it, **Default font** clears it). It also raises a window on click, sends one to the back from its menu, keeps the order after a reload and checks the menu bar popups stay above the windows.
+hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (Font, then Type or Size: the body's computed font changes, a reload keeps it, each **Default** clears its half). It opens the Font submenu in a window dragged to the bottom-right corner of a small viewport and checks every list stays inside it, and drives the Font group with the keyboard (Enter, Space and Right open it and it stays open; Left closes it). It also raises a window on click, sends one to the back from its menu, keeps the order after a reload and checks the menu bar popups stay above the windows.
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
 window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, and a shaded window. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
 

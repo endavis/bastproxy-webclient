@@ -4,7 +4,7 @@
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
   import { measureHeight, measureWidth } from "./autosize";
-  import { applyFont, fontItems, type WindowFont } from "./font";
+  import { applyFont, fontMenu, type WindowFont } from "./font";
   import {
     applyRect,
     clampRect,
@@ -306,9 +306,11 @@
         ]),
     ...(onfont === undefined
       ? []
-      : fontItems({ fontFamily, fontSize }, (change) => {
-          void chooseFont(change);
-        })),
+      : [
+          fontMenu({ fontFamily, fontSize }, (change) => {
+            void chooseFont(change);
+          }),
+        ]),
   ]);
 
   function choose(tab: string): void {

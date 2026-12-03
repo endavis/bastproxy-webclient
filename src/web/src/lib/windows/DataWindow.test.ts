@@ -348,11 +348,26 @@ describe("DataWindow shading", () => {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
     await tick();
     flushSync();
-    const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
-      (node) => node.textContent.trim() === "Default font",
-    );
-    item?.click();
-    expect(onfont).toHaveBeenCalledWith({ fontFamily: undefined, fontSize: undefined });
+    const find = (name: string): HTMLButtonElement | undefined =>
+      [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+        (node) => node.textContent.trim() === name,
+      );
+    const open = async (name: string): Promise<void> => {
+      find(name)?.click();
+      await tick();
+      flushSync();
+    };
+    await open("Font");
+    await open("Size");
+    find("Default")?.click();
+    expect(onfont).toHaveBeenLastCalledWith({ fontSize: undefined });
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    await open("Font");
+    await open("Type");
+    find("Default")?.click();
+    expect(onfont).toHaveBeenLastCalledWith({ fontFamily: undefined });
   });
 
   it("puts the Shade item before the Auto item in the menu", async () => {
