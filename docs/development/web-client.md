@@ -239,7 +239,7 @@ the proxy's replay of recent output, then live output.
 
 | File (`src/lib/terminal/`) | Holds |
 | :--- | :--- |
-| `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom, a "Jump to newest" button after scrolling up, and the character-grid measurement |
+| `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom (kept by a follow-up scroll a frame later and a `ResizeObserver`), a "Jump to newest" button after the reader scrolls up, and the character-grid measurement |
 | `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
 | `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
 | `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth |
@@ -256,6 +256,12 @@ the proxy's replay of recent output, then live output.
   synchronous, so replay handling in `connection.ts` is unchanged. The scheduler is the second argument
   of `createLineStore`, which tests use to step frames. `.line` has `content-visibility: auto` with
   `contain-intrinsic-block-size`, so off-screen lines of a full 5000-line panel skip layout and paint.
+- **Pinning.** The panel stays pinned unless the reader scrolls up. `OutputPanel` remembers where it last
+  scrolled to (`lastTop`); a scroll event that lands above that spot unpins, while one that does not
+  (the layout growing under the panel, as wrapped lines finish laying out) leaves the panel pinned,
+  and reaching the bottom pins again. A scroll to the end schedules at most one `requestAnimationFrame`
+  follow-up that scrolls again only if the panel is still pinned and not at the bottom, and a
+  `ResizeObserver` on the panel scrolls to the end on a resize while pinned.
 - **Colours.** A span gets CSS classes (`fg-N`, `bg-N`, `bold`) from `colours.css`. There are no inline
   styles and no `{@html}`: span text goes in only through `{span.text}`, so `<b>` in MUD output stays
   literal text. The proxy already sends spans, so nothing parses ANSI.
@@ -488,6 +494,11 @@ window open; `a11y.spec.ts` also checks the window menu open, closed and with Au
 300 reach the DOM in at most one update and one scroll to the end per animation frame (it logs the frame
 gaps p50, p95 and max but does not assert them, as they depend on the machine), the panel stays pinned with no "Jump to
 newest" button, the cap of 5000 `.line` children holds and no page or console error occurs.
+
+`e2e/output-pinning.spec.ts` streams 30 bursts of long wrapping lines 25 ms apart and asserts that the
+panel never shows "Jump to newest" and ends at the bottom. It also checks that a mouse wheel up and
+PageUp unpin, that the jump button re-pins, and that resizing the viewport while pinned keeps the newest
+line in view.
 
 `web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
 `uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system

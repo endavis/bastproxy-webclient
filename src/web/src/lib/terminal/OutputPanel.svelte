@@ -25,14 +25,41 @@
     return element.scrollHeight - element.scrollTop - element.clientHeight <= 4;
   }
 
+  // Where the panel last was when this component scrolled it or saw it scroll. A scroll event
+  // that lands above it is the user scrolling up; one that does not is the layout growing.
+  let lastTop: number | undefined;
+  let settleFrame: number | undefined;
+
   function onscroll(): void {
-    if (box) pinned = atBottom(box);
+    if (!box) return;
+    if (atBottom(box)) {
+      pinned = true;
+    } else if (lastTop === undefined || box.scrollTop < lastTop - 1) {
+      pinned = false;
+    }
+    lastTop = box.scrollTop;
+  }
+
+  function jump(): void {
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
+    lastTop = box.scrollTop;
+  }
+
+  // Wrapped lines can finish laying out after the scroll, which grows the content under the
+  // panel. One follow-up scroll a frame later catches the panel up when it is still pinned.
+  function settle(): void {
+    settleFrame = undefined;
+    if (pinned && box && !atBottom(box)) jump();
   }
 
   function scrollToEnd(): void {
     if (!box) return;
-    box.scrollTop = box.scrollHeight;
+    jump();
     pinned = true;
+    if (typeof requestAnimationFrame !== "undefined" && settleFrame === undefined) {
+      settleFrame = requestAnimationFrame(settle);
+    }
   }
 
   function measure(): void {
@@ -53,6 +80,23 @@
 
   $effect(() => {
     measure();
+  });
+
+  // The panel resizing (window, side panels) moves the end of the content without any scroll.
+  $effect(() => {
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (pinned) scrollToEnd();
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => () => {
+    if (settleFrame !== undefined && typeof cancelAnimationFrame !== "undefined") {
+      cancelAnimationFrame(settleFrame);
+    }
+    settleFrame = undefined;
   });
 </script>
 
