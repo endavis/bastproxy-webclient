@@ -233,3 +233,272 @@ describe("Menu name and align", () => {
     expect(target.querySelector(".menu")?.classList.contains("end")).toBe(false);
   });
 });
+
+describe("Menu submenus", () => {
+  const pick = vi.fn();
+  const other = vi.fn();
+  const deep = vi.fn();
+  let mounted: ReturnType<typeof mount> | undefined;
+  let host: HTMLDivElement;
+
+  function mountMenu(): void {
+    mounted = mount(Menu, {
+      target: host,
+      props: {
+        label: "Window",
+        items: [
+          { label: "Shade", select: other },
+          {
+            label: "Font",
+            items: [
+              {
+                label: "Type",
+                items: [
+                  { label: "Default", select: pick },
+                  { label: "Mono", select: deep, checked: true },
+                  { label: "Serif", select: deep, checked: false },
+                ],
+              },
+              { label: "Size", items: [{ label: "Larger", select: pick }] },
+              { label: "Reset", select: pick },
+            ],
+          },
+          { label: "Other", items: [{ label: "Inner", select: pick }] },
+        ],
+      },
+    });
+    flushSync();
+  }
+
+  function top(): HTMLButtonElement {
+    const found = host.querySelector<HTMLButtonElement>("button[aria-haspopup]");
+    if (!found) throw new Error("no menu button");
+    return found;
+  }
+
+  function named(label: string): HTMLButtonElement {
+    const found = [...host.querySelectorAll<HTMLButtonElement>("li > button")].find(
+      (entry) => entry.textContent.trim() === label,
+    );
+    if (!found) throw new Error(`no entry ${label}`);
+    return found;
+  }
+
+  async function settle(): Promise<void> {
+    await tick();
+    flushSync();
+  }
+
+  async function click(element: HTMLElement): Promise<void> {
+    element.click();
+    await settle();
+  }
+
+  async function key(element: Element, name: string): Promise<KeyboardEvent> {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    await settle();
+    return event;
+  }
+
+  async function openAll(): Promise<void> {
+    await click(top());
+    await click(named("Font"));
+  }
+
+  beforeEach(() => {
+    pick.mockReset();
+    other.mockReset();
+    deep.mockReset();
+    host = document.createElement("div");
+    document.body.append(host);
+    mountMenu();
+  });
+
+  afterEach(() => {
+    if (mounted) void unmount(mounted);
+    mounted = undefined;
+    host.remove();
+    vi.restoreAllMocks();
+  });
+
+  it("renders a group as a closed menuitem with the popup attributes", async () => {
+    await click(top());
+    const group = named("Font");
+    expect(group.getAttribute("role")).toBe("menuitem");
+    expect(group.getAttribute("aria-haspopup")).toBe("menu");
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    expect(group.getAttribute("aria-controls")).toBeTruthy();
+    expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    expect(named("Shade").hasAttribute("aria-haspopup")).toBe(false);
+  });
+
+  it("opens the nested menu on click, focuses its first item and closes on a second click", async () => {
+    await openAll();
+    const group = named("Font");
+    expect(group.getAttribute("aria-expanded")).toBe("true");
+    const nested = host.querySelector(`[id="${group.getAttribute("aria-controls") ?? ""}"]`);
+    expect(nested?.getAttribute("role")).toBe("menu");
+    expect(nested?.getAttribute("aria-labelledby")).toBe(group.id);
+    expect(nested?.parentElement?.tagName).toBe("LI");
+    expect(document.activeElement).toBe(named("Type"));
+    await click(group);
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
+  });
+
+  it("opens with ArrowRight, Enter and Space, preventing the default", async () => {
+    for (const name of ["ArrowRight", "Enter", " "]) {
+      await click(top());
+      named("Font").focus();
+      const event = await key(named("Font"), name);
+      expect(event.defaultPrevented).toBe(true);
+      expect(named("Font").getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(named("Type"));
+      await key(named("Type"), "Escape");
+      await key(named("Font"), "Escape");
+    }
+  });
+
+  it("moves inside the submenu with Up, Down, Home and End", async () => {
+    await openAll();
+    expect(document.activeElement).toBe(named("Type"));
+    await key(named("Type"), "ArrowDown");
+    expect(document.activeElement).toBe(named("Size"));
+    await key(named("Size"), "End");
+    expect(document.activeElement).toBe(named("Reset"));
+    await key(named("Reset"), "ArrowDown");
+    expect(document.activeElement).toBe(named("Type"));
+    await key(named("Type"), "ArrowUp");
+    expect(document.activeElement).toBe(named("Reset"));
+    await key(named("Reset"), "Home");
+    expect(document.activeElement).toBe(named("Type"));
+  });
+
+  it("closes with ArrowLeft and with Escape, refocusing the parent, and Escape at the top closes the menu", async () => {
+    await openAll();
+    await key(named("Type"), "ArrowLeft");
+    expect(named("Font").getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(named("Font"));
+    await key(named("Font"), "ArrowRight");
+    const event = await key(named("Type"), "Escape");
+    expect(event.defaultPrevented).toBe(true);
+    expect(named("Font").getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(named("Font"));
+    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+    await key(named("Font"), "Escape");
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(top());
+  });
+
+  it("ignores ArrowLeft in the top list", async () => {
+    await click(top());
+    named("Shade").focus();
+    const event = await key(named("Shade"), "ArrowLeft");
+    expect(event.defaultPrevented).toBe(false);
+    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it("nests two levels deep and closes one level at a time", async () => {
+    await openAll();
+    await click(named("Type"));
+    expect(host.querySelectorAll('[role="menu"]')).toHaveLength(3);
+    expect(document.activeElement).toBe(named("Default"));
+    await key(named("Default"), "Escape");
+    expect(host.querySelectorAll('[role="menu"]')).toHaveLength(2);
+    expect(document.activeElement).toBe(named("Type"));
+    expect(named("Font").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("closes a sibling's submenu when another group opens or the focus moves off", async () => {
+    await openAll();
+    await click(named("Type"));
+    await click(named("Size"));
+    expect(named("Type").getAttribute("aria-expanded")).toBe("false");
+    expect(named("Size").getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelectorAll('[role="menu"]')).toHaveLength(3);
+    await key(named("Larger"), "Escape");
+    await key(named("Size"), "ArrowDown");
+    expect(document.activeElement).toBe(named("Reset"));
+    expect(named("Size").getAttribute("aria-expanded")).toBe("false");
+    await click(named("Other"));
+    expect(named("Font").getAttribute("aria-expanded")).toBe("false");
+    expect(named("Other").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("runs a nested leaf once and closes the whole menu", async () => {
+    await openAll();
+    await click(named("Type"));
+    await click(named("Default"));
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    // Reopening starts from a clean path.
+    await click(top());
+    expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    expect(named("Font").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("does not run anything when a group is activated", async () => {
+    await openAll();
+    expect(pick).not.toHaveBeenCalled();
+    expect(host.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it("closes everything on Tab from a nested list", async () => {
+    await openAll();
+    await key(named("Type"), "Tab");
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it("keeps the menu open when the focus moves between its own lists but not outside", async () => {
+    await openAll();
+    named("Type").focus();
+    named("Font").dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, relatedTarget: named("Type") }),
+    );
+    await settle();
+    expect(host.querySelectorAll('[role="menu"]')).toHaveLength(2);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    named("Type").dispatchEvent(
+      new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }),
+    );
+    await settle();
+    outside.remove();
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it("keeps aria-checked on checkable leaves inside a submenu", async () => {
+    await openAll();
+    await click(named("Type"));
+    const boxes = [...host.querySelectorAll('[role="menuitemcheckbox"]')];
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    await click(named("Serif") as HTMLElement);
+    expect(deep).toHaveBeenCalledTimes(1);
+  });
+
+  it("flips a submenu that would run off the viewport, with classes only", async () => {
+    await click(top());
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      right: window.innerWidth + 10,
+      bottom: window.innerHeight + 10,
+    } as DOMRect);
+    await click(named("Font"));
+    const nested = host.querySelector(
+      `[id="${named("Font").getAttribute("aria-controls") ?? ""}"]`,
+    );
+    expect(nested?.classList.contains("flip-x")).toBe(true);
+    expect(nested?.classList.contains("flip-y")).toBe(true);
+    expect(host.querySelectorAll("[style]")).toHaveLength(0);
+  });
+
+  it("does not flip a submenu that fits", async () => {
+    await openAll();
+    const nested = host.querySelector(
+      `[id="${named("Font").getAttribute("aria-controls") ?? ""}"]`,
+    );
+    expect(nested?.classList.contains("flip-x")).toBe(false);
+    expect(nested?.classList.contains("flip-y")).toBe(false);
+    expect(host.querySelectorAll("[style]")).toHaveLength(0);
+  });
+});

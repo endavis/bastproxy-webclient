@@ -3,7 +3,7 @@
 
   import { focusInput } from "../terminal/focus";
 
-  type Item = { label: string; select: () => void; checked?: boolean; disabled?: boolean };
+  import { isGroup, type MenuAction, type MenuItem } from "./items";
 
   let {
     label,
@@ -12,7 +12,7 @@
     align = "start",
   }: {
     label: string;
-    items: readonly Item[];
+    items: readonly MenuItem[];
     /** Accessible name for the button when the label alone does not say what it opens. */
     name?: string;
     /** Which edge of the button the list lines up with. */
@@ -25,32 +25,43 @@
 
   let open = $state(false);
   let button: HTMLButtonElement | undefined = $state();
-  let list: HTMLUListElement | undefined = $state();
+  let root: HTMLDivElement | undefined = $state();
+  /** The open groups, one index per level: [2, 0] is the third entry's first group. */
+  let path: number[] = $state([]);
+  /** Lists (by id) that would run off the viewport and so open the other way. */
+  let flips: Record<string, { x: boolean; y: boolean }> = $state({});
 
   /** Move the focus back to the menu button (used when the menu closes with the keyboard). */
   export function focusButton(): void {
     button?.focus();
   }
 
-  function entries(): HTMLButtonElement[] {
-    return list
-      ? [
-          ...list.querySelectorAll<HTMLButtonElement>(
-            '[role="menuitem"], [role="menuitemcheckbox"]',
-          ),
-        ]
-      : [];
+  function listById(listId: string): HTMLUListElement | null {
+    const found = root?.ownerDocument.getElementById(listId);
+    return found instanceof HTMLUListElement ? found : null;
+  }
+
+  function entries(list: HTMLUListElement | null | undefined): HTMLButtonElement[] {
+    if (!list) return [];
+    const found: HTMLButtonElement[] = [];
+    for (const li of list.children) {
+      const entry = li.firstElementChild;
+      if (entry instanceof HTMLButtonElement) found.push(entry);
+    }
+    return found;
   }
 
   async function show(which: "first" | "last"): Promise<void> {
     open = true;
     await tick();
-    const all = entries();
+    const all = entries(listById(menuId));
     (which === "first" ? all[0] : all[all.length - 1])?.focus();
   }
 
   function hide(): void {
     open = false;
+    path = [];
+    flips = {};
   }
 
   function toggle(): void {
@@ -60,6 +71,27 @@
     } else {
       void show("first");
     }
+  }
+
+  /** Open the group at `index` of the list at `depth`, closing whatever else was open below it. */
+  async function openGroup(depth: number, index: number, listId: string): Promise<void> {
+    const childId = `${listId}-${String(index)}`;
+    path = [...path.slice(0, depth), index];
+    await tick();
+    const child = listById(childId);
+    if (!child) return;
+    const rect = child.getBoundingClientRect();
+    flips[childId] = {
+      x: rect.right > window.innerWidth,
+      y: rect.bottom > window.innerHeight,
+    };
+    entries(child)[0]?.focus();
+  }
+
+  /** Close the list at `depth` (> 0) and put the focus back on the group that opened it. */
+  function closeGroup(depth: number, listId: string): void {
+    root?.querySelector<HTMLElement>(`[aria-controls="${listId}"]`)?.focus();
+    path = path.slice(0, depth - 1);
   }
 
   function onbuttonkeydown(event: KeyboardEvent): void {
@@ -72,19 +104,27 @@
     }
   }
 
-  function onmenukeydown(event: KeyboardEvent): void {
-    const all = entries();
+  function onmenukeydown(event: KeyboardEvent, depth: number): void {
+    const list = event.currentTarget;
+    if (!(list instanceof HTMLUListElement)) return;
+    // A key pressed inside a nested list is that list's to handle.
+    if (!(event.target instanceof Element) || event.target.closest("ul") !== list) return;
+    const all = entries(list);
     if (all.length === 0) {
       if (event.key === "Escape") {
         event.preventDefault();
-        hide();
-        focusButton();
+        if (depth > 0) closeGroup(depth, list.id);
+        else {
+          hide();
+          focusButton();
+        }
       } else if (event.key === "Tab") {
         hide();
       }
       return;
     }
     const at = all.findIndex((entry) => entry === document.activeElement);
+    const current = all[at];
     let next: number;
     switch (event.key) {
       case "ArrowDown":
@@ -99,10 +139,33 @@
       case "End":
         next = all.length - 1;
         break;
+      case "ArrowRight":
+      case "Enter":
+      case " ":
+        if (current?.getAttribute("aria-haspopup") === "menu") {
+          event.preventDefault();
+          event.stopPropagation();
+          if (current.getAttribute("aria-disabled") !== "true") {
+            void openGroup(depth, at, list.id);
+          }
+        }
+        return;
+      case "ArrowLeft":
+        if (depth > 0) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeGroup(depth, list.id);
+        }
+        return;
       case "Escape":
         event.preventDefault();
-        hide();
-        focusButton();
+        event.stopPropagation();
+        if (depth > 0) {
+          closeGroup(depth, list.id);
+        } else {
+          hide();
+          focusButton();
+        }
         return;
       case "Tab":
         hide();
@@ -111,6 +174,9 @@
         return;
     }
     event.preventDefault();
+    event.stopPropagation();
+    // Moving off a group closes the submenu it had open.
+    path = path.slice(0, depth);
     all[next]?.focus();
   }
 
@@ -126,14 +192,71 @@
     hide();
   }
 
-  function activate(item: Item): void {
+  function activate(item: MenuAction): void {
     if (item.disabled) return;
     hide();
     item.select();
   }
+
+  function clickGroup(depth: number, index: number, listId: string): void {
+    if (path[depth] === index) path = path.slice(0, depth);
+    else void openGroup(depth, index, listId);
+  }
 </script>
 
-<div class="menu" class:end={align === "end"} {onfocusout}>
+{#snippet menuList(entries: readonly MenuItem[], depth: number, listId: string, labelledBy: string)}
+  <ul
+    id={listId}
+    role="menu"
+    aria-labelledby={labelledBy}
+    class:flip-x={flips[listId]?.x}
+    class:flip-y={flips[listId]?.y}
+    onkeydown={(event) => {
+      onmenukeydown(event, depth);
+    }}
+  >
+    {#each entries as item, index (item.label)}
+      {@const childId = `${listId}-${String(index)}`}
+      <li role="none">
+        {#if isGroup(item)}
+          <button
+            type="button"
+            id={`${childId}-button`}
+            role="menuitem"
+            aria-haspopup="menu"
+            aria-expanded={path[depth] === index}
+            aria-controls={childId}
+            aria-disabled={item.disabled ? true : undefined}
+            tabindex="-1"
+            onclick={() => {
+              if (!item.disabled) clickGroup(depth, index, listId);
+            }}
+          >
+            {item.label}
+          </button>
+          {#if path[depth] === index}
+            {@render menuList(item.items, depth + 1, childId, `${childId}-button`)}
+          {/if}
+        {:else}
+          <button
+            type="button"
+            role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+            aria-checked={item.checked}
+            aria-disabled={item.disabled ? true : undefined}
+            tabindex="-1"
+            onclick={() => {
+              activate(item);
+            }}
+          >
+            {item.label}
+          </button>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+<div class="menu" class:end={align === "end"} bind:this={root} {onfocusout}>
   <button
     bind:this={button}
     id={buttonId}
@@ -148,30 +271,7 @@
     {label}
   </button>
   {#if open}
-    <ul
-      id={menuId}
-      role="menu"
-      aria-labelledby={buttonId}
-      bind:this={list}
-      onkeydown={onmenukeydown}
-    >
-      {#each items as item (item.label)}
-        <li role="none">
-          <button
-            type="button"
-            role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
-            aria-checked={item.checked}
-            aria-disabled={item.disabled ? true : undefined}
-            tabindex="-1"
-            onclick={() => {
-              activate(item);
-            }}
-          >
-            {item.label}
-          </button>
-        </li>
-      {/each}
-    </ul>
+    {@render menuList(items, 0, menuId, buttonId)}
   {/if}
 </div>
 
@@ -204,9 +304,30 @@
     background: #1a1a1a;
     border: 1px solid #888;
   }
-  .end ul {
+  .end > ul {
     left: auto;
     right: 0;
+  }
+  li {
+    position: relative;
+  }
+  ul ul {
+    left: 100%;
+    top: 0;
+    right: auto;
+  }
+  ul ul.flip-x {
+    left: auto;
+    right: 100%;
+  }
+  ul ul.flip-y {
+    top: auto;
+    bottom: 0;
+  }
+  li button[aria-haspopup="menu"]::after {
+    content: "\25B8";
+    float: right;
+    margin-left: 1rem;
   }
   li button {
     display: block;
