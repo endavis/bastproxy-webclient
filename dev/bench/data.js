@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796255589481,
+  "lastUpdate": 1796258694505,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -1888,6 +1888,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.220753383197555e-7",
             "extra": "mean: 1.6985418318388126 usec\nrounds: 61905"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b7cb46ec44a49c0208a645b790e67ad3fac15788",
+          "message": "feat: resume the session after an automatic reconnect (merges PR #75, addresses #72)\n\nOn an automatic reconnect the client now opens /ws?resume=<record>, where\nthe record is the last output line it received (32 lowercase hex only).\nA replay marked resumed:true appends only the missed lines, skipping any\nalready shown, so the panel keeps its lines and the user's scroll\nposition. resumed:false or absent replaces the panel as before. A page\nload or connect() after close() starts fresh with no resume id.\n\nRe-vendors the socket schema from core (optional resumed on replay) and\nupdates types, docs, unit tests and an e2e test.\n\nAddresses #72\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T00:44:16Z",
+          "tree_id": "16528f32dd82deeb97630450179d58074961caee",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/b7cb46ec44a49c0208a645b790e67ad3fac15788"
+        },
+        "date": 1796258693873,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9483718.422626449,
+            "unit": "iter/sec",
+            "range": "stddev: 1.334274894914429e-8",
+            "extra": "mean: 105.44387290265594 nsec\nrounds: 99246"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9854036.95168823,
+            "unit": "iter/sec",
+            "range": "stddev: 9.847302138568364e-9",
+            "extra": "mean: 101.48125127830744 nsec\nrounds: 102607"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6564632.552150949,
+            "unit": "iter/sec",
+            "range": "stddev: 2.839231703516188e-8",
+            "extra": "mean: 152.3314507028033 nsec\nrounds: 69911"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2643607.966302236,
+            "unit": "iter/sec",
+            "range": "stddev: 4.7597120646688696e-8",
+            "extra": "mean: 378.27091336797434 nsec\nrounds: 198926"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 583900.4582803558,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5152040710392985e-7",
+            "extra": "mean: 1.7126206801500006 usec\nrounds: 61721"
           }
         ]
       }
