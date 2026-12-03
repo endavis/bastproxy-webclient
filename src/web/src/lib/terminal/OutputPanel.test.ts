@@ -106,6 +106,164 @@ describe("OutputPanel", () => {
     expect(log.scrollTop).toBe(0);
   });
 
+  describe("pinning", () => {
+    function sized(height: { value: number }): HTMLElement {
+      const log = target.querySelector<HTMLElement>('[role="log"]');
+      if (!log) throw new Error("no log");
+      Object.defineProperty(log, "scrollHeight", { get: () => height.value, configurable: true });
+      Object.defineProperty(log, "clientHeight", { value: 100, configurable: true });
+      return log;
+    }
+
+    it("stays pinned when content grows under it without the reader scrolling", async () => {
+      render({ lines: [line("a")] });
+      const height = { value: 1000 };
+      const log = sized(height);
+      log.scrollTop = 900;
+      log.dispatchEvent(new Event("scroll"));
+      height.value = 1500;
+      log.dispatchEvent(new Event("scroll"));
+      flushSync();
+      expect(target.querySelector("button")).toBeNull();
+      await tick();
+    });
+
+    it("unpins when the reader scrolls up from where it was scrolled to", async () => {
+      render({ lines: [line("a")] });
+      const height = { value: 1000 };
+      const log = sized(height);
+      log.scrollTop = 900;
+      log.dispatchEvent(new Event("scroll"));
+      log.scrollTop = 500;
+      log.dispatchEvent(new Event("scroll"));
+      flushSync();
+      expect(target.querySelector("button")?.textContent).toBe("Jump to newest");
+      await tick();
+    });
+
+    it("scrolls once more a frame later when the content grew after the scroll", async () => {
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+        frames.push(callback),
+      );
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+      try {
+        render({ lines: [line("a")] });
+        const height = { value: 1000 };
+        const log = sized(height);
+        log.scrollTop = 0;
+        log.dispatchEvent(new Event("scroll"));
+        flushSync();
+        target.querySelector("button")?.click();
+        flushSync();
+        expect(frames).toHaveLength(1);
+        height.value = 1600;
+        frames[0]?.(0);
+        expect(log.scrollTop).toBe(1600);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("does not scroll again a frame later when already at the end", async () => {
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+        frames.push(callback),
+      );
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+      try {
+        render({ lines: [line("a")] });
+        const log = sized({ value: 1000 });
+        target.querySelector("button")?.click();
+        await tick();
+        const sets = vi.fn();
+        const descriptor = { get: () => 900, set: sets, configurable: true };
+        Object.defineProperty(log, "scrollTop", descriptor);
+        for (const frame of frames.splice(0)) frame(0);
+        expect(sets).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("cancels a pending follow-up scroll on unmount", async () => {
+      const cancel = vi.fn();
+      vi.stubGlobal("requestAnimationFrame", () => 7);
+      vi.stubGlobal("cancelAnimationFrame", cancel);
+      try {
+        render({ lines: [line("a")] });
+        await tick();
+        void unmount(app as ReturnType<typeof mount>);
+        app = undefined;
+        expect(cancel).toHaveBeenCalledWith(7);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("works where requestAnimationFrame is missing", async () => {
+      vi.stubGlobal("requestAnimationFrame", undefined);
+      try {
+        expect(() => render({ lines: [line("a")] })).not.toThrow();
+        await tick();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    describe("with a ResizeObserver", () => {
+      let callback: (() => void) | undefined;
+      const disconnect = vi.fn();
+
+      beforeEach(() => {
+        callback = undefined;
+        disconnect.mockClear();
+        vi.stubGlobal(
+          "ResizeObserver",
+          class {
+            constructor(cb: () => void) {
+              callback = cb;
+            }
+            observe(): void {}
+            disconnect = disconnect;
+          },
+        );
+      });
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("scrolls to the end on resize while pinned", async () => {
+        render({ lines: [line("a")] });
+        await tick();
+        const log = sized({ value: 1000 });
+        callback?.();
+        expect(log.scrollTop).toBe(1000);
+      });
+
+      it("does not scroll on resize once the reader scrolled up", async () => {
+        render({ lines: [line("a")] });
+        await tick();
+        const log = sized({ value: 1000 });
+        log.scrollTop = 900;
+        log.dispatchEvent(new Event("scroll"));
+        log.scrollTop = 0;
+        log.dispatchEvent(new Event("scroll"));
+        flushSync();
+        callback?.();
+        expect(log.scrollTop).toBe(0);
+      });
+
+      it("disconnects on unmount", () => {
+        render({ lines: [line("a")] });
+        void unmount(app as ReturnType<typeof mount>);
+        app = undefined;
+        expect(disconnect).toHaveBeenCalled();
+      });
+    });
+  });
+
   describe("size", () => {
     function layout(): void {
       Object.defineProperty(HTMLElement.prototype, "clientWidth", {
