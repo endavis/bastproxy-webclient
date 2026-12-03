@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796285397804,
+  "lastUpdate": 1796289436174,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2065,6 +2065,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.8741277141452432e-7",
             "extra": "mean: 1.152661044714375 usec\nrounds: 92791"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "43b9a9c1af783ded102c37cc2ac714c5a87e51ff",
+          "message": "feat: record and show why the connection to the proxy closed (merges PR #79, addresses #71)\n\nLog every web socket close to the console (code, reason, wasClean, open\nduration, reconnect delay) and keep the last close in the connection\nstore. The status indicator shows it as a tooltip, so it stays visible\nafter the client reconnects. Add descriptions for codes 1000, 1005, 1006\nand 4001.\n\nAddresses #71\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-03T09:16:35Z",
+          "tree_id": "521dc117d0281c588384db0c7dfd8ae8e0be645b",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/43b9a9c1af783ded102c37cc2ac714c5a87e51ff"
+        },
+        "date": 1796289435794,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10123975.20263463,
+            "unit": "iter/sec",
+            "range": "stddev: 9.115488728145353e-9",
+            "extra": "mean: 98.77542960987925 nsec\nrounds: 102628"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10024419.614808315,
+            "unit": "iter/sec",
+            "range": "stddev: 2.3321440836538883e-8",
+            "extra": "mean: 99.75639871686693 nsec\nrounds: 104124"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8198501.415077453,
+            "unit": "iter/sec",
+            "range": "stddev: 2.3568894845568613e-8",
+            "extra": "mean: 121.97351069074038 nsec\nrounds: 87131"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2996955.9880852783,
+            "unit": "iter/sec",
+            "range": "stddev: 4.57661750851981e-8",
+            "extra": "mean: 333.6719004134888 nsec\nrounds: 194288"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 639683.258040532,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3591738972286058e-7",
+            "extra": "mean: 1.5632736787002752 usec\nrounds: 64009"
           }
         ]
       }
