@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796417724420,
+  "lastUpdate": 1796418767987,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2832,6 +2832,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 4.283317249098921e-7",
             "extra": "mean: 1.8430265990161878 usec\nrounds: 59521"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "587cd667659461d8da86661bef1e7e4bca933f46",
+          "message": "chore: add a live-web-checks rule for web-facing changes (merges PR #103, addresses #102)\n\nAdd the live-web-checks rule in .claude/rules, .github/instructions and\n.agents/skills, and point web-facing work to it from a new project\ncontext section in AGENTS.md.\n\nAddresses #102\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T21:12:06Z",
+          "tree_id": "9d4891a88547d8024cf114fea85bc6ee83379677",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/587cd667659461d8da86661bef1e7e4bca933f46"
+        },
+        "date": 1796418767181,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10135018.136475593,
+            "unit": "iter/sec",
+            "range": "stddev: 8.985752006104137e-9",
+            "extra": "mean: 98.66780567476572 nsec\nrounds: 103157"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10412851.129158182,
+            "unit": "iter/sec",
+            "range": "stddev: 9.658744353576968e-9",
+            "extra": "mean: 96.03517687867338 nsec\nrounds: 103800"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8407088.023431726,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1507091288636531e-8",
+            "extra": "mean: 118.94724989352564 nsec\nrounds: 86753"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2982515.1805655262,
+            "unit": "iter/sec",
+            "range": "stddev: 4.766857233107087e-8",
+            "extra": "mean: 335.2874803508581 nsec\nrounds: 194667"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 587659.474495474,
+            "unit": "iter/sec",
+            "range": "stddev: 1.372115733721441e-7",
+            "extra": "mean: 1.7016657492990044 usec\nrounds: 61444"
           }
         ]
       }
