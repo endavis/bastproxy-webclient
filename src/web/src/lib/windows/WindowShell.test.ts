@@ -743,3 +743,46 @@ describe("auto width", () => {
     expect(measureBar).not.toHaveBeenCalled();
   });
 });
+
+describe("WindowShell trailing menu items", () => {
+  async function labels(): Promise<string[]> {
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].map((node) =>
+      node.textContent.trim(),
+    );
+  }
+
+  it("puts them after every built-in item, the font group included", async () => {
+    render({
+      onfont: vi.fn(),
+      options: [{ label: "Auto", select: vi.fn() }],
+      trailing: [{ label: "Mine", select: vi.fn() }],
+    });
+    expect(await labels()).toEqual(["Shade", "Auto", "Font", "Mine"]);
+  });
+
+  it("drops a trailing item whose label a built-in item uses", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    render({
+      trailing: [
+        { label: "Shade", select: vi.fn() },
+        { label: "Mine", select: vi.fn() },
+      ],
+    });
+    expect(await labels()).toEqual(["Shade", "Mine"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("runs a trailing item's select and shows its checked state", async () => {
+    const select = vi.fn();
+    render({ trailing: [{ label: "Mine", checked: true, select }] });
+    await labels();
+    const item = target.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]');
+    expect(item?.getAttribute("aria-checked")).toBe("true");
+    item?.click();
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+});

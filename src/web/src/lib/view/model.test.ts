@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  MAX_MENU_ITEMS,
   applyWidth,
   isView,
   parseView,
@@ -443,5 +444,66 @@ describe("applyWidth", () => {
     applyWidth(col, undefined);
     expect(col.style.width).toBe("");
     expect(col.getAttribute("style") ?? "").toBe("");
+  });
+});
+
+describe("parseView menu", () => {
+  const entry = (label: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    label,
+    command: "demo:run",
+    ...extra,
+  });
+
+  it("has no menu when the view carries none", () => {
+    expect(parsed(view([])).menu).toBeUndefined();
+    expect(parsed(view([], { menu: "nope" })).menu).toBeUndefined();
+  });
+
+  it("keeps a well-formed item with its args and checked state", () => {
+    const result = parsed(
+      view([], {
+        menu: [entry("One", { args: ["a", "b"], checked: true }), entry("Two", { args: "x" })],
+      }),
+    );
+    expect(result.menu).toEqual([
+      { label: "One", command: "demo:run", args: ["a", "b"], checked: true },
+      { label: "Two", command: "demo:run", args: "x" },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps an empty list as an empty menu", () => {
+    expect(parsed(view([], { menu: [] })).menu).toEqual([]);
+  });
+
+  it("skips items without a one-line label or a command, with a warning each", () => {
+    const result = parsed(
+      view([], {
+        menu: [
+          entry(""),
+          entry("two\nlines"),
+          { command: "demo:run" },
+          { label: "No command" },
+          { label: "Empty command", command: "" },
+          "text",
+          entry("Fine"),
+        ],
+      }),
+    );
+    expect(result.menu).toEqual([{ label: "Fine", command: "demo:run" }]);
+    expect(warn).toHaveBeenCalledTimes(6);
+  });
+
+  it("drops a checked value that is not a boolean", () => {
+    const result = parsed(view([], { menu: [entry("A", { checked: "yes" })] }));
+    expect(result.menu).toEqual([{ label: "A", command: "demo:run" }]);
+  });
+
+  it("keeps at most the first 32 items, with one warning", () => {
+    const menu = Array.from({ length: MAX_MENU_ITEMS + 5 }, (_, at) => entry(`Item ${String(at)}`));
+    const result = parsed(view([], { menu }));
+    expect(result.menu).toHaveLength(MAX_MENU_ITEMS);
+    expect(result.menu?.at(-1)?.label).toBe(`Item ${String(MAX_MENU_ITEMS - 1)}`);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

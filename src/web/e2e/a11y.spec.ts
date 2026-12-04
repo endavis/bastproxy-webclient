@@ -262,6 +262,36 @@ test("axe finds nothing with a centred view open", async ({ page }) => {
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing with a view's items in an open window menu", async ({ page }) => {
+  const view = {
+    v: 1,
+    type: "view",
+    title: "Menu view",
+    body: [],
+    menu: [
+      { label: "Auto mode", command: "demo:auto.toggle", checked: true },
+      { label: "Reset", command: "demo:reset", args: ["now"] },
+    ],
+  };
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, view));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await page.getByRole("button", { name: "M: Menu for Menu view" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Auto mode" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Reset" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with the Layouts load submenu open", async ({ page }) => {
   await layoutProxy(page, { layouts: { Combat: { version: 1, windows: {} } } });
   await page.goto("/");
