@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796369972429,
+  "lastUpdate": 1796391970552,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2478,6 +2478,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.21739426788006e-7",
             "extra": "mean: 1.1537160028424371 usec\nrounds: 90359"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4c5a27fb9bd62d61fa559191a0a31793538d0c6c",
+          "message": "chore: re-vendor the view schema from core main (merges PR #91, addresses #89)\n\nCopy core's view-v1.schema.json (core 46ed1c0a) and update its source\nrecord. The only change is the view-root `center` boolean, which the\nclient's view parser already handles (#87, #88). The byte-for-byte test\npasses with BASTPROXY_CORE_DIR set to core's main.\n\nAddresses #89\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T13:45:32Z",
+          "tree_id": "b309a92d0bcc76d81a4a919576964f4fde28209e",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/4c5a27fb9bd62d61fa559191a0a31793538d0c6c"
+        },
+        "date": 1796391970188,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8312202.036652836,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1392363151516703e-8",
+            "extra": "mean: 120.30506424055602 nsec\nrounds: 83592"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 7855718.414976217,
+            "unit": "iter/sec",
+            "range": "stddev: 4.1609151408803965e-8",
+            "extra": "mean: 127.29580506521089 nsec\nrounds: 88881"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5303043.971599026,
+            "unit": "iter/sec",
+            "range": "stddev: 1.78746819938998e-8",
+            "extra": "mean: 188.57094252953559 nsec\nrounds: 55298"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2073685.345160386,
+            "unit": "iter/sec",
+            "range": "stddev: 7.518461593442132e-8",
+            "extra": "mean: 482.2332386800258 nsec\nrounds: 194970"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 464013.5044841762,
+            "unit": "iter/sec",
+            "range": "stddev: 1.905817167307371e-7",
+            "extra": "mean: 2.155109690420879 usec\nrounds: 47645"
           }
         ]
       }
