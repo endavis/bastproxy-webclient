@@ -1,6 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { hello, layoutProxy, output, snapshot, viewOnlyError } from "./socket";
+import {
+  callResult,
+  hello,
+  layoutProxy,
+  linkedOutput,
+  output,
+  snapshot,
+  viewOnlyError,
+} from "./socket";
 
 // axe reports text with a 1:1 contrast ratio (black on black) as "incomplete", not as a
 // violation, since such text may be hidden on purpose. Here nothing is hidden on purpose, so an
@@ -314,5 +322,20 @@ test("axe finds nothing with the Save layout dialog open", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Save layout" });
   await dialog.getByLabel("Layout name").fill("Combat");
   await expect(dialog).toContainText("is replaced");
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with an output link and its result shown", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as Record<string, unknown>;
+      if (message["type"] === "call") ws.send(callResult(message["id"], "went north"));
+    });
+    ws.send(hello());
+    ws.send(linkedOutput("exits: ", "go north", { command: "demo.go" }, " end", "r1"));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "go north" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
   expect(await violations(page)).toEqual([]);
 });

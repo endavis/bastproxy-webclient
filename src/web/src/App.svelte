@@ -501,6 +501,7 @@
   </header>
   <OutputPanel
     {lines}
+    call={(command, args) => connection.call(command, args)}
     onsize={(value: GridSize) => {
       size = value;
     }}

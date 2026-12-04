@@ -1,11 +1,11 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
 
-  import { CallError } from "../protocol/connection";
   import type { Reply } from "../protocol/types";
   import { focusInput } from "../terminal/focus";
   import { spanClass } from "../terminal/spans";
   import type { WindowTabs } from "../windows/tabs";
+  import { callLink } from "./links";
   import { windowTabs, type View, type ViewLink } from "./model";
   import ViewLines from "./ViewLines.svelte";
   import ViewNodes from "./ViewNodes.svelte";
@@ -45,24 +45,8 @@
 
   let status: Reply["lines"] = $state.raw([]);
 
-  function say(message: string): void {
-    status = [[{ text: message, fg: null, bg: null, bold: false }]];
-  }
-
   async function run(link: ViewLink): Promise<void> {
-    if (call === undefined) {
-      say("Links need a connection.");
-    } else {
-      try {
-        status = (await call(link.command, link.args)).lines;
-      } catch (error) {
-        if (error instanceof CallError && error.reply !== null && error.reply.lines.length > 0) {
-          status = error.reply.lines;
-        } else {
-          say(error instanceof Error ? error.message : String(error));
-        }
-      }
-    }
+    status = await callLink(call, link);
     await tick();
     focusInput();
   }

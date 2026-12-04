@@ -1475,3 +1475,27 @@ describe("login expired", () => {
     expect(target.querySelector("dialog")).toBeNull();
   });
 });
+
+describe("output links", () => {
+  it("sends a call for a clicked link in the output", async () => {
+    const connection = makeConnection();
+    render(connection);
+    last().hello();
+    last().receive({
+      type: "output",
+      spans: [
+        { text: "go", fg: null, bg: null, bold: false, link: { command: "demo.go", args: "x" } },
+      ],
+      prompt: false,
+      record: "r1",
+    });
+    vi.advanceTimersByTime(20);
+    flushSync();
+    target.querySelector<HTMLButtonElement>("button.link")?.click();
+    await tick();
+    expect(last().sent.find((m) => m["type"] === "call")).toMatchObject({
+      command: "demo.go",
+      args: "x",
+    });
+  });
+});

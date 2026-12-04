@@ -232,6 +232,9 @@ The hello's optional `topic_hints` is read by `protocol/hints.ts` (`parseTopicHi
 only the well-formed keys of each topic's hints and never rejects the hello: a bad hint costs the
 hint, not the connection. `schema.test.ts` checks `HINT_KEYS` against the schema's `providerHints`.
 
+An output span may carry a `link` (`$defs/outputSpan`, `$defs/link`, core ADR-0030); `schema.test.ts`
+checks `OUTPUT_SPAN_KEYS` and `LINK_KEYS` in `types.ts` against them.
+
 To re-vendor: copy [core's schema](https://github.com/endavis/bastproxy/blob/main/src/bastproxy/plugins/core/web/schema/socket-v1.schema.json)
 over the copy, update `commit` and `sha256` in the source file, then update `types.ts` until the schema tests
 pass.
@@ -257,7 +260,7 @@ the proxy's replay of recent output, then live output.
 
 | File (`src/lib/terminal/`) | Holds |
 | :--- | :--- |
-| `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom (kept by a follow-up scroll a frame later and a `ResizeObserver`), a "Jump to newest" button after the reader scrolls up, and the character-grid measurement |
+| `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom (kept by a follow-up scroll a frame later and a `ResizeObserver`), a "Jump to newest" button after the reader scrolls up, the character-grid measurement and the clickable links (see Output links below) |
 | `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
 | `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
 | `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth |
@@ -306,6 +309,24 @@ the proxy's replay of recent output, then live output.
 - **Window size.** The client sends `cols` and `rows` when the status becomes `open` and when the
   window resizes, measured from a hidden 10-character span in the output font. A size equal to the last
   one sent is not sent again; the record clears when the status leaves `open`, so a reconnect sends it.
+
+### Output links
+
+A span of proxy output may carry a `link` (`command` and optional `args`). `OutputPanel` renders such
+a span as `<button type="button" class="link">` and a plain span as before. A link is checked with
+`parseLink` (`view/model.ts`): a malformed one (not an object, no or an empty `command`) costs only the
+link, and the text shows as a plain span. A click, or Enter or Space on the focused button, runs
+`callLink` (`view/links.ts`), the call path shared with view links and view menu items: it calls
+`connection.call(command, args)` once, so session permissions apply. `App` passes the connection's
+`call` as the panel's `call` prop. The result shows in a `role="status"` line named "Link result"
+below the output, present only once a link has run: the reply lines on success; on a `CallError` its
+reply lines, else its message. A view-only session is not disabled, so the proxy's own refusal shows
+there. Without a `call` it says "Links need a connection." Afterwards the focus returns to the input.
+
+A primary mouse press on a link calls `preventDefault()` and clears the selection, so a drag that
+starts on a link selects no text and the link does not take the focus. CSS `user-select: none` is not
+used: it would drop the link text from a copied range. Replayed lines keep their links, since
+`connection.ts` passes spans through.
 
 ## Data windows
 
@@ -566,7 +587,8 @@ and that no `pageerror` or console error (including a CSP violation) occurs.
 `e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on these states, with the two Layouts ones listed above added: connected with output and a
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
-a data window open, a data window with Font and Type open and a hinted data window open.
+a data window open, a data window with Font and Type open, a hinted data window open and an output link with its result shown.
+`e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal and a replayed link.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows

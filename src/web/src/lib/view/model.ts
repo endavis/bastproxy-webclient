@@ -133,7 +133,8 @@ function palette(value: unknown): number | null {
     : null;
 }
 
-function parseLink(value: unknown): ViewLink | undefined {
+/** The link of a span or menu item, or undefined when it is not a usable one. */
+export function parseLink(value: unknown): ViewLink | undefined {
   if (!isRecord(value)) return undefined;
   const command = value["command"];
   if (typeof command !== "string" || command === "") return undefined;
