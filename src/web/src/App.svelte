@@ -4,6 +4,7 @@
   import type { Connection, ConnectionState } from "./lib/protocol";
   import type { OutputLine } from "./lib/protocol/types";
   import AboutDialog from "./lib/menu/AboutDialog.svelte";
+  import LoginExpiredDialog from "./lib/terminal/LoginExpiredDialog.svelte";
   import Menu from "./lib/menu/Menu.svelte";
   import { proxyLinks } from "./lib/menu/proxyLinks";
   import { tick, untrack } from "svelte";
@@ -23,7 +24,7 @@
     type LayoutWindows,
   } from "./lib/layouts/layouts";
   import { layoutMenuItems } from "./lib/layouts/menu";
-  import { RequestError } from "./lib/protocol";
+  import { loginUrl, RequestError } from "./lib/protocol";
 
   import { focusInput } from "./lib/terminal/focus";
   import InputLine from "./lib/terminal/InputLine.svelte";
@@ -49,6 +50,8 @@
   let size: GridSize | null = $state(null);
   let sent: GridSize | null = null;
   let aboutOpen = $state(false);
+  let loginExpiredOpen = $state(false);
+  const loginHref = loginUrl(window.location);
   let help: Menu | undefined = $state();
   let windowMenu: Menu | undefined = $state();
 
@@ -453,8 +456,10 @@
   $effect(() => {
     const stops = [
       connection.state.subscribe((value) => {
+        const entering = value.status === "login-expired" && connState?.status !== "login-expired";
         connState = value;
         if (value.status === "open") helloSeen = true;
+        if (entering) loginExpiredOpen = true;
       }),
       connection.lines.subscribe((value) => {
         lines = value;
@@ -505,7 +510,7 @@
     viewOnly={connState?.viewOnly ?? false}
   />
   {#if connState}
-    <StatusBar state={connState} {helloSeen} />
+    <StatusBar state={connState} {helloSeen} {loginHref} />
   {/if}
   {#if openTopics.length > 0}
     <div class="windows">
@@ -575,6 +580,14 @@
         void submitLayoutDialog(name);
       }}
       onclose={closeLayoutDialog}
+    />
+  {/if}
+  {#if loginExpiredOpen}
+    <LoginExpiredDialog
+      href={loginHref}
+      onclose={() => {
+        loginExpiredOpen = false;
+      }}
     />
   {/if}
   {#if aboutOpen}

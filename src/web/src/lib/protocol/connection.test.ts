@@ -1025,3 +1025,124 @@ describe("requests", () => {
     }).not.toThrow();
   });
 });
+
+describe("session check", () => {
+  type Check = () => Promise<"expired" | "valid" | "unknown">;
+
+  function checked(check: Check): Connection {
+    const conn = createConnection({
+      url: "ws://proxy/ws",
+      createSocket: (url) => new MockSocket(url),
+      checkSession: check,
+    });
+    conn.connect();
+    return conn;
+  }
+
+  async function settle(): Promise<void> {
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  it("stops reconnecting when the session is expired, and keeps the last close", async () => {
+    const check = vi.fn<Check>(() => Promise.resolve("expired"));
+    const conn = checked(check);
+    last().serverClose(1006);
+    await settle();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(get(conn.state)).toMatchObject({
+      status: "login-expired",
+      retryInMs: null,
+      message: "Your login has expired.",
+    });
+    expect(get(conn.state).lastClose?.code).toBe(1006);
+    vi.advanceTimersByTime(120000);
+    expect(MockSocket.all).toHaveLength(1);
+  });
+
+  it.each(["valid", "unknown"] as const)(
+    "keeps reconnecting when the check says %s",
+    async (answer) => {
+      const conn = checked(() => Promise.resolve(answer));
+      last().serverClose(1006);
+      await settle();
+      expect(get(conn.state).status).toBe("reconnecting");
+      vi.advanceTimersByTime(500);
+      expect(MockSocket.all).toHaveLength(2);
+    },
+  );
+
+  it("keeps reconnecting when the check rejects", async () => {
+    const conn = checked(() => Promise.reject(new Error("boom")));
+    last().serverClose(1006);
+    await settle();
+    expect(get(conn.state).status).toBe("reconnecting");
+  });
+
+  it("makes no check for a close after a hello", async () => {
+    const check = vi.fn<Check>(() => Promise.resolve("expired"));
+    const conn = checked(check);
+    last().hello();
+    last().serverClose(1006);
+    await settle();
+    expect(check).not.toHaveBeenCalled();
+    expect(get(conn.state).status).toBe("reconnecting");
+  });
+
+  it("makes no check for close 4001", async () => {
+    const check = vi.fn<Check>(() => Promise.resolve("expired"));
+    const conn = checked(check);
+    last().serverClose(4001);
+    await settle();
+    expect(check).not.toHaveBeenCalled();
+    expect(get(conn.state).status).toBe("session-ended");
+  });
+
+  it("makes no check without the option", () => {
+    const conn = make();
+    conn.connect();
+    last().serverClose(1006);
+    expect(get(conn.state).status).toBe("reconnecting");
+  });
+
+  it("ignores a result that arrives after a hello", async () => {
+    let resolve: (value: "expired") => void = () => undefined;
+    const conn = checked(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    last().serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().hello();
+    resolve("expired");
+    await settle();
+    expect(get(conn.state).status).toBe("open");
+  });
+
+  it("ignores a result that arrives after close()", async () => {
+    let resolve: (value: "expired") => void = () => undefined;
+    const conn = checked(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    last().serverClose(1006);
+    conn.close();
+    resolve("expired");
+    await settle();
+    expect(get(conn.state).status).toBe("closed");
+  });
+
+  it("does not start a second check while one is in flight", async () => {
+    const check = vi.fn<Check>(() => new Promise(() => undefined));
+    checked(check);
+    last().serverClose(1006);
+    vi.advanceTimersByTime(500);
+    last().serverClose(1006);
+    await settle();
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+});

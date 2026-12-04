@@ -84,3 +84,31 @@ describe("StatusBar", () => {
     expect(target.querySelector(".status")?.hasAttribute("title")).toBe(false);
   });
 });
+
+describe("StatusBar login expired", () => {
+  function renderExpired(loginHref?: string): void {
+    const state: ConnectionState = {
+      status: "login-expired",
+      message: "Your login has expired.",
+      proxy: null,
+      topics: [],
+      topicHints: {},
+      retryInMs: null,
+      viewOnly: false,
+      lastClose: null,
+    };
+    app = mount(StatusBar, { target, props: { state, helloSeen: false, loginHref } });
+    flushSync();
+  }
+
+  it("says the login expired and links to the login page", () => {
+    renderExpired("/login?next=/webclient/");
+    expect(target.textContent).toContain("Login expired");
+    expect(target.querySelector("a")?.getAttribute("href")).toBe("/login?next=/webclient/");
+  });
+
+  it("shows no link without an address", () => {
+    renderExpired();
+    expect(target.querySelector("a")).toBeNull();
+  });
+});
