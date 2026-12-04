@@ -51,7 +51,10 @@
   {/if}
   {#if needsLogin}
     <span class="login">
-      Not logged in? Run <code>#bp.core.web.login</code> in the proxy and open the link it replies with.
+      Not logged in?
+      {#if loginHref !== undefined}
+        <a href={loginHref}>Log in</a>
+      {/if}
     </span>
   {/if}
 </div>
@@ -63,5 +66,8 @@
     gap: 0.25rem 1rem;
     padding: 0.25rem 0.5rem;
     font-size: 0.85rem;
+  }
+  a {
+    color: #8ab4ff;
   }
 </style>

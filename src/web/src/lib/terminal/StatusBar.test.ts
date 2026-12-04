@@ -7,7 +7,11 @@ import StatusBar from "./StatusBar.svelte";
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
 
-function render(change: Partial<ConnectionState>, helloSeen = false): string {
+function render(
+  change: Partial<ConnectionState>,
+  helloSeen = false,
+  loginHref: string | null = "/login?next=/webclient/",
+): string {
   const state: ConnectionState = {
     status: "connecting",
     message: null,
@@ -19,7 +23,10 @@ function render(change: Partial<ConnectionState>, helloSeen = false): string {
     lastClose: null,
     ...change,
   };
-  app = mount(StatusBar, { target, props: { state, helloSeen } });
+  app = mount(StatusBar, {
+    target,
+    props: { state, helloSeen, loginHref: loginHref ?? undefined },
+  });
   flushSync();
   return target.textContent ?? "";
 }
@@ -54,19 +61,32 @@ describe("StatusBar", () => {
   });
 
   it("shows the login notice when the session ended", () => {
-    expect(render({ status: "session-ended" }, true)).toContain("#bp.core.web.login");
+    expect(render({ status: "session-ended" }, true)).toContain("Not logged in?");
+    expect(target.querySelector(".login a")?.getAttribute("href")).toBe("/login?next=/webclient/");
   });
 
   it("shows the login notice when reconnecting before any hello", () => {
-    expect(render({ status: "reconnecting" }, false)).toContain("#bp.core.web.login");
+    expect(render({ status: "reconnecting" }, false)).toContain("Not logged in?");
+    expect(target.querySelector(".login a")?.textContent).toBe("Log in");
   });
 
   it("shows no login notice when reconnecting after a hello", () => {
-    expect(render({ status: "reconnecting" }, true)).not.toContain("#bp.core.web.login");
+    expect(render({ status: "reconnecting" }, true)).not.toContain("Not logged in?");
   });
 
   it("shows no login notice while open", () => {
-    expect(render({ status: "open" }, true)).not.toContain("#bp.core.web.login");
+    expect(render({ status: "open" }, true)).not.toContain("Not logged in?");
+  });
+
+  it("shows no link and no command when there is no login href", () => {
+    const text = render({ status: "session-ended" }, true, null);
+    expect(text).toContain("Not logged in?");
+    expect(target.querySelector(".login a")).toBeNull();
+    expect(text).not.toContain("#bp.core.web.login");
+  });
+
+  it("no longer tells the visitor to run a proxy command", () => {
+    expect(render({ status: "session-ended" }, true)).not.toContain("#bp.core.web.login");
   });
 
   it("has a tooltip from the last close", () => {
