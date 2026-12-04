@@ -523,6 +523,7 @@ The Svelte web app under `src/web/` has one task per check. Each wraps an npm sc
 | `web_zip` | none; zips `src/web/dist/` to `dist/bastproxy-webclient-<version>.zip` (`--version` overrides the installed package version); runs `web_build` first | none |
 | `web_e2e` | `e2e` (Playwright in Chromium, against `vite preview` of `dist/`); runs `web_build` first; part of `check`; fails naming `web_browsers` when Chromium is missing | none |
 | `web_browsers` | `browsers` (`playwright install chromium`); manual, not part of `check` | none |
+| `web_integration` | `e2e:integration` (Playwright in Chromium, against a real bastproxy started from `BASTPROXY_CORE_DIR` on a throwaway profile); runs `web_build` first; POSIX only; manual, not part of `check`; see [Integration test against a real proxy](web-client.md#integration-test-against-a-real-proxy) | none |
 
 Every `web_*` task runs npm with the Node from `web_node` first on `PATH`, for that task only. A
 failed download or a checksum mismatch fails the task; there is no fallback to a system Node. See

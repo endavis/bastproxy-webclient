@@ -624,3 +624,51 @@ libraries it needs (on Linux, install those with your package manager, or in CI 
 downloads silently. Without Chromium `web_e2e` fails with a message naming `uv run doit web_browsers`
 (`e2e/global-setup.ts`); it never skips. Playwright's output goes to `src/web/test-results/`, which
 `doit cleanup` removes.
+
+## Integration test against a real proxy
+
+The mocked suite above answers every frame itself, so a change in the proxy that breaks the
+client passes it. `uv run doit web_integration` runs the built app against a real bastproxy:
+
+```bash
+BASTPROXY_CORE_DIR=/path/to/bastproxy uv run doit web_integration
+```
+
+`BASTPROXY_CORE_DIR` is a checkout of `endavis/bastproxy`; the task fails naming the variable when
+it is unset or holds no `src/bastproxy`. The task builds the app, then:
+
+1. makes a throwaway profile under `tmp/web-integration-*` (the proxy's `BASTPROXY_HOME`) with
+   the web server on a free loopback port, `src/web/dist` as its `clientdir`, no persisted sessions,
+   two random passwords (the proxy password and the view password) and the fixture plugin;
+2. runs `uv sync --no-dev` for the checkout, then starts `bastproxy` from it with no MUD, on free
+   ports (never 9998 or 9999), and waits for `/login` to answer;
+3. runs `npm run e2e:integration` (`playwright.integration.config.ts`, the specs in
+   `src/web/e2e-integration/`), with the URL and passwords in the environment, never printed;
+4. always stops the proxy (SIGTERM to its process group, SIGKILL after 15 s) and deletes the profile.
+
+It is POSIX only, because it stops the proxy by killing its process group, and it is not part of
+`check`: it needs a bastproxy checkout and Chromium (`uv run doit web_browsers`). Use `127.0.0.1`,
+not `localhost`: the proxy checks the `Origin` of a login.
+
+The specs log in through the real login form (`e2e-integration/proxy.ts`) and cover:
+
+- `output-links.spec.ts`: `#bp.test.cookbook.links` prints a line with a link, and a click runs
+  `test.cookbook.greet` and shows "Hello, Ann!" (it fails when a proxy change drops the link);
+- `view-menu.spec.ts`: the window menu of a view from the fixture plugin
+  (`e2e-integration/proxy-plugins/bpwce2e`, which the task copies into the profile's `plugins/`)
+  has a checked item and an item that runs a command;
+- `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
+  its link logs in again;
+- `hello.spec.ts`: a full session can send and About shows the proxy's version; a view-only
+  session (view password) shows its notice, cannot send, and a menu item is refused.
+
+To add a scenario, add a spec to `e2e-integration/` that calls `login(page, PASSWORD)` (or
+`VIEW_PASSWORD`). If it needs a proxy feature the bundled plugins lack, add it to the fixture
+plugin, which follows the plugin cookbook of the proxy. Assert what the real proxy sends, not
+what you expect it to say.
+
+CI runs it in the `integration` job against `main` of `endavis/bastproxy`, not a pinned release:
+the point is to catch a proxy change that breaks this client before the next release does. A red
+job on a change that did not touch the client means `main` of the proxy changed; fix the client or
+the proxy, whichever is wrong. The mocked suite stays as it is: it is fast, runs in `check`, and
+covers states a real proxy cannot be made to show on demand.

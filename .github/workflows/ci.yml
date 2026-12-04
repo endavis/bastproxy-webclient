@@ -470,9 +470,99 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run doit web_e2e
 
+  # Runs the web app against a real bastproxy (main of endavis/bastproxy) on a throwaway profile
+  # (#101). Not in `check`: it needs that checkout and Chromium.
+  integration:
+    needs: setup
+    if: ${{ needs.setup.outputs.matrix != '{"include":[]}' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # uv builds .venv from .python-version unless told otherwise (#1261).
+      UV_PYTHON: ${{ needs.setup.outputs.newest }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The proxy under test. It follows main, so a core change that breaks the client shows here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: endavis/bastproxy
+          ref: main
+          path: tmp/bastproxy-core
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.setup.outputs.newest }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - id: setup-uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "latest"
+          enable-cache: true
+          cache-dependency-glob: |
+            uv.lock
+            tmp/bastproxy-core/uv.lock
+
+      # Logs whether the uv cache was restored, so a slow install can be told from a cold cache
+      # (#1329). No `uv run` here: the Python check below must be the first one.
+      - name: Log the uv cache result
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.setup-uv.outputs.cache-hit }}
+        run: 'echo "uv cache hit: ${CACHE_HIT:-unknown}"'
+
+      - name: Install dependencies
+        id: install
+        run: uv sync --all-extras --dev
+
+      # Fails the job when uv runs another Python than the one requested
+      # above (#1261). Assumes the requested version is in X.Y form.
+      - name: Check the Python version
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: >-
+          uv run python -c 'import os, sys;
+          v = "%d.%d" % sys.version_info[:2];
+          want = os.environ["UV_PYTHON"];
+          print("uv runs Python " + v + ", requested " + want);
+          sys.exit(0 if v == want else 1)'
+
+      - name: Install web dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run doit web_install
+
+      - name: Install Chromium
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: src/web
+        run: npx --no playwright install --with-deps chromium
+
+      - name: Run the integration test against a real proxy
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          BASTPROXY_CORE_DIR: ${{ github.workspace }}/tmp/bastproxy-core
+        run: uv run doit web_integration
+
+      - name: Upload the integration test traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-test-results
+          path: src/web/test-results/integration
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+
   ci-complete:
     if: always()
-    needs: [setup, test, coverage, lint, docs]
+    needs: [setup, test, coverage, lint, docs, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -483,12 +573,14 @@ jobs:
           coverage_result="${{ needs.coverage.result }}"
           lint_result="${{ needs.lint.result }}"
           docs_result="${{ needs.docs.result }}"
+          integration_result="${{ needs.integration.result }}"
 
           echo "Setup result: $setup_result"
           echo "Test result: $test_result"
           echo "Coverage result: $coverage_result"
           echo "Lint result: $lint_result"
           echo "Docs result: $docs_result"
+          echo "Integration result: $integration_result"
 
           # Setup must succeed
           if [[ "$setup_result" != "success" ]]; then
@@ -517,6 +609,12 @@ jobs:
           # Docs must succeed or be skipped (skipped = no middle versions)
           if [[ "$docs_result" != "success" && "$docs_result" != "skipped" ]]; then
             echo "Docs job failed"
+            exit 1
+          fi
+
+          # Integration must succeed or be skipped (skipped = no middle versions)
+          if [[ "$integration_result" != "success" && "$integration_result" != "skipped" ]]; then
+            echo "Integration job failed"
             exit 1
           fi
 
