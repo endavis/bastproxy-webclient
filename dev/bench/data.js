@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796314658787,
+  "lastUpdate": 1796369972429,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2419,6 +2419,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2432043077278703e-7",
             "extra": "mean: 1.6217753302867366 usec\nrounds: 64338"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "112d92f06e384667486af1905cc7d05de9364dd8",
+          "message": "feat: save and load named window layouts (merges PR #90, addresses #49)\n\n* feat: save and load named window layouts\n\nAdd a Layouts submenu to the Window menu backed by the proxy's\nplugins.web.layouts store. The client gains a request/response\nchannel, re-vendors the socket schema, and captures and applies the\nexisting window records. A browser with no saved window state loads\nthe default layout at startup. View-only sessions see only Load, and\nthe submenu is hidden when the plugin is not loaded.\n\nAddresses #49\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: read view-only from hello instead of probing with a save request\n\nCore now sends a required view_only boolean in hello\n(endavis/bastproxy#956). The client re-vendors the socket schema from\ncore 42e2278c, adds view_only to HelloMessage and the parser, and keeps\nit on the connection state. The layouts menu takes view-only from there.\nWhether the layouts plugin is present is now checked with a\nweb.layouts.list request, so the client never sends a write request as a\nprobe.\n\nWith the owner's approval, the hello fixtures in App.test.ts,\nconnection.test.ts, types.test.ts and e2e/smoke.spec.ts gain\nview_only: false. As a result, this client refuses a proxy older than\n#956.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T07:38:53Z",
+          "tree_id": "f0e44b696e94f07e35ff097fb8c46a1beb47d598",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/112d92f06e384667486af1905cc7d05de9364dd8"
+        },
+        "date": 1796369972061,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 16390574.087600997,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9947670533361782e-8",
+            "extra": "mean: 61.010675688075594 nsec\nrounds: 167533"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 15915119.673802622,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4227742578206177e-8",
+            "extra": "mean: 62.83333210783634 nsec\nrounds: 165865"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11903077.549790755,
+            "unit": "iter/sec",
+            "range": "stddev: 2.985588674421686e-8",
+            "extra": "mean: 84.01188649044624 nsec\nrounds: 120149"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4464968.589548961,
+            "unit": "iter/sec",
+            "range": "stddev: 8.177650328862275e-8",
+            "extra": "mean: 223.9657412911425 nsec\nrounds: 49090"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 866764.4355597709,
+            "unit": "iter/sec",
+            "range": "stddev: 2.21739426788006e-7",
+            "extra": "mean: 1.1537160028424371 usec\nrounds: 90359"
           }
         ]
       }
