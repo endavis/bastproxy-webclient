@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796391970552,
+  "lastUpdate": 1796393249641,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2537,6 +2537,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.905817167307371e-7",
             "extra": "mean: 2.155109690420879 usec\nrounds: 47645"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f0fa030c3d5909f1522b8e159c3fd391f62536f1",
+          "message": "fix: return focus to the input line after a pointer click on a window tab (merges PR #92, addresses #58)\n\nA mouse click on a window tab left the focus on the tab button, so typed\ntext went nowhere. The tab click now calls focusInput() like the menu,\nshade and close buttons. Only a pointer click does so (event.detail > 0);\na keyboard-generated click (detail 0) and arrow-key navigation keep the\nfocus on the tabs. focusInput() still declines while text is selected.\n\nAddresses #58\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T14:06:47Z",
+          "tree_id": "ebfc8d91327d1a50a3b560355cc4cf342cd130d3",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/f0fa030c3d5909f1522b8e159c3fd391f62536f1"
+        },
+        "date": 1796393249028,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12764762.966102483,
+            "unit": "iter/sec",
+            "range": "stddev: 9.599986090300322e-9",
+            "extra": "mean: 78.34066348553075 nsec\nrounds: 133281"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13028689.223490532,
+            "unit": "iter/sec",
+            "range": "stddev: 8.737616598883189e-9",
+            "extra": "mean: 76.75369201354614 nsec\nrounds: 136519"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9634868.588267412,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0933387869813713e-8",
+            "extra": "mean: 103.78968751247129 nsec\nrounds: 99652"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3428596.8355367454,
+            "unit": "iter/sec",
+            "range": "stddev: 3.998406362250584e-8",
+            "extra": "mean: 291.66450532625845 nsec\nrounds: 192530"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 773937.7970086432,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3768940416487276e-7",
+            "extra": "mean: 1.292093503980698 usec\nrounds: 83251"
           }
         ]
       }
