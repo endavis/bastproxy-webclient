@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796418767987,
+  "lastUpdate": 1796421464614,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2891,6 +2891,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.372115733721441e-7",
             "extra": "mean: 1.7016657492990044 usec\nrounds: 61444"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "180e593afc3930a77af5d347ef7b61e674761a16",
+          "message": "feat: run an integration Playwright suite against a real proxy on a throwaway profile (merges PR #104, addresses #101)\n\n* feat: run an integration Playwright suite against a real proxy\n\nAdd `doit web_integration`, which starts core from BASTPROXY_CORE_DIR on a\nthrowaway profile (temporary BASTPROXY_HOME under tmp/, generated passwords,\nfree ports, no MUD), serves the built client through it and runs a separate\nPlaywright project in src/web/e2e-integration/ through the real login page and\nsocket. Scenarios: command output link, view window menu, expired session,\nhello and a view-only session. Teardown always stops the proxy and deletes the\nprofile. A new CI job runs the suite against endavis/bastproxy main. The\nmocked e2e suite is unchanged.\n\nAddresses #101\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* fix: keep the integration suite off the core checkout and inside the bandit guards\n\nRun core from a throwaway environment: UV_PROJECT_ENVIRONMENT points into the\nprofile (deleted at teardown) for both uv commands, which also use --frozen, and\nPYTHONDONTWRITEBYTECODE is set, so the core checkout's .venv, lock file and tree\nare never changed. A test checks the environment of both commands.\n\nStore the fixture plugin as *.py.tmpl, so no tracked Python file sits under\nsrc/web, which [tool.bandit] excludes, and drop the suffix when the task copies\nit into the profile. Remove the nosec comments for B603 and B607, which\n[tool.bandit] already skips, and the one in a test file bandit never reads.\n\nAddresses #101\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T21:57:02Z",
+          "tree_id": "520610b9108868a153b303e414e48057a761ec97",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/180e593afc3930a77af5d347ef7b61e674761a16"
+        },
+        "date": 1796421464159,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12522522.569789046,
+            "unit": "iter/sec",
+            "range": "stddev: 9.445422496762419e-9",
+            "extra": "mean: 79.85611480649509 nsec\nrounds: 131996"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12923685.820832739,
+            "unit": "iter/sec",
+            "range": "stddev: 9.109604586277204e-9",
+            "extra": "mean: 77.37730658756952 nsec\nrounds: 136277"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9624139.873140931,
+            "unit": "iter/sec",
+            "range": "stddev: 1.100302760958287e-8",
+            "extra": "mean: 103.90538927959703 nsec\nrounds: 100121"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3454430.8425743678,
+            "unit": "iter/sec",
+            "range": "stddev: 4.434966004669375e-8",
+            "extra": "mean: 289.48328844087195 nsec\nrounds: 194251"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 767761.8814732395,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4942707343319828e-7",
+            "extra": "mean: 1.3024871696952764 usec\nrounds: 83599"
           }
         ]
       }
