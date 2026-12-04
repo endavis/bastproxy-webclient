@@ -32,6 +32,7 @@ test("axe finds nothing when the visitor is not logged in", async ({ page }) => 
   });
   await page.goto("/");
   await expect(page.getByText("Not logged in?")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 

@@ -72,6 +72,7 @@ const states: Record<string, (page: Page) => Promise<void>> = {
     });
     await page.goto("/");
     await expect(page.getByText("Not logged in?")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
   },
 };
 

@@ -186,20 +186,22 @@ describe("App", () => {
     render(makeConnection());
     last().hello();
     last().serverClose(4001);
-    expect(target.textContent).toContain("#bp.core.web.login");
+    expect(target.textContent).toContain("Not logged in?");
+    expect(target.querySelector(".status .login a")?.getAttribute("href")).toBe("/login?next=/");
   });
 
   it("shows the login notice when the socket closes before any hello", () => {
     render(makeConnection());
     last().serverClose(1006);
-    expect(target.textContent).toContain("#bp.core.web.login");
+    expect(target.textContent).toContain("Not logged in?");
+    expect(target.querySelector(".status .login a")?.getAttribute("href")).toBe("/login?next=/");
   });
 
   it("shows no login notice when reconnecting after a hello", () => {
     render(makeConnection());
     last().hello();
     last().serverClose(1006);
-    expect(target.textContent).not.toContain("#bp.core.web.login");
+    expect(target.textContent).not.toContain("Not logged in?");
   });
 
   it("returns focus to the input when the connection opens again", () => {
