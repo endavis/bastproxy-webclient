@@ -5,6 +5,7 @@
   import type { ProviderHints } from "../protocol/hints";
   import type { TopicState } from "../protocol/stores";
   import type { Reply } from "../protocol/types";
+  import type { MenuItem } from "../menu/items";
   import { focusInput } from "../terminal/focus";
   import { parseView } from "../view/model";
   import ViewRenderer from "../view/ViewRenderer.svelte";
@@ -67,6 +68,7 @@
     onremoved: () => void;
   } = $props();
 
+  let renderer: ViewRenderer | undefined = $state();
   let topicState = $state<TopicState>({ status: "pending" } as TopicState);
 
   // A value that declares itself a view is rendered as one, whatever the topic's hints say.
@@ -111,6 +113,22 @@
       : [],
   );
 
+  // The view's own menu items, after every built-in one. A click runs through the renderer, so it
+  // shares the link call path: the status line, a view-only refusal and the focus return.
+  const trailing = $derived<MenuItem[]>(
+    (view?.menu ?? []).map((item) => ({
+      label: item.label,
+      ...(item.checked === undefined ? {} : { checked: item.checked }),
+      select: () => {
+        void renderer?.runLink(
+          item.args === undefined
+            ? { command: item.command }
+            : { command: item.command, args: item.args },
+        );
+      },
+    })),
+  );
+
   // The menu is still in the DOM until the next tick; focusInput refuses while it is.
   async function toggleAuto(): Promise<void> {
     ontoggleauto();
@@ -134,6 +152,7 @@
   {onraise}
   {onlower}
   {options}
+  {trailing}
   {onmove}
   {onshade}
   {ontab}
@@ -149,7 +168,7 @@
         <p class="note">Unavailable: {topicState.unavailable}</p>
       {:else}
         {#if view !== null}
-          <ViewRenderer {view} {tabs} {call} />
+          <ViewRenderer bind:this={renderer} {view} {tabs} {call} />
         {:else if hinted && hints !== null}
           <HintedView value={topicState.data} {hints} />
         {:else}

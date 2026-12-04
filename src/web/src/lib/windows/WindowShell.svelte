@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte";
 
+  import { appendUnique, type MenuItem } from "../menu/items";
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
   import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
@@ -36,6 +37,7 @@
     fontSize = undefined,
     layer = undefined,
     options = [],
+    trailing = [],
     onmove,
     onshade = () => undefined,
     onfont = undefined,
@@ -62,6 +64,8 @@
     layer?: number | undefined;
     /** Menu items after the shell's own Shade item. */
     options?: readonly Option[];
+    /** Menu items after every built-in one; an item whose label is already in the menu is dropped. */
+    trailing?: readonly MenuItem[];
     onmove: (rect: Rect) => void;
     onshade?: (shaded: boolean) => void;
     /** Called with the part of the font the user changed; without it the menu has no font items. */
@@ -269,7 +273,7 @@
     focusInput();
   }
 
-  const items = $derived([
+  const builtin = $derived([
     {
       label: shaded ? "Restore" : "Shade",
       select: () => {
@@ -316,6 +320,7 @@
           }),
         ]),
   ]);
+  const items = $derived(appendUnique(builtin, trailing));
 
   function choose(tab: string): void {
     saved = tab;

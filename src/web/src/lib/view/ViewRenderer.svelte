@@ -75,6 +75,11 @@
     scroller.scrollTop = Math.max(0, (scroller.scrollHeight - scroller.clientHeight) / 2);
   }
 
+  /** Runs a link's command as a call, as a click on a link does; a window menu item uses it. */
+  export function runLink(link: ViewLink): Promise<void> {
+    return run(link);
+  }
+
   function onlink(link: ViewLink): void {
     void run(link);
   }

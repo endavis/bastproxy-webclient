@@ -894,3 +894,64 @@ test("auto-size measures a centred block without clipping or scrolling it", asyn
   expect(block.width).toBeGreaterThan(300);
   expect(body.width - block.width).toBeLessThan(40);
 });
+
+const menuView = (checked: boolean): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Menu view",
+  body: [{ type: "text", lines: [gridLine("body text")] }],
+  menu: [
+    { label: "Auto mode", command: "demo:auto.toggle", checked },
+    { label: "Reset", command: "demo:reset", args: ["now"] },
+  ],
+});
+
+test("a view's menu items work from the keyboard, show the answer and follow the view", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: menuView(false) });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Menu view");
+  await expect(window).toContainText("body text");
+  const menu = window.getByRole("button", { name: "M: Menu for Menu view" });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(window.getByRole("menuitem", { name: "Shade" })).toBeFocused();
+  const auto = page.getByRole("menuitemcheckbox", { name: "Auto mode" });
+  await expect(auto).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("menuitem", { name: "Reset" })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Reset" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(auto).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  const sent = ofType(harness, "call")[0] ?? {};
+  expect(sent["command"]).toBe("demo:auto.toggle");
+  expect(sent["args"]).toBeUndefined();
+  harness.route().send(
+    JSON.stringify({
+      v: 1,
+      type: "result",
+      id: sent["id"],
+      ok: true,
+      reply: {
+        lines: [[{ text: "auto mode is on", fg: null, bg: null, bold: false }]],
+        data: null,
+      },
+    }),
+  );
+  await expect(window.getByRole("status")).toContainText("auto mode is on");
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  harness.route().send(update("test.alpha", menuView(true)));
+  await menu.click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Auto mode" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("menuitem", { name: "Reset" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(2);
+  expect(ofType(harness, "call")[1]).toMatchObject({ command: "demo:reset", args: ["now"] });
+  expect(harness.problems).toEqual([]);
+});

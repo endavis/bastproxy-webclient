@@ -24,11 +24,22 @@ export const SPAN_KEYS = [
   "format",
 ] as const;
 
+/** The keys of a view menu item; schema.test.ts checks them against the schema. */
+export const MENU_ITEM_KEYS = ["label", "command", "args", "checked"] as const;
+/** The most menu items a view may carry; schema.test.ts checks it against the schema. */
+export const MAX_MENU_ITEMS = 32;
+
 type Align = (typeof ALIGNS)[number];
 
 export interface ViewLink {
   command: string;
   args?: string | string[];
+}
+
+/** An item a view adds to its window's menu: a link, optionally shown as a toggle. */
+interface ViewMenuItem extends ViewLink {
+  label: string;
+  checked?: boolean;
 }
 
 export interface ViewSpan {
@@ -97,6 +108,8 @@ export interface View {
   body: ViewNode[];
   /** The body is centred as one block in the window's content area. */
   center?: boolean;
+  /** Items for the window's menu; an empty list means none. */
+  menu?: ViewMenuItem[];
 }
 
 type Fields = Record<string, unknown>;
@@ -130,6 +143,33 @@ function parseLink(value: unknown): ViewLink | undefined {
     return { command, args: [...(args as string[])] };
   }
   return { command };
+}
+
+function parseMenuItem(value: unknown): ViewMenuItem | null {
+  const label = isRecord(value) ? value["label"] : undefined;
+  const link = parseLink(value);
+  if (typeof label !== "string" || label === "" || label.includes("\n") || link === undefined) {
+    warn("skipped a menu item without a one-line label and a command");
+    return null;
+  }
+  const item: ViewMenuItem = { label, ...link };
+  const checked = (value as Fields)["checked"];
+  if (typeof checked === "boolean") item.checked = checked;
+  return item;
+}
+
+function parseMenu(value: unknown[]): ViewMenuItem[] {
+  const items: ViewMenuItem[] = [];
+  for (const entry of value) {
+    const item = parseMenuItem(entry);
+    if (item === null) continue;
+    if (items.length >= MAX_MENU_ITEMS) {
+      warn(`skipped menu items past the first ${String(MAX_MENU_ITEMS)}`);
+      break;
+    }
+    items.push(item);
+  }
+  return items;
 }
 
 function parseSpan(value: unknown): ViewSpan | null {
@@ -308,6 +348,7 @@ export function parseView(value: unknown): View | null {
   };
   if (typeof value["title"] === "string" && value["title"] !== "") view.title = value["title"];
   if (value["center"] === true) view.center = true;
+  if (Array.isArray(value["menu"])) view.menu = parseMenu(value["menu"] as unknown[]);
   return view;
 }
 

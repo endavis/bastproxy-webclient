@@ -2,7 +2,9 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { writable, type Writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CallError } from "../protocol/connection";
 import type { TopicState } from "../protocol/stores";
+import type { Reply } from "../protocol/types";
 import InputLine from "../terminal/InputLine.svelte";
 import DataWindow from "./DataWindow.svelte";
 
@@ -509,5 +511,163 @@ describe("DataWindow with a view", () => {
     expect(item?.getAttribute("aria-checked")).toBe("true");
     item?.click();
     expect(onautowidth).toHaveBeenCalledWith(false);
+  });
+});
+
+type Call = (command: string, args?: string | string[] | null) => Promise<Reply>;
+
+describe("DataWindow view menu items", () => {
+  const plain = (text: string): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [{ text, fg: null, bg: null, bold: false }] }],
+  });
+  const viewWith = (menu: unknown[] | undefined): Record<string, unknown> => ({
+    v: 1,
+    type: "view",
+    body: [plain("hello")],
+    ...(menu === undefined ? {} : { menu }),
+  });
+
+  function mountWindow(call?: Call, extra: Record<string, unknown> = {}): void {
+    app = mount(DataWindow, {
+      target,
+      props: {
+        ...extra,
+        topic: "test.alpha",
+        source: call === undefined ? { subscribe, unsubscribe } : { subscribe, unsubscribe, call },
+        rect,
+        onmove,
+        onclose,
+        onremoved,
+      },
+    });
+    flushSync();
+  }
+
+  function ready(data: unknown): void {
+    store.set({ status: "ready", data, unavailable: null });
+    flushSync();
+  }
+
+  async function items(): Promise<HTMLButtonElement[]> {
+    const button = target.querySelector<HTMLButtonElement>("button[aria-haspopup]");
+    if (button !== null && button.getAttribute("aria-expanded") !== "true") button.click();
+    await tick();
+    flushSync();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+  }
+
+  const names = (list: HTMLButtonElement[]): string[] =>
+    list.map((node) => node.textContent.trim());
+
+  it("lists the items after the built-in ones", async () => {
+    mountWindow(undefined, { hints: { title: "T", open_on_change: true }, onfont: vi.fn() });
+    ready(viewWith([{ label: "Mine", command: "demo:run" }]));
+    expect(names(await items())).toEqual(["Shade", "Auto open/hide", "Font", "Mine"]);
+  });
+
+  it("calls the command with its args when an item is chosen", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWindow(call);
+    ready(viewWith([{ label: "Mine", command: "demo:run", args: ["a", "b"] }]));
+    (await items()).find((node) => node.textContent.trim() === "Mine")?.click();
+    await tick();
+    expect(call).toHaveBeenCalledWith("demo:run", ["a", "b"]);
+  });
+
+  it("calls the command with no args for an item without them", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWindow(call);
+    ready(viewWith([{ label: "Mine", command: "demo:run" }]));
+    (await items()).find((node) => node.textContent.trim() === "Mine")?.click();
+    await tick();
+    expect(call).toHaveBeenCalledWith("demo:run", undefined);
+  });
+
+  it("shows a checked item as a checkbox with the view's state", async () => {
+    mountWindow();
+    ready(
+      viewWith([
+        { label: "On", command: "demo:on", checked: true },
+        { label: "Off", command: "demo:off", checked: false },
+        { label: "Plain", command: "demo:plain" },
+      ]),
+    );
+    const list = await items();
+    const find = (label: string): HTMLButtonElement | undefined =>
+      list.find((node) => node.textContent.trim() === label);
+    expect(find("On")?.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(find("On")?.getAttribute("aria-checked")).toBe("true");
+    expect(find("Off")?.getAttribute("aria-checked")).toBe("false");
+    expect(find("Plain")?.getAttribute("role")).toBe("menuitem");
+  });
+
+  it("replaces the items when a new view arrives", async () => {
+    mountWindow();
+    ready(viewWith([{ label: "First", command: "demo:a", checked: false }]));
+    expect(names(await items())).toEqual(["Shade", "First"]);
+    ready(
+      viewWith([
+        { label: "First", command: "demo:a", checked: true },
+        { label: "Second", command: "demo:b" },
+      ]),
+    );
+    await tick();
+    flushSync();
+    const list = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    expect(names(list)).toEqual(["Shade", "First", "Second"]);
+    expect(list[1]?.getAttribute("aria-checked")).toBe("true");
+    ready(viewWith([]));
+    await tick();
+    flushSync();
+    expect(names([...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')])).toEqual([
+      "Shade",
+    ]);
+  });
+
+  it("leaves the menu as it is for a view without a menu", async () => {
+    mountWindow();
+    ready(viewWith(undefined));
+    expect(names(await items())).toEqual(["Shade"]);
+  });
+
+  it("shows a view-only refusal in the status line", async () => {
+    const call = vi.fn<Call>().mockRejectedValue(new CallError("view_only", "this is view only"));
+    mountWindow(call);
+    ready(viewWith([{ label: "Mine", command: "demo:run" }]));
+    (await items()).find((node) => node.textContent.trim() === "Mine")?.click();
+    await vi.waitFor(() => {
+      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe("this is view only");
+    });
+  });
+
+  it("says a connection is needed when the source cannot call", async () => {
+    mountWindow();
+    ready(viewWith([{ label: "Mine", command: "demo:run" }]));
+    (await items()).find((node) => node.textContent.trim() === "Mine")?.click();
+    await vi.waitFor(() => {
+      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe(
+        "Links need a connection.",
+      );
+    });
+  });
+
+  it("returns focus to the input after an item runs", async () => {
+    const lineHost = document.createElement("div");
+    document.body.append(lineHost);
+    const line = mount(InputLine, {
+      target: lineHost,
+      props: { send: () => true, viewOnly: false },
+    });
+    flushSync();
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWindow(call);
+    ready(viewWith([{ label: "Mine", command: "demo:run" }]));
+    (await items()).find((node) => node.textContent.trim() === "Mine")?.click();
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(lineHost.querySelector("input"));
+    });
+    void unmount(line);
+    lineHost.remove();
   });
 });

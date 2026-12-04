@@ -237,12 +237,12 @@ over the copy, update `commit` and `sha256` in the source file, then update `typ
 pass.
 
 The view format (core ADR-0028) is vendored the same way: `view-v1.schema.json` and the example views
-`views/{text,table,tabs,header-footer,full}.json`, each with a `*.source.json` holding the core
+`views/{text,table,tabs,header-footer,full,countdown,menu}.json`, each with a `*.source.json` holding the core
 repository, path, full commit and sha256. `.prettierignore` skips the schema and the examples but not
 the `.source.json` files. `schema.test.ts` checks each file's sha256 and, with `BASTPROXY_CORE_DIR`
 set, its bytes against core. It also checks the renderer's constants in `view/model.ts`
-(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`) against the schema, so a new node type or span
-key in core fails `doit check` until the renderer knows it. To re-vendor, copy each file from the new
+(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`) against the schema, so a new node type, span
+key or menu item key in core fails `doit check` until the renderer knows it. To re-vendor, copy each file from the new
 core commit, update `commit` and `sha256` in its source file, then fix `view/model.ts` until the tests
 pass. The example views are also the renderer's test inputs.
 
@@ -332,12 +332,12 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `clock.ts` | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed |
 | `empty.ts` | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule |
 | `HintedView.svelte` | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView` |
-| `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, and renders a view with `ViewRenderer` |
+| `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, passes the view's `menu` items to it as `trailing`, and renders a view with `ViewRenderer` |
 
 | File (`src/lib/view/`) | Holds |
 | :--- | :--- |
-| `model.ts` | The view types, `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `viewSpanClass`, `windowTabs` and `applyWidth` |
-| `ViewRenderer.svelte` | Header, body and footer, the window tab declaration and the link status line |
+| `model.ts` | The view types (menu items included: `ViewMenuItem`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `viewSpanClass`, `windowTabs` and `applyWidth` |
+| `ViewRenderer.svelte` | Header, body and footer, the window tab declaration and the link status line; `runLink(link)` runs a link's call the way a click does, for the window menu's items |
 | `ViewNodes.svelte` | The recursive dispatcher over `text`, `table` and `tabs` nodes |
 | `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text or a link button, either with a countdown when the span has one) |
 | `ViewCountdown.svelte` | A span's countdown: the time left, ticking from the shared `clock`, then the span's text |
@@ -379,6 +379,11 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
     `CallError` its reply lines, else its message (for a view-only session, the proxy's own refusal
     text). Without a `call` it says "Links need a connection." Afterwards the focus returns to the
     input.
+  - **Menu.** A view's optional `menu` (at most 32 items of `label`, `command`, optional `args` and
+    `checked`) is not drawn in the body: `DataWindow` puts the items in the window's menu (see
+    Per-window menu). `parseView` keeps an item with a one-line label and a command, keeps `checked`
+    only when it is a boolean, skips the rest with a `console.warn`, and keeps the first 32. An empty
+    list means no items; a new view replaces the items.
 - **Provider hints.** The owner of a topic's data can send hints in the hello (core passes them on
   unread; the client names no topic or field). `title` is the window title, the **Window** menu label,
   the region's `aria-label` and the close button's label. With `fields`, `HintedView` shows those
@@ -406,7 +411,12 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   `onlower`; see Layering), then the checkable **Auto open/hide** (`menuitemcheckbox`), only for a topic with `open_on_change`. The
   choice is `autoOpen` in the topic's storage record, which `loadWindow` ignores when it is not a
   boolean. After the options comes the checkable **Auto-size** (`menuitemcheckbox`, checked when on; see Auto-size), only when the owner passes `onautowidth`. After it comes the **Font** group when the owner passes `onfont` (see Per-window
-  font). Picking an item returns the focus to the input once the menu has closed; Escape returns it
+  font). After every built-in item come the view's own `menu` items (the `trailing` prop of
+  `WindowShell`; no separator, since `Menu.svelte` has none). Labels are the menu's keys, so an item
+  whose label is already in the menu is dropped with a `console.warn` (`appendUnique` in
+  `menu/items.ts`). An item with `checked` is a `menuitemcheckbox` showing the view's state; a click
+  runs its `command` and `args` through `ViewRenderer.runLink`, so it shares the link call path, the
+  status line, a view-only session's refusal text and the focus return. Picking an item returns the focus to the input once the menu has closed; Escape returns it
   to the button. Further window options are more entries in the `options` list a `WindowShell` gets.
 - **Shading.** A **Shade** button between **Menu** and **Close** (`aria-label` "Shade <title>", "Restore
   <title>" when shaded; `aria-expanded`, not `aria-pressed`) and the menu item fold the window to its
@@ -573,7 +583,7 @@ with labelled fields, the input still focused and a countdown (`page.clock`), th
 and Auto off, set in the window menu, surviving a close and a reload. It also grows and shrinks an auto-sized window as rows come and go. It also shades a window (the body
 hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (Font, then Type or Size: the body's computed font changes, a reload keeps it, each **Default** clears its half). It opens the Font submenu in a window dragged to the bottom-right corner of a small viewport and checks every list stays inside it, and drives the Font group with the keyboard (Enter, Space and Right open it and it stays open; Left closes it). It also raises a window on click, sends one to the back from its menu, keeps the order after a reload and checks the menu bar popups stay above the windows.
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
-window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, and a shaded window. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
+window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, a shaded window, and a window menu holding a view's items. `windows.spec.ts` also opens that menu from the keyboard, runs an item with Enter, shows the answer and follows a new view's checked state. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
 
 `e2e/output-perf.spec.ts` replays 5000 lines, streams 300 coloured ones and asserts that all
 300 reach the DOM in at most one update and one scroll to the end per animation frame (it logs the frame

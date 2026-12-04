@@ -18,3 +18,24 @@ export type MenuItem = MenuAction | MenuGroup;
 export function isGroup(item: MenuItem): item is MenuGroup {
   return "items" in item;
 }
+
+/**
+ * The base items followed by the extra ones. Labels are the menu's keys, so an extra item whose
+ * label is already in the menu (or earlier in the extras) is dropped with a console warning.
+ */
+export function appendUnique(
+  base: readonly MenuItem[],
+  extra: readonly MenuItem[],
+): readonly MenuItem[] {
+  const seen = new Set(base.map((item) => item.label));
+  const kept: MenuItem[] = [];
+  for (const item of extra) {
+    if (seen.has(item.label)) {
+      console.warn(`menu: dropped an item whose label "${item.label}" is already in the menu`);
+      continue;
+    }
+    seen.add(item.label);
+    kept.push(item);
+  }
+  return [...base, ...kept];
+}
