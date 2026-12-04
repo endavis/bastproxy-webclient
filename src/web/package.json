@@ -17,6 +17,7 @@
     "test": "vitest run --coverage",
     "deadcode": "knip",
     "e2e": "playwright test",
+    "e2e:integration": "playwright test -c playwright.integration.config.ts",
     "browsers": "playwright install chromium",
     "licenses": "node scripts/check-licenses.mjs",
     "sbom": "cyclonedx-npm --output-format JSON --output-file ../../tmp/sbom-web.json --omit peer"
