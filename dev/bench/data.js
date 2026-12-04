@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796406076548,
+  "lastUpdate": 1796413444285,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2655,6 +2655,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.0366011469950337e-7",
             "extra": "mean: 2.1700734052594126 usec\nrounds: 47735"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9d2bd51d86fac5a2fce8a23646bac6fe2d773e16",
+          "message": "feat: show a view's menu items in its window menu (merges PR #98, addresses #96)\n\nA view's optional `menu` (endavis/bastproxy#958) adds items to the end of\nits window's \"M\" menu, after the built-in ones. A click runs the item's\ncommand and args through the same call path as a view link, so it has the\nsame status line and view-only refusal. `checked` items render as\ntoggles with the state taken from the view, and a new view replaces the\nitems. Items whose label is already in the menu are dropped with a warning.\n\nVendors core's updated view-v1 schema and the menu example.\n\nAddresses #96\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T19:43:25Z",
+          "tree_id": "109dbd159ea148c1a196d2dab61ed9a49ab1f31d",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/9d2bd51d86fac5a2fce8a23646bac6fe2d773e16"
+        },
+        "date": 1796413443858,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8067234.089236728,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1141046106733321e-8",
+            "extra": "mean: 123.95822272396882 nsec\nrounds: 83251"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8417539.529791122,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0696413261064984e-8",
+            "extra": "mean: 118.79956090028774 nsec\nrounds: 88021"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5226972.161484468,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5192115168165416e-8",
+            "extra": "mean: 191.31534837101535 nsec\nrounds: 54396"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2120326.5036855107,
+            "unit": "iter/sec",
+            "range": "stddev: 6.850029997460504e-8",
+            "extra": "mean: 471.62547761480084 nsec\nrounds: 198453"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 460950.48331343476,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8409754945666264e-7",
+            "extra": "mean: 2.1694304186682563 usec\nrounds: 47484"
           }
         ]
       }
