@@ -129,6 +129,6 @@ describe("StatusBar login expired", () => {
 
   it("shows no link without an address", () => {
     renderExpired();
-    expect(target.querySelector(".login a")).toBeNull();
+    expect(target.querySelector("a")).toBeNull();
   });
 });
