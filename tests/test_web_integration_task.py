@@ -15,6 +15,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -43,7 +44,9 @@ class TestWiring:
         assert scripts["e2e:integration"] == "playwright test -c playwright.integration.config.ts"
 
     def test_the_fixture_plugin_ships_in_the_repository(self) -> None:
-        assert (REPO_ROOT / wi.FIXTURE_PLUGINS / "menuview" / "plugin" / "_menuview.py").is_file()
+        assert (
+            REPO_ROOT / wi.FIXTURE_PLUGINS / "menuview" / "plugin" / "_menuview.py.tmpl"
+        ).is_file()
 
 
 class TestCoreDir:
@@ -115,6 +118,16 @@ class TestWriteProfile:
         assert values["clientdir"] == str(tmp_path / "dist")
         assert values["persistsessions"] is False
 
+    def test_template_suffix_is_dropped_when_the_plugin_is_copied(self, tmp_path: Path) -> None:
+        fixtures = _fixtures(tmp_path)
+        (fixtures / "menuview" / "_view.py.tmpl").write_text("X = 1\n", encoding="utf-8")
+        profile = tmp_path / "profile"
+        profile.mkdir()
+        wi._write_profile(profile, 4321, tmp_path / "dist", fixtures)
+        copied = profile / "plugins" / "bpwce2e" / "menuview"
+        assert (copied / "_view.py").read_text("utf-8") == "X = 1\n"
+        assert not (copied / "_view.py.tmpl").exists()
+
     def test_plugins_to_load(self, tmp_path: Path) -> None:
         profile, _, _ = self._write(tmp_path)
         text = (profile / "data/plugins/plugins.core.pluginm/settingvalues.txt").read_text("utf-8")
@@ -155,7 +168,53 @@ class TestProxyEnv:
             "BASTPROXY_HOME": "/y",
         }
         env = wi._proxy_env(tmp_path, base)
-        assert env == {_PATH_KEY: "/usr/bin", "BASTPROXY_HOME": str(tmp_path)}
+        assert env == {
+            _PATH_KEY: "/usr/bin",
+            "BASTPROXY_HOME": str(tmp_path),
+            "UV_PROJECT_ENVIRONMENT": str(tmp_path / "core-venv"),
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+
+    def test_an_inherited_project_environment_is_replaced(self, tmp_path: Path) -> None:
+        env = wi._proxy_env(tmp_path, {"UV_PROJECT_ENVIRONMENT": "/elsewhere/.venv"})
+        assert env["UV_PROJECT_ENVIRONMENT"] == str(tmp_path / "core-venv")
+
+
+class TestStartProxyLeavesCoreAlone:
+    """The core checkout, and its own .venv, must never be touched."""
+
+    def test_both_uv_commands_use_a_throwaway_environment(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        core = tmp_path / "core"
+        core.mkdir()
+        profile = tmp_path / "profile"
+        profile.mkdir()
+        calls: list[tuple[list[str], dict[str, str]]] = []
+
+        class Done:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+
+        def fake_run(command: list[str], **kwargs: object) -> Done:
+            calls.append((command, cast("dict[str, str]", kwargs["env"])))
+            return Done()
+
+        def fake_popen(command: list[str], **kwargs: object) -> object:
+            calls.append((command, cast("dict[str, str]", kwargs["env"])))
+            return object()
+
+        monkeypatch.setattr(wi.subprocess, "run", fake_run)
+        monkeypatch.setattr(wi.subprocess, "Popen", fake_popen)
+        wi._start_proxy(core, profile, 4000)
+
+        assert len(calls) == 2
+        for command, env in calls:
+            assert Path(env["UV_PROJECT_ENVIRONMENT"]) == profile / "core-venv"
+            assert Path(env["UV_PROJECT_ENVIRONMENT"]) != core / ".venv"
+            assert "--frozen" in command
+        assert "--no-sync" in calls[1][0]
 
 
 class FakeProcess:
@@ -376,7 +435,7 @@ class TestStopProxy:
         wi._stop_proxy(FakeProcess([None]))
 
     def test_a_real_group_is_stopped(self, tmp_path: Path) -> None:
-        process = subprocess.Popen(  # nosec B603  # runs the test interpreter with a fixed argument
+        process = subprocess.Popen(
             [sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True
         )
         wi._stop_proxy(process, timeout=10)

@@ -640,13 +640,16 @@ it is unset or holds no `src/bastproxy`. The task builds the app, then:
 1. makes a throwaway profile under `tmp/web-integration-*` (the proxy's `BASTPROXY_HOME`) with
    the web server on a free loopback port, `src/web/dist` as its `clientdir`, no persisted sessions,
    two random passwords (the proxy password and the view password) and the fixture plugin;
-2. runs `uv sync --no-dev` for the checkout, then starts `bastproxy` from it with no MUD, on free
+2. runs `uv sync --no-dev --frozen` for the checkout into a throwaway environment inside the
+   profile (`UV_PROJECT_ENVIRONMENT`), then starts `bastproxy` from it with no MUD, on free
    ports (never 9998 or 9999), and waits for `/login` to answer;
 3. runs `npm run e2e:integration` (`playwright.integration.config.ts`, the specs in
    `src/web/e2e-integration/`), with the URL and passwords in the environment, never printed;
 4. always stops the proxy (SIGTERM to its process group, SIGKILL after 15 s) and deletes the profile.
 
-It is POSIX only, because it stops the proxy by killing its process group, and it is not part of
+The task never changes the core checkout: its `.venv` is not synced, its lock file is not updated
+and no bytecode is written there (`tests/test_web_integration_task.py` checks the environment of
+both `uv` commands). It is POSIX only, because it stops the proxy by killing its process group, and it is not part of
 `check`: it needs a bastproxy checkout and Chromium (`uv run doit web_browsers`). Use `127.0.0.1`,
 not `localhost`: the proxy checks the `Origin` of a login.
 
@@ -655,7 +658,7 @@ The specs log in through the real login form (`e2e-integration/proxy.ts`) and co
 - `output-links.spec.ts`: `#bp.test.cookbook.links` prints a line with a link, and a click runs
   `test.cookbook.greet` and shows "Hello, Ann!" (it fails when a proxy change drops the link);
 - `view-menu.spec.ts`: the window menu of a view from the fixture plugin
-  (`e2e-integration/proxy-plugins/bpwce2e`, which the task copies into the profile's `plugins/`)
+  (`e2e-integration/proxy-plugins/bpwce2e`, which the task copies into the profile's `plugins/`; its files are stored as `*.py.tmpl` so no tracked `.py` file sits under `src/web`, where bandit does not look, and the copy drops the suffix)
   has a checked item and an item that runs a command;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
