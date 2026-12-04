@@ -535,3 +535,32 @@ describe("Menu submenus", () => {
     expect(host.querySelectorAll("[style]")).toHaveLength(0);
   });
 });
+
+describe("Menu onopen", () => {
+  let place: HTMLDivElement;
+  let mounted: ReturnType<typeof mount> | undefined;
+
+  beforeEach(() => {
+    place = document.createElement("div");
+    document.body.append(place);
+  });
+
+  afterEach(() => {
+    if (mounted) void unmount(mounted);
+    mounted = undefined;
+    place.remove();
+  });
+
+  it("is called each time the menu opens, not when it closes", async () => {
+    const onopen = vi.fn();
+    mounted = mount(Menu, { target: place, props: { label: "Help", items: [], onopen } });
+    flushSync();
+    const toggle = place.querySelector<HTMLButtonElement>("button[aria-haspopup]");
+    for (const expected of [1, 1, 2]) {
+      toggle?.click();
+      await tick();
+      flushSync();
+      expect(onopen).toHaveBeenCalledTimes(expected);
+    }
+  });
+});

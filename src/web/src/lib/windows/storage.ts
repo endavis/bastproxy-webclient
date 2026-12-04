@@ -38,42 +38,59 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+/** A window record from an untrusted value, or null when it lacks a field or has a wrong type. */
+export function parseWindowRecord(value: unknown): WindowRecord | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const { open, x, y, width, height } = record;
+  if (
+    typeof open !== "boolean" ||
+    !isFiniteNumber(x) ||
+    !isFiniteNumber(y) ||
+    !isFiniteNumber(width) ||
+    !isFiniteNumber(height)
+  ) {
+    return null;
+  }
+  const { autoOpen, shaded, autoWidth, activeTab, fontFamily, fontSize, layer } = record;
+  return {
+    open,
+    x,
+    y,
+    width,
+    height,
+    ...(typeof autoOpen === "boolean" ? { autoOpen } : {}),
+    ...(typeof shaded === "boolean" ? { shaded } : {}),
+    ...(typeof autoWidth === "boolean" ? { autoWidth } : {}),
+    ...(typeof activeTab === "string" ? { activeTab } : {}),
+    ...(isFontFamily(fontFamily) ? { fontFamily } : {}),
+    ...(isFontSize(fontSize) ? { fontSize } : {}),
+    ...(isLayer(layer) ? { layer } : {}),
+  };
+}
+
 /** What was saved for a topic, or null when nothing usable is there. Never throws. */
 export function loadWindow(storage: Storage | null, topic: string): WindowRecord | null {
   if (storage === null) return null;
   try {
     const raw = storage.getItem(PREFIX + topic);
     if (raw === null) return null;
-    const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null) return null;
-    const record = value as Record<string, unknown>;
-    const { open, x, y, width, height } = record;
-    if (
-      typeof open !== "boolean" ||
-      !isFiniteNumber(x) ||
-      !isFiniteNumber(y) ||
-      !isFiniteNumber(width) ||
-      !isFiniteNumber(height)
-    ) {
-      return null;
-    }
-    const { autoOpen, shaded, autoWidth, activeTab, fontFamily, fontSize, layer } = record;
-    return {
-      open,
-      x,
-      y,
-      width,
-      height,
-      ...(typeof autoOpen === "boolean" ? { autoOpen } : {}),
-      ...(typeof shaded === "boolean" ? { shaded } : {}),
-      ...(typeof autoWidth === "boolean" ? { autoWidth } : {}),
-      ...(typeof activeTab === "string" ? { activeTab } : {}),
-      ...(isFontFamily(fontFamily) ? { fontFamily } : {}),
-      ...(isFontSize(fontSize) ? { fontSize } : {}),
-      ...(isLayer(layer) ? { layer } : {}),
-    };
+    return parseWindowRecord(JSON.parse(raw));
   } catch {
     return null;
+  }
+}
+
+/** Whether any window key is saved, usable or not. False when storage is null or refuses. */
+export function hasSavedWindows(storage: Storage | null): boolean {
+  if (storage === null) return false;
+  try {
+    for (let index = 0; index < storage.length; index += 1) {
+      if (storage.key(index)?.startsWith(PREFIX) === true) return true;
+    }
+    return false;
+  } catch {
+    return false;
   }
 }
 

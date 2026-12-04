@@ -145,9 +145,9 @@ UI: panels build on it. The protocol is described in the
 
 | File | Holds |
 | :--- | :--- |
-| `types.ts` | Message types, error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage` |
+| `types.ts` | Message types (including `request` and `response`), error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage` |
 | `stores.ts` | `createLineStore` (the newest output lines, with `push`, `append` and `replace`) and `createTopicStore` (the state of each topic) |
-| `connection.ts` | `createConnection`: the socket, reconnects, calls and subscriptions; `socketUrl` |
+| `connection.ts` | `createConnection`: the socket, reconnects, calls, requests and subscriptions; `socketUrl`, `CallError` and `RequestError` |
 | `index.ts` | The public exports |
 
 After hello the proxy may send `replay` messages: the recent MUD output, oldest first, possibly several in a
@@ -164,7 +164,7 @@ record and sent the whole buffer, which replaces the panel as before. The store 
 [core docs](https://github.com/endavis/bastproxy/blob/main/docs/web-server.md#client-socket).
 
 `createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,
-`close`, `sendInput`, `sendCols`, `call`, `subscribe`/`unsubscribe` and `watch`. `state.topicHints` holds
+`close`, `sendInput`, `sendCols`, `call`, `request`, `subscribe`/`unsubscribe` and `watch`. `state.topicHints` holds
 the provider display hints of the last hello (below). `state.status` is one of:
 
 - `connecting`: a socket is open and the proxy's hello has not arrived.
@@ -186,6 +186,17 @@ and reconnect. A call rejects with a `CallError` whose `reason` is the proxy's r
 `timeout` after 30 s, or `disconnected` when the socket is not open or closes first. A topic the
 proxy removes is not subscribed again; an unknown topic gets an error state; a failed snapshot keeps
 the subscription. Output keeps the newest 5000 lines.
+
+`request(name, data?)` makes a request that a proxy plugin added with `web.request.add` (core's
+[socket requests](https://github.com/endavis/bastproxy/blob/main/docs/claude/web_system.md#socket-requests))
+and resolves with the `data` of the `response`. It is separate from `call`: a response carries any data
+and a plugin-defined `code`, which `CallError` cannot hold. It rejects with a `RequestError` whose `code`
+is the handler's code, a core code (`error`, `timeout`), the code of an `error` message that carries the
+request id (`unknown_request`, `view_only`, `bad_message`), `timeout` after 30 s, or `disconnected` when
+the socket is not open or closes first. Calls and requests share one id counter. A `view_only` refusal
+sets `state.viewOnly`, as for a call. `parseServerMessage` keeps a failed `response` although the schema's
+first `response` variant lists `data` as required: `types.ts` has a per-type list of the fields every
+message of that type carries, and an ok `response` without `data` is still rejected.
 
 `watch(topic, onupdate, onsnapshot?)` follows a topic without showing it, so a window can react: it
 subscribes on the proxy and calls `onupdate(data)` on each `update` that carries data (not on the
@@ -297,8 +308,8 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | File (`src/lib/windows/`) | Holds |
 | :--- | :--- |
 | `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect` |
-| `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw |
-| `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise` and `lower`; the one place that loads and saves per-window state, which `App` uses |
+| `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw; `parseWindowRecord` (an untrusted value to a `WindowRecord` or null, shared with the layouts) and `hasSavedWindows` (any `bastproxy-webclient.window.*` key exists) |
+| `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise`, `lower`, `snapshot()` (every window as a stored record) and `apply(records)` (set those windows, close the open ones that are not in them, save the changes); `toRecord` and `fromRecord` convert a state; the one place that loads and saves per-window state, which `App` uses |
 | `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont` |
 | `autosize.ts` | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size |
 | `tabs.ts` | `WindowTabs` (the content's side of the tab contract) and `pickActive` |
@@ -452,6 +463,59 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 - **Layout.** `position: fixed` and `z-index: 5`, below the menu popup (10). A rect is re-clamped when
   the browser window resizes. There is no bring-to-front.
 
+## Layouts
+
+The Window menu has a **Layouts** entry that saves the windows under a name on the proxy and loads
+them back, so a layout follows the user to every browser. The proxy side is core's `plugins.web.layouts`
+plugin, which stores the layouts and does not read them
+([core docs](https://github.com/endavis/bastproxy/blob/main/docs/web/layouts.md)); this section is the
+client.
+
+| File | Holds |
+| :--- | :--- |
+| `lib/layouts/layouts.ts` | The payload (`encodeLayout`, `decodeLayout`), one function per request (`listLayouts`, `loadLayout`, `saveLayout`, `renameLayout`, `deleteLayout`, `setDefaultLayout`), `probeLayoutAccess` and `layoutErrorText` |
+| `lib/layouts/menu.ts` | `layoutMenuItems(state, actions)`: the Layouts entry as menu items |
+| `lib/layouts/LayoutDialog.svelte` | The modal dialog for Save, Rename and Delete |
+
+**Payload.** A layout is `{"version":1,"windows":{"<topic>":WindowRecord}}`: the same record
+`localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer), validated by
+`parseWindowRecord`. A record that cannot be used is left out when a layout loads; a payload of another
+version or shape is refused with a notice. The proxy limits a layout to 32768 bytes and 50 layouts, and a
+name to 64 characters. A layout holds only windows of topics the user opened or moved, since only those
+have a record.
+
+**Menu.** Layouts holds **Load**, **Save as...**, **Rename**, **Delete** and **Set as default**, and
+**Clear default** while a default is set. Load, Rename, Delete and Set as default open a submenu of layout
+names (the default is checked under Set as default). Menu labels are unique keys, so the submenus list
+only names. A group with no layouts is disabled. The list is fetched after the probe and again each time
+the Window menu opens (`Menu` has an `onopen` prop for this); a failed fetch keeps the last list. Save as,
+Rename and Delete use `LayoutDialog`: Delete asks for confirmation, a refusal shows in the dialog as a
+`role="alert"` and keeps it open, and saving over a name that exists says it replaces that layout. Other
+results show in a short-lived notice (`role="status"`, or `role="alert"` for an error).
+
+**Access and the probe.** The hello has no view-only field, so after each hello the client sends
+`web.layouts.save` with empty data, which the proxy refuses before it writes anything: a `bad_request`
+response means the session may change layouts, an `error` `view_only` that it may only load, and
+`unknown_request` that the plugin is not loaded. Anything else, such as a timeout, counts as missing. The
+Layouts entry stays hidden until the probe answers, and stays hidden when the plugin is missing, on
+timeout and while disconnected. A view-only session gets **Load** only.
+
+**Loading.** `windowStore.apply` sets every window in the layout, closes (keeping its rect) the open
+windows that are not in it, saves each change to `localStorage` and clears the "held open" marks of
+windows opened by hand. Loading therefore replaces what the browser has stored.
+
+**Startup default.** When the page opens with no `bastproxy-webclient.window.*` key (or with storage the
+browser refuses), the first probe that finds the plugin is followed by `web.layouts.load` with no name,
+which returns the default layout. It is applied when there is one and tried once per page load, so a
+reconnect never reloads it.
+
+Tests: `layouts.test.ts`, `menu.test.ts`, `LayoutDialog.test.ts`, the `request` cases in
+`connection.test.ts` and `types.test.ts`, and the "App layouts" cases in `App.test.ts`.
+`e2e/layouts.spec.ts` drives a mocked proxy (`layoutProxy` in `e2e/socket.ts`, which stores layouts
+the way the plugin does): save then load, loading closes other windows, rename, default and delete, an
+error in the dialog, the startup default and when it is skipped, view-only and a missing plugin.
+`e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
+
 ## Focus
 
 The input line keeps the keyboard unless text is being selected. `lib/terminal/focus.ts` holds all of
@@ -476,7 +540,7 @@ checks coloured output, that `<b>world</b>` stays literal, the `.prompt` line, t
 `{"v":1,"type":"input","text":"look"}`, that `cols` is sent and gets smaller when the viewport narrows,
 and that no `pageerror` or console error (including a CSP violation) occurs.
 
-`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on nine states: connected with output and a
+`e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on these states, with the two Layouts ones listed above added: connected with output and a
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
 a data window open, a data window with Font and Type open and a hinted data window open.

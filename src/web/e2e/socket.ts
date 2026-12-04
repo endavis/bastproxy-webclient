@@ -104,3 +104,137 @@ export const topicRemoved = (topic: string): string =>
     message: "topic removed",
     topic,
   });
+
+const response = (id: unknown, name: string, data: unknown): string =>
+  JSON.stringify({ v: 1, type: "response", id, name, ok: true, data });
+
+const failedResponse = (id: unknown, name: string, code: string): string =>
+  JSON.stringify({ v: 1, type: "response", id, name, ok: false, code, message: "m" });
+
+const requestError = (id: unknown, code: string): string =>
+  JSON.stringify({ v: 1, type: "error", code, message: "m", for: "request", id });
+
+/** What a mocked proxy does with the layouts requests of one page. */
+export interface LayoutProxy {
+  /** The layouts stored, by name: the payload each save sent. */
+  layouts: Map<string, unknown>;
+  defaultName: () => string | null;
+  /** Every request frame received, in order. */
+  requests: Record<string, unknown>[];
+}
+
+/**
+ * Route `/ws` to a proxy that says hello with the topics, answers a subscribe with a snapshot
+ * and answers the layouts requests the way the proxy's layouts plugin does. `access` "view-only"
+ * refuses the requests that change layouts; "missing" answers every request with
+ * unknown_request, as a proxy without the plugin does.
+ */
+export async function layoutProxy(
+  page: import("@playwright/test").Page,
+  options: {
+    topics?: string[];
+    access?: "full" | "view-only" | "missing";
+    layouts?: Record<string, unknown>;
+    defaultName?: string | null;
+  } = {},
+): Promise<LayoutProxy> {
+  const access = options.access ?? "full";
+  const layouts = new Map<string, unknown>(Object.entries(options.layouts ?? {}));
+  let defaultName = options.defaultName ?? null;
+  const requests: Record<string, unknown>[] = [];
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as Record<string, unknown>;
+      if (message["type"] === "subscribe") {
+        ws.send(snapshot(String(message["topic"]), { hp: 10 }));
+        return;
+      }
+      if (message["type"] !== "request") return;
+      requests.push(message);
+      const { id } = message;
+      const name = String(message["name"]);
+      const data = (message["data"] ?? {}) as Record<string, unknown>;
+      const field = (key: string): string | null =>
+        typeof data[key] === "string" ? (data[key] as string) : null;
+      if (access === "missing") {
+        ws.send(requestError(id, "unknown_request"));
+        return;
+      }
+      const changes = !["web.layouts.list", "web.layouts.load"].includes(name);
+      if (access === "view-only" && changes) {
+        ws.send(requestError(id, "view_only"));
+        return;
+      }
+      const target = field("name");
+      switch (name) {
+        case "web.layouts.list":
+          ws.send(
+            response(id, name, {
+              layouts: [...layouts.keys()].map((key) => ({
+                name: key,
+                updated: 1,
+                default: key === defaultName,
+              })),
+              default: defaultName,
+            }),
+          );
+          return;
+        case "web.layouts.load": {
+          const wanted = target ?? defaultName;
+          if (wanted === null) {
+            ws.send(response(id, name, { name: null, layout: null, updated: null }));
+          } else if (!layouts.has(wanted)) {
+            ws.send(failedResponse(id, name, "unknown_layout"));
+          } else {
+            ws.send(response(id, name, { name: wanted, layout: layouts.get(wanted), updated: 1 }));
+          }
+          return;
+        }
+        case "web.layouts.save":
+          if (target === null || data["layout"] === undefined) {
+            ws.send(failedResponse(id, name, "bad_request"));
+          } else if (layouts.has(target) || layouts.size < 50) {
+            layouts.set(target, data["layout"]);
+            ws.send(response(id, name, { name: target, updated: 1 }));
+          } else {
+            ws.send(failedResponse(id, name, "too_many_layouts"));
+          }
+          return;
+        case "web.layouts.rename": {
+          const to = field("new_name");
+          if (target === null || to === null) ws.send(failedResponse(id, name, "bad_request"));
+          else if (!layouts.has(target)) ws.send(failedResponse(id, name, "unknown_layout"));
+          else if (layouts.has(to)) ws.send(failedResponse(id, name, "name_taken"));
+          else {
+            layouts.set(to, layouts.get(target));
+            layouts.delete(target);
+            if (defaultName === target) defaultName = to;
+            ws.send(response(id, name, { name: to }));
+          }
+          return;
+        }
+        case "web.layouts.delete":
+          if (target === null || !layouts.has(target)) {
+            ws.send(failedResponse(id, name, "unknown_layout"));
+          } else {
+            layouts.delete(target);
+            if (defaultName === target) defaultName = null;
+            ws.send(response(id, name, { name: target }));
+          }
+          return;
+        case "web.layouts.default":
+          if (target !== null && !layouts.has(target)) {
+            ws.send(failedResponse(id, name, "unknown_layout"));
+          } else {
+            defaultName = target;
+            ws.send(response(id, name, { default: defaultName }));
+          }
+          return;
+        default:
+          ws.send(requestError(id, "unknown_request"));
+      }
+    });
+    ws.send(hello("9.9", options.topics ?? ["test.alpha", "test.beta"]));
+  });
+  return { layouts, defaultName: () => defaultName, requests };
+}

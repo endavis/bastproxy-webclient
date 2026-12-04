@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CallError,
   createConnection,
+  RequestError,
   socketUrl,
   type Connection,
   type SocketLike,
@@ -889,5 +890,124 @@ describe("last close", () => {
     expect(info).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
     expect(get(conn.state).lastClose).toBeNull();
+  });
+});
+
+describe("requests", () => {
+  it("sends the frame, with data only when given", () => {
+    const { conn, socket } = opened();
+    void conn.request("web.layouts.list").catch(() => undefined);
+    void conn.request("web.layouts.save", { name: "a" }).catch(() => undefined);
+    expect(socket.sent[0]).toEqual({ v: 1, type: "request", id: 1, name: "web.layouts.list" });
+    expect(socket.sent[1]).toEqual({
+      v: 1,
+      type: "request",
+      id: 2,
+      name: "web.layouts.save",
+      data: { name: "a" },
+    });
+  });
+
+  it("shares the id counter with calls, so ids never collide", () => {
+    const { conn, socket } = opened();
+    void conn.call("x").catch(() => undefined);
+    void conn.request("web.layouts.list").catch(() => undefined);
+    expect(socket.sent.map((message) => message["id"])).toEqual([1, 2]);
+  });
+
+  it("resolves with the data of an ok response", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.request("web.layouts.list");
+    socket.receive({
+      type: "response",
+      id: 1,
+      name: "web.layouts.list",
+      ok: true,
+      data: { layouts: [] },
+    });
+    await expect(promise).resolves.toEqual({ layouts: [] });
+  });
+
+  it("does not settle a call with the response of a request", async () => {
+    const { conn, socket } = opened();
+    const call = conn.call("x");
+    const request = conn.request("y");
+    socket.receive({ type: "response", id: 2, name: "y", ok: true, data: 5 });
+    await expect(request).resolves.toBe(5);
+    socket.receive({ type: "result", id: 1, ok: true, reply });
+    await expect(call).resolves.toEqual(reply);
+  });
+
+  it("rejects with the handler's code and message when ok is false", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.request("web.layouts.save", {});
+    socket.receive({
+      type: "response",
+      id: 1,
+      name: "web.layouts.save",
+      ok: false,
+      code: "bad_name",
+      message: "no",
+    });
+    const error = await promise.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RequestError);
+    expect(error).toMatchObject({ code: "bad_name", message: "no" });
+  });
+
+  it("rejects with the code of an error frame that carries the id", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.request("nope");
+    socket.receive({
+      type: "error",
+      code: "unknown_request",
+      message: "none",
+      for: "request",
+      id: 1,
+    });
+    await expect(promise).rejects.toMatchObject({ code: "unknown_request" });
+    expect(get(conn.state).viewOnly).toBe(false);
+  });
+
+  it("sets viewOnly on a view_only error that refuses a request", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.request("web.layouts.save", {});
+    socket.receive({ type: "error", code: "view_only", message: "no", for: "request", id: 1 });
+    await expect(promise).rejects.toMatchObject({ code: "view_only" });
+    expect(get(conn.state).viewOnly).toBe(true);
+  });
+
+  it("rejects on timeout, and a late response is ignored", async () => {
+    const conn = createConnection({
+      url: "ws://proxy/ws",
+      createSocket: (url) => new MockSocket(url),
+      callTimeoutMs: 1000,
+    });
+    conn.connect();
+    const socket = last();
+    socket.hello();
+    const promise = conn.request("slow");
+    const caught = promise.catch((e: unknown) => e);
+    vi.advanceTimersByTime(1000);
+    await expect(caught).resolves.toMatchObject({ code: "timeout" });
+    socket.receive({ type: "response", id: 1, name: "slow", ok: true, data: 1 });
+  });
+
+  it("rejects when the connection closes while waiting", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.request("web.layouts.list");
+    socket.serverClose(1006);
+    await expect(promise).rejects.toMatchObject({ code: "disconnected" });
+  });
+
+  it("rejects at once when the connection is not open", async () => {
+    const conn = make();
+    await expect(conn.request("x")).rejects.toMatchObject({ code: "disconnected" });
+  });
+
+  it("ignores a response with an unknown id", () => {
+    const { socket } = opened();
+    expect(() => {
+      socket.receive({ type: "response", id: 99, name: "x", ok: true, data: null });
+    }).not.toThrow();
   });
 });

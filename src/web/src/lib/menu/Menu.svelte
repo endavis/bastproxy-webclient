@@ -11,6 +11,7 @@
     name,
     title,
     align = "start",
+    onopen,
   }: {
     label: string;
     items: readonly MenuItem[];
@@ -20,6 +21,8 @@
     title?: string;
     /** Which edge of the button the list lines up with. */
     align?: "start" | "end";
+    /** Called each time the menu opens, for items that need fresh data. */
+    onopen?: () => void;
   } = $props();
 
   const id = $props.id();
@@ -56,6 +59,7 @@
 
   async function show(which: "first" | "last"): Promise<void> {
     open = true;
+    onopen?.();
     await tick();
     const all = entries(listById(menuId));
     (which === "first" ? all[0] : all[all.length - 1])?.focus();

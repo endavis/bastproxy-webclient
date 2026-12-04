@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { browserStorage, loadWindow, saveWindow } from "./storage";
+import {
+  browserStorage,
+  hasSavedWindows,
+  loadWindow,
+  parseWindowRecord,
+  saveWindow,
+} from "./storage";
 
 function memory(): Storage {
   const map = new Map<string, string>();
@@ -200,5 +206,56 @@ describe("browserStorage", () => {
     });
     expect(browserStorage()).toBeNull();
     spy.mockRestore();
+  });
+});
+
+describe("parseWindowRecord", () => {
+  it("accepts a record and keeps the optional fields it can use", () => {
+    const full = {
+      ...record,
+      autoOpen: true,
+      shaded: false,
+      autoWidth: true,
+      activeTab: "T",
+      layer: 2,
+    };
+    expect(parseWindowRecord(full)).toEqual(full);
+  });
+
+  it("drops an optional field of the wrong type and keeps the record", () => {
+    expect(parseWindowRecord({ ...record, layer: 0, fontSize: 5, fontFamily: "nope" })).toEqual(
+      record,
+    );
+  });
+
+  it.each([null, undefined, 5, "x", [], { ...record, open: 1 }, { ...record, x: Infinity }, {}])(
+    "rejects %j",
+    (value) => {
+      expect(parseWindowRecord(value)).toBeNull();
+    },
+  );
+});
+
+describe("hasSavedWindows", () => {
+  function keyed(keys: string[]): Storage {
+    return {
+      length: keys.length,
+      key: (index: number) => keys[index] ?? null,
+    } as unknown as Storage;
+  }
+
+  it("is true when a window key is there, even an unusable one", () => {
+    expect(hasSavedWindows(keyed(["other", "bastproxy-webclient.window.a"]))).toBe(true);
+  });
+
+  it("is false with no window key, with no storage, and when storage throws", () => {
+    expect(hasSavedWindows(keyed(["other", "bastproxy-webclient.windowx"]))).toBe(false);
+    expect(hasSavedWindows(null)).toBe(false);
+    const refusing = {
+      get length(): number {
+        throw new Error("blocked");
+      },
+    } as unknown as Storage;
+    expect(hasSavedWindows(refusing)).toBe(false);
   });
 });

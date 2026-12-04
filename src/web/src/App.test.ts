@@ -930,3 +930,475 @@ describe("App data windows", () => {
     });
   });
 });
+
+describe("App layouts", () => {
+  const topics = ["test.alpha", "test.beta"];
+  const key = (topic: string): string => `bastproxy-webclient.window.${topic}`;
+  const rect = { x: 5, y: 6, width: 300, height: 200 };
+  const layoutOf = (windows: Record<string, unknown>): unknown => ({ version: 1, windows });
+
+  beforeEach(() => {
+    localStorage.clear();
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement): void {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  const answered = new Set<unknown>();
+
+  function requests(name: string): Record<string, unknown>[] {
+    return last().sent.filter((m) => m["type"] === "request" && m["name"] === name);
+  }
+
+  function pending(name: string): Record<string, unknown> {
+    const found = requests(name).find((m) => !answered.has(m["id"]));
+    if (found === undefined) throw new Error(`no pending ${name}`);
+    return found;
+  }
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 6; round += 1) {
+      await tick();
+      flushSync();
+    }
+  }
+
+  async function ok(name: string, data: unknown): Promise<void> {
+    const request = pending(name);
+    answered.add(request["id"]);
+    last().receive({ type: "response", id: request["id"], name, ok: true, data });
+    await settle();
+  }
+
+  async function fail(name: string, code: string): Promise<void> {
+    const request = pending(name);
+    answered.add(request["id"]);
+    last().receive({ type: "response", id: request["id"], name, ok: false, code, message: "m" });
+    await settle();
+  }
+
+  async function refuse(name: string, code: string): Promise<void> {
+    const request = pending(name);
+    answered.add(request["id"]);
+    last().receive({ type: "error", code, message: "m", for: "request", id: request["id"] });
+    await settle();
+  }
+
+  function helloWith(): void {
+    answered.clear();
+    last().receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics,
+    });
+  }
+
+  const list = (names: string[], current: string | null = null): unknown => ({
+    layouts: names.map((name) => ({ name, updated: 1, default: name === current })),
+    default: current,
+  });
+
+  /** A full-access proxy with the given layouts, after hello, probe and the startup list. */
+  async function fullAccess(names: string[], current: string | null = null): Promise<void> {
+    helloWith();
+    await fail("web.layouts.save", "bad_request");
+    if (requests("web.layouts.load").length > 0) {
+      await ok("web.layouts.load", { name: null, layout: null, updated: null });
+    }
+    await ok("web.layouts.list", list(names, current));
+  }
+
+  function windowButton(): HTMLButtonElement {
+    const found = [...target.querySelectorAll<HTMLButtonElement>("button[aria-haspopup]")].find(
+      (node) => node.textContent.trim() === "Window",
+    );
+    if (!found) throw new Error("no Window menu");
+    return found;
+  }
+
+  async function openMenu(): Promise<void> {
+    windowButton().click();
+    await settle();
+  }
+
+  function menuItem(label: string): HTMLButtonElement {
+    const found = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === label,
+    );
+    if (!found) throw new Error(`no menu item ${label}`);
+    return found;
+  }
+
+  async function choose(...path: string[]): Promise<void> {
+    for (const label of path) {
+      menuItem(label).click();
+      await settle();
+    }
+  }
+
+  function labelsOfMenu(): string[] {
+    return [...target.querySelectorAll('[role^="menuitem"]')].map((n) => n.textContent.trim());
+  }
+
+  function dialog(): HTMLDialogElement {
+    const found = target.querySelector("dialog");
+    if (!found) throw new Error("no dialog");
+    return found;
+  }
+
+  async function typeName(text: string): Promise<void> {
+    const input = dialog().querySelector("input");
+    if (!input) throw new Error("no input");
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+  }
+
+  async function submitDialog(): Promise<void> {
+    dialog()
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settle();
+  }
+
+  function savedKeys(): string[] {
+    return Object.keys(localStorage).filter((k) => k.startsWith("bastproxy-webclient.window."));
+  }
+
+  describe("access", () => {
+    it("hides Layouts until the probe answers", async () => {
+      render(makeConnection());
+      helloWith();
+      expect(pending("web.layouts.save")["data"]).toEqual({});
+      await openMenu();
+      expect(labelsOfMenu()).toEqual(topics);
+    });
+
+    it("shows every entry for full access", async () => {
+      render(makeConnection());
+      await fullAccess(["Combat"]);
+      await openMenu();
+      await ok("web.layouts.list", list(["Combat"]));
+      expect(labelsOfMenu()).toEqual([...topics, "Layouts"]);
+      await choose("Layouts");
+      expect(labelsOfMenu().slice(2)).toEqual([
+        "Layouts",
+        "Load",
+        "Save as...",
+        "Rename",
+        "Delete",
+        "Set as default",
+      ]);
+    });
+
+    it("shows Load only for a view-only session", async () => {
+      render(makeConnection());
+      helloWith();
+      await refuse("web.layouts.save", "view_only");
+      await ok("web.layouts.load", { name: null, layout: null, updated: null });
+      await ok("web.layouts.list", list(["Combat"]));
+      await openMenu();
+      await choose("Layouts");
+      expect(labelsOfMenu().slice(3)).toEqual(["Load"]);
+    });
+
+    it("keeps Layouts hidden when the plugin is missing", async () => {
+      render(makeConnection());
+      helloWith();
+      await refuse("web.layouts.save", "unknown_request");
+      await openMenu();
+      expect(labelsOfMenu()).toEqual(topics);
+      expect(requests("web.layouts.list")).toHaveLength(0);
+      expect(requests("web.layouts.load")).toHaveLength(0);
+    });
+
+    it("keeps Layouts hidden when the probe times out", async () => {
+      render(makeConnection());
+      helloWith();
+      vi.advanceTimersByTime(31000);
+      await settle();
+      await openMenu();
+      expect(labelsOfMenu()).toEqual(topics);
+    });
+
+    it("hides Layouts again when the connection drops and asks again after the hello", async () => {
+      render(makeConnection());
+      await fullAccess(["Combat"]);
+      last().serverClose(1006);
+      await settle();
+      await openMenu();
+      expect(labelsOfMenu()).toEqual(topics);
+      windowButton().click();
+      await settle();
+      vi.advanceTimersByTime(60000);
+      await settle();
+      helloWith();
+      expect(pending("web.layouts.save")).toBeDefined();
+    });
+  });
+
+  describe("saving", () => {
+    it("saves the windows under a typed name and closes the dialog", async () => {
+      localStorage.setItem(key("test.alpha"), JSON.stringify({ open: true, ...rect }));
+      render(makeConnection());
+      await fullAccess([]);
+      await openMenu();
+      await ok("web.layouts.list", list([]));
+      await choose("Layouts", "Save as...");
+      expect(dialog().getAttribute("open")).not.toBeNull();
+      await typeName(" Combat ");
+      await submitDialog();
+      expect(pending("web.layouts.save")["data"]).toEqual({
+        name: "Combat",
+        layout: layoutOf({ "test.alpha": { open: true, ...rect } }),
+      });
+      await ok("web.layouts.save", { name: "Combat", updated: 2 });
+      await ok("web.layouts.list", list(["Combat"]));
+      expect(target.querySelector("dialog")).toBeNull();
+      expect(target.querySelector(".notice")?.textContent).toContain("Combat");
+    });
+
+    it("keeps the dialog open and shows the error when the save fails", async () => {
+      render(makeConnection());
+      await fullAccess([]);
+      await openMenu();
+      await ok("web.layouts.list", list([]));
+      await choose("Layouts", "Save as...");
+      await typeName("x");
+      await submitDialog();
+      await fail("web.layouts.save", "too_many_layouts");
+      expect(target.querySelector("dialog")).not.toBeNull();
+      expect(dialog().querySelector('[role="alert"]')?.textContent).toContain("50 layouts");
+      expect(dialog().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
+        false,
+      );
+    });
+
+    it("turns a view_only refusal into view-only access", async () => {
+      render(makeConnection());
+      await fullAccess([]);
+      await openMenu();
+      await ok("web.layouts.list", list([]));
+      await choose("Layouts", "Save as...");
+      await typeName("x");
+      await submitDialog();
+      await refuse("web.layouts.save", "view_only");
+      expect(dialog().querySelector('[role="alert"]')?.textContent).toContain("view only");
+    });
+
+    it("closing the dialog sends nothing", async () => {
+      render(makeConnection());
+      await fullAccess([]);
+      await openMenu();
+      await ok("web.layouts.list", list([]));
+      const before = requests("web.layouts.save").length;
+      await choose("Layouts", "Save as...");
+      dialog().querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
+      await settle();
+      expect(target.querySelector("dialog")).toBeNull();
+      expect(requests("web.layouts.save")).toHaveLength(before);
+    });
+  });
+
+  describe("loading", () => {
+    it("opens the layout's windows and closes the others, saving them", async () => {
+      localStorage.setItem(key("test.alpha"), JSON.stringify({ open: true, ...rect }));
+      render(makeConnection());
+      await fullAccess(["Combat"]);
+      await openMenu();
+      await ok("web.layouts.list", list(["Combat"]));
+      await choose("Layouts", "Load", "Combat");
+      expect(pending("web.layouts.load")["data"]).toEqual({ name: "Combat" });
+      await ok("web.layouts.load", {
+        name: "Combat",
+        layout: layoutOf({ "test.beta": { open: true, ...rect, layer: 1 } }),
+        updated: 1,
+      });
+      expect(target.querySelector('section[data-window="test.beta"]')).not.toBeNull();
+      expect(target.querySelector('section[data-window="test.alpha"]')).toBeNull();
+      expect(JSON.parse(localStorage.getItem(key("test.beta")) ?? "{}")).toMatchObject({
+        open: true,
+        layer: 1,
+      });
+      expect(JSON.parse(localStorage.getItem(key("test.alpha")) ?? "{}")).toMatchObject({
+        open: false,
+        ...rect,
+      });
+      expect(target.querySelector(".notice")?.textContent).toContain("Combat");
+    });
+
+    it("says so when the layout cannot be read, and changes nothing", async () => {
+      render(makeConnection());
+      await fullAccess(["Odd"]);
+      await openMenu();
+      await ok("web.layouts.list", list(["Odd"]));
+      await choose("Layouts", "Load", "Odd");
+      await ok("web.layouts.load", { name: "Odd", layout: { version: 9 }, updated: 1 });
+      expect(target.querySelector('[role="alert"]')?.textContent).toContain("could not be read");
+      expect(savedKeys()).toEqual([]);
+    });
+
+    it("shows the error when the load is refused", async () => {
+      render(makeConnection());
+      await fullAccess(["Gone"]);
+      await openMenu();
+      await ok("web.layouts.list", list(["Gone"]));
+      await choose("Layouts", "Load", "Gone");
+      await fail("web.layouts.load", "unknown_layout");
+      expect(target.querySelector('[role="alert"]')?.textContent).toContain("no layout");
+    });
+  });
+
+  describe("renaming, deleting and the default", () => {
+    async function ready(): Promise<void> {
+      render(makeConnection());
+      await fullAccess(["Combat", "Town"], "Combat");
+      await openMenu();
+      await ok("web.layouts.list", list(["Combat", "Town"], "Combat"));
+    }
+
+    it("renames after the dialog, then lists again", async () => {
+      await ready();
+      await choose("Layouts", "Rename", "Town");
+      expect((dialog().querySelector("input") as HTMLInputElement).value).toBe("Town");
+      await typeName("Village");
+      await submitDialog();
+      expect(pending("web.layouts.rename")["data"]).toEqual({ name: "Town", new_name: "Village" });
+      await ok("web.layouts.rename", { name: "Village" });
+      await ok("web.layouts.list", list(["Combat", "Village"], "Combat"));
+      expect(target.querySelector("dialog")).toBeNull();
+    });
+
+    it("shows name_taken in the rename dialog", async () => {
+      await ready();
+      await choose("Layouts", "Rename", "Town");
+      await typeName("Combat");
+      await submitDialog();
+      await fail("web.layouts.rename", "name_taken");
+      expect(dialog().querySelector('[role="alert"]')?.textContent).toContain("already exists");
+    });
+
+    it("deletes only after the confirmation", async () => {
+      await ready();
+      await choose("Layouts", "Delete", "Town");
+      expect(requests("web.layouts.delete")).toHaveLength(0);
+      expect(dialog().textContent).toContain('"Town"');
+      await submitDialog();
+      expect(pending("web.layouts.delete")["data"]).toEqual({ name: "Town" });
+      await ok("web.layouts.delete", { name: "Town" });
+      await ok("web.layouts.list", list(["Combat"], "Combat"));
+      expect(target.querySelector("dialog")).toBeNull();
+    });
+
+    it("sets and clears the default", async () => {
+      await ready();
+      await choose("Layouts", "Set as default", "Town");
+      expect(pending("web.layouts.default")["data"]).toEqual({ name: "Town" });
+      await ok("web.layouts.default", { default: "Town" });
+      await ok("web.layouts.list", list(["Combat", "Town"], "Town"));
+      await openMenu();
+      await ok("web.layouts.list", list(["Combat", "Town"], "Town"));
+      await choose("Layouts", "Clear default");
+      expect(pending("web.layouts.default")["data"]).toEqual({ name: null });
+      await ok("web.layouts.default", { default: null });
+      await ok("web.layouts.list", list(["Combat", "Town"]));
+      expect(target.querySelector(".notice")?.textContent).toContain("Cleared");
+    });
+
+    it("shows an error when the default cannot be set", async () => {
+      await ready();
+      await choose("Layouts", "Set as default", "Town");
+      await fail("web.layouts.default", "unknown_layout");
+      await ok("web.layouts.list", list(["Combat"], "Combat"));
+      expect(target.querySelector('[role="alert"]')?.textContent).toContain("no layout");
+    });
+  });
+
+  describe("the startup default", () => {
+    const stored = {
+      name: "Combat",
+      layout: layoutOf({ "test.alpha": { open: true, ...rect } }),
+      updated: 1,
+    };
+
+    it("loads the default once when the browser has no saved windows", async () => {
+      render(makeConnection());
+      helloWith();
+      await fail("web.layouts.save", "bad_request");
+      expect(pending("web.layouts.load")["data"]).toBeUndefined();
+      await ok("web.layouts.load", stored);
+      expect(target.querySelector('section[data-window="test.alpha"]')).not.toBeNull();
+      expect(savedKeys()).toEqual([key("test.alpha")]);
+    });
+
+    it("keeps the browser's own windows when it has saved ones", async () => {
+      localStorage.setItem(key("test.beta"), JSON.stringify({ open: false, ...rect }));
+      render(makeConnection());
+      helloWith();
+      await fail("web.layouts.save", "bad_request");
+      expect(requests("web.layouts.load")).toHaveLength(0);
+    });
+
+    it("changes nothing when no default is set", async () => {
+      render(makeConnection());
+      helloWith();
+      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.load", { name: null, layout: null, updated: null });
+      expect(savedKeys()).toEqual([]);
+    });
+
+    it("is also tried for a view-only session", async () => {
+      render(makeConnection());
+      helloWith();
+      await refuse("web.layouts.save", "view_only");
+      await ok("web.layouts.load", stored);
+      expect(target.querySelector('section[data-window="test.alpha"]')).not.toBeNull();
+    });
+
+    it("is not tried again after a reconnect", async () => {
+      render(makeConnection());
+      helloWith();
+      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.load", stored);
+      await ok("web.layouts.list", list([]));
+      const first = last();
+      first.serverClose(1006);
+      vi.advanceTimersByTime(60000);
+      await settle();
+      expect(last()).not.toBe(first);
+      helloWith();
+      await fail("web.layouts.save", "bad_request");
+      expect(requests("web.layouts.load")).toHaveLength(0);
+    });
+
+    it("is tried when the storage refuses access", async () => {
+      const broken = {
+        length: 0,
+        key: () => {
+          throw new Error("blocked");
+        },
+        getItem: () => {
+          throw new Error("blocked");
+        },
+        setItem: () => {
+          throw new Error("blocked");
+        },
+      } as unknown as Storage;
+      render(makeConnection(), { storage: broken });
+      helloWith();
+      await fail("web.layouts.save", "bad_request");
+      expect(requests("web.layouts.load")).toHaveLength(1);
+    });
+  });
+});

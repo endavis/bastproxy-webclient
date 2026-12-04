@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { hello, output, snapshot, viewOnlyError } from "./socket";
+import { hello, layoutProxy, output, snapshot, viewOnlyError } from "./socket";
 
 // axe reports text with a 1:1 contrast ratio (black on black) as "incomplete", not as a
 // violation, since such text may be hidden on purpose. Here nothing is hidden on purpose, so an
@@ -259,5 +259,29 @@ test("axe finds nothing with a centred view open", async ({ page }) => {
   await page.getByRole("button", { name: "Window" }).click();
   await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
   await expect(page.getByRole("region", { name: "Grid" })).toContainText("a#b");
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with the Layouts load submenu open", async ({ page }) => {
+  await layoutProxy(page, { layouts: { Combat: { version: 1, windows: {} } } });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitem", { name: "Layouts" }).click();
+  await page.getByRole("menuitem", { name: "Load" }).click();
+  await expect(page.getByRole("menuitem", { name: "Combat" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with the Save layout dialog open", async ({ page }) => {
+  await layoutProxy(page, { layouts: { Combat: { version: 1, windows: {} } } });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitem", { name: "Layouts" }).click();
+  await page.getByRole("menuitem", { name: "Save as..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Save layout" });
+  await dialog.getByLabel("Layout name").fill("Combat");
+  await expect(dialog).toContainText("is replaced");
   expect(await violations(page)).toEqual([]);
 });
