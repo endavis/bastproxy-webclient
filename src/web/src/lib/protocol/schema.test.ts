@@ -23,6 +23,8 @@ import {
   MESSAGE_FIELDS,
   PROTOCOL_VERSION,
   SERVER_MESSAGE_TYPES,
+  LINK_KEYS,
+  OUTPUT_SPAN_KEYS,
   type MessageType,
 } from "./types";
 
@@ -209,5 +211,18 @@ describe("the view renderer", () => {
   it("allows as many menu items as the client keeps", () => {
     const props = viewSchema["properties"] as Record<string, Json>;
     expect(props["menu"]?.["maxItems"]).toBe(MAX_MENU_ITEMS);
+  });
+});
+
+describe("the output span in the socket schema", () => {
+  it("has the keys the client reads", () => {
+    expect(sorted(Object.keys(def("outputSpan")["properties"] as Json))).toEqual(
+      sorted(OUTPUT_SPAN_KEYS),
+    );
+  });
+
+  it("has a link with the keys the client reads", () => {
+    expect(sorted(Object.keys(def("link")["properties"] as Json))).toEqual(sorted(LINK_KEYS));
+    expect(def("link")["required"]).toEqual(["command"]);
   });
 });

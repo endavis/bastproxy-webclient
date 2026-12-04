@@ -1,16 +1,22 @@
 <script lang="ts">
   import { tick } from "svelte";
 
-  import type { OutputLine } from "../protocol/types";
+  import type { OutputLine, Reply } from "../protocol/types";
+  import { callLink, type LinkCall } from "../view/links";
+  import { parseLink, type ViewLink } from "../view/model";
+  import { focusInput } from "./focus";
   import { gridSize, type GridSize } from "./size";
   import { spanClass } from "./spans";
 
   let {
     lines,
     onsize,
+    call,
     maxLines = 5000,
   }: {
     lines: readonly OutputLine[];
+    /** Runs the command of a link in the output; without it a link says it needs a connection. */
+    call?: LinkCall;
     onsize?: (size: GridSize) => void;
     maxLines?: number;
   } = $props();
@@ -18,6 +24,21 @@
   let box: HTMLDivElement | undefined = $state();
   let probe: HTMLSpanElement | undefined = $state();
   let pinned = $state(true);
+
+  let status: Reply["lines"] = $state.raw([]);
+
+  async function run(link: ViewLink): Promise<void> {
+    status = await callLink(call, link);
+    await tick();
+    focusInput();
+  }
+
+  // A primary press on a link must not start a text selection or move focus off the link.
+  function onlinkdown(event: MouseEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    window.getSelection()?.removeAllRanges();
+  }
 
   const shown = $derived(lines.length > maxLines ? lines.slice(lines.length - maxLines) : lines);
 
@@ -109,12 +130,35 @@
     {#each shown as line (line)}
       <div class="line" class:prompt={line.prompt}>
         {#each line.spans as span, index (index)}
-          <span class={spanClass(span)}>{span.text}</span>
+          {@const link = parseLink(span.link)}
+          {#if link !== undefined}
+            <button
+              type="button"
+              class="link {spanClass(span)}"
+              onmousedown={onlinkdown}
+              onclick={() => void run(link)}
+            >
+              {span.text}
+            </button>
+          {:else}
+            <span class={spanClass(span)}>{span.text}</span>
+          {/if}
         {/each}
       </div>
     {/each}
     <span class="probe" aria-hidden="true" bind:this={probe}>0000000000</span>
   </div>
+  {#if status.length > 0}
+    <div class="status" role="status" aria-label="Link result">
+      {#each status as row, rowIndex (rowIndex)}
+        <div>
+          {#each row as span, index (index)}
+            <span class={spanClass(span)}>{span.text}</span>
+          {/each}
+        </div>
+      {/each}
+    </div>
+  {/if}
   {#if !pinned}
     <button type="button" class="jump" onclick={scrollToEnd}>Jump to newest</button>
   {/if}
@@ -126,9 +170,11 @@
     flex: 1;
     min-height: 0;
     display: flex;
+    flex-direction: column;
   }
   .output {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding: 0.25rem 0.5rem;
     font-family: var(--font-content);
@@ -157,6 +203,25 @@
     visibility: hidden;
     white-space: pre;
     pointer-events: none;
+  }
+  .link {
+    font: inherit;
+    color: #8fb4ff;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    white-space: inherit;
+    text-align: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .status {
+    padding: 0.15rem 0.5rem;
+    white-space: pre-wrap;
+    background: #1a1a1a;
+    color: #e5e5e5;
+    font-family: var(--font-content);
+    font-size: 14px;
   }
   .jump {
     position: absolute;

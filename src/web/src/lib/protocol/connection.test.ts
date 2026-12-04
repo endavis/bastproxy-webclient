@@ -1146,3 +1146,18 @@ describe("session check", () => {
     expect(check).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("links in output", () => {
+  const link = { command: "demo.go", args: "one" };
+  const spans = [{ text: "go", fg: null, bg: null, bold: false, link }];
+
+  it("keeps the link of live and replayed lines", () => {
+    const { conn, socket } = opened();
+    socket.receive({
+      type: "replay",
+      lines: [{ v: 1, type: "output", spans, prompt: false, record: "a" }],
+    });
+    socket.receive({ type: "output", spans, prompt: false, record: "b" });
+    expect(get(conn.lines).map((l) => l.spans[0]?.link)).toEqual([link, link]);
+  });
+});

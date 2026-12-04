@@ -223,3 +223,20 @@ describe("the hello view_only flag", () => {
     expect(parseServerMessage(frame(body))).toBeNull();
   });
 });
+
+describe("parseServerMessage with a link", () => {
+  const linked = { ...span, link: { command: "demo.go", args: ["a", "b"] } };
+
+  it("keeps the link of an output span", () => {
+    const parsed = parseServerMessage(
+      frame({ type: "output", spans: [linked], prompt: false, record: "r1" }),
+    );
+    expect(parsed).toMatchObject({ type: "output", spans: [linked] });
+  });
+
+  it("keeps the link of a replayed line", () => {
+    const line = { v: 1, type: "output", spans: [linked], prompt: false, record: "r1" };
+    const parsed = parseServerMessage(frame({ type: "replay", lines: [line] }));
+    expect(parsed).toMatchObject({ type: "replay", lines: [{ spans: [linked] }] });
+  });
+});

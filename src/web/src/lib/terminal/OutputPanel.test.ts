@@ -1,7 +1,9 @@
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OutputLine } from "../protocol/types";
+import { CallError } from "../protocol/connection";
+import type { OutputLine, Reply } from "../protocol/types";
+import InputLine from "./InputLine.svelte";
 import OutputPanel from "./OutputPanel.svelte";
 import type { GridSize } from "./size";
 
@@ -307,5 +309,103 @@ describe("OutputPanel", () => {
       window.dispatchEvent(new Event("resize"));
       expect(target.querySelector(".probe")).not.toBeNull();
     });
+  });
+});
+
+describe("OutputPanel links", () => {
+  type Call = (command: string, args?: string | string[] | null) => Promise<Reply>;
+  const ok: Reply = { lines: [[{ text: "ran it", fg: null, bg: null, bold: false }]], data: null };
+  const linked = (text = "go", link: unknown = { command: "demo.go", args: ["a"] }) =>
+    line(text, { link } as never);
+  const button = (): HTMLButtonElement | null =>
+    target.querySelector<HTMLButtonElement>("button.link");
+
+  it("shows a span with a link as a button that keeps its colour classes", () => {
+    render({ lines: [linked("go")] });
+    expect(button()?.textContent).toBe("go");
+    expect(button()?.getAttribute("type")).toBe("button");
+  });
+
+  it("keeps the colour classes on a link", () => {
+    render({ lines: [line("go", { fg: 1, bold: true, link: { command: "x" } } as never)] });
+    expect([...(button()?.classList ?? [])]).toEqual(
+      expect.arrayContaining(["link", "fg-1", "bold"]),
+    );
+  });
+
+  it("renders a span without a link as before", () => {
+    render({ lines: [line("hi")] });
+    expect(button()).toBeNull();
+    expect(target.querySelector(".line span")?.textContent).toBe("hi");
+  });
+
+  it.each([
+    ["a string", "demo.go"],
+    ["no command", { args: "x" }],
+    ["an empty command", { command: "" }],
+    ["a numeric command", { command: 4 }],
+  ])("shows the text of a malformed link (%s) as plain text", (_name, link) => {
+    render({ lines: [linked("go", link)] });
+    expect(button()).toBeNull();
+    expect(target.querySelector(".line")?.textContent).toBe("go");
+  });
+
+  it("runs the command and args on a click and shows the result", async () => {
+    const call = vi.fn<Call>().mockResolvedValue(ok);
+    render({ lines: [linked()], call });
+    expect(target.querySelector('[role="status"]')).toBeNull();
+    button()?.click();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo.go", ["a"]);
+    });
+    await vi.waitFor(() => {
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("ran it");
+    });
+  });
+
+  it("shows the reply of a refused command, as a view-only session gets", async () => {
+    const reply: Reply = {
+      lines: [[{ text: "view only", fg: null, bg: null, bold: false }]],
+      data: null,
+    };
+    const call = vi.fn<Call>().mockRejectedValue(new CallError("failed", "x", reply));
+    render({ lines: [linked()], call });
+    button()?.click();
+    await vi.waitFor(() => {
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("view only");
+    });
+  });
+
+  it("says a link needs a connection when there is no call", async () => {
+    render({ lines: [linked()] });
+    button()?.click();
+    await vi.waitFor(() => {
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("need a connection");
+    });
+  });
+
+  it("returns the keyboard to the input line after a click", async () => {
+    const input = mount(InputLine, { target, props: { send: vi.fn() } });
+    const call = vi.fn<Call>().mockResolvedValue(ok);
+    render({ lines: [linked()], call });
+    button()?.focus();
+    button()?.click();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalled();
+    });
+    await tick();
+    expect(document.activeElement).toBe(target.querySelector("input"));
+    void unmount(input);
+  });
+
+  it("does not start a selection on a primary mouse press, but leaves other buttons", () => {
+    render({ lines: [linked()] });
+    const down = (init: MouseEventInit): MouseEvent => {
+      const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, ...init });
+      button()?.dispatchEvent(event);
+      return event;
+    };
+    expect(down({ button: 0 }).defaultPrevented).toBe(true);
+    expect(down({ button: 2 }).defaultPrevented).toBe(false);
   });
 });

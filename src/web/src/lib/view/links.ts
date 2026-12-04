@@ -1,0 +1,27 @@
+// Runs a link's command as a socket call: a view link, a window menu item and an output link
+// all go through here, so the proxy's refusal (a view-only session) shows the same way.
+
+import { CallError } from "../protocol/connection";
+import type { Reply } from "../protocol/types";
+import type { ViewLink } from "./model";
+
+export type LinkCall = (command: string, args?: string | string[] | null) => Promise<Reply>;
+
+type Lines = Reply["lines"];
+
+function say(message: string): Lines {
+  return [[{ text: message, fg: null, bg: null, bold: false }]];
+}
+
+/** Runs the link and returns the lines to show as its result; it never throws. */
+export async function callLink(call: LinkCall | undefined, link: ViewLink): Promise<Lines> {
+  if (call === undefined) return say("Links need a connection.");
+  try {
+    return (await call(link.command, link.args)).lines;
+  } catch (error) {
+    if (error instanceof CallError && error.reply !== null && error.reply.lines.length > 0) {
+      return error.reply.lines;
+    }
+    return say(error instanceof Error ? error.message : String(error));
+  }
+}

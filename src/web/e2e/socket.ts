@@ -26,6 +26,82 @@ export const output = (text: string, options: { prompt?: boolean; record: string
     record: options.record,
   });
 
+/** What a click on an output link runs. */
+export interface OutputLinkTarget {
+  command: string;
+  args?: string | string[];
+}
+
+const linkSpans = (
+  before: string,
+  label: string,
+  link: OutputLinkTarget,
+  after: string,
+): Record<string, unknown>[] => [
+  { text: before, fg: null, bg: null, bold: false },
+  { text: label, fg: null, bg: null, bold: false, link },
+  { text: after, fg: null, bg: null, bold: false },
+];
+
+/** An output frame whose middle span carries a link. */
+export const linkedOutput = (
+  before: string,
+  label: string,
+  link: OutputLinkTarget,
+  after: string,
+  record: string,
+): string =>
+  JSON.stringify({
+    v: 1,
+    type: "output",
+    spans: linkSpans(before, label, link, after),
+    prompt: false,
+    record,
+  });
+
+/** A replay of one output line whose middle span carries a link. */
+export const linkedReplay = (
+  before: string,
+  label: string,
+  link: OutputLinkTarget,
+  after: string,
+  record: string,
+): string =>
+  JSON.stringify({
+    v: 1,
+    type: "replay",
+    lines: [
+      {
+        v: 1,
+        type: "output",
+        spans: linkSpans(before, label, link, after),
+        prompt: false,
+        record,
+      },
+    ],
+  });
+
+/** The result frame of a call that ran: one plain line of reply text. */
+export const callResult = (id: unknown, text: string): string =>
+  JSON.stringify({
+    v: 1,
+    type: "result",
+    id,
+    ok: true,
+    reply: { lines: [[{ text, fg: null, bg: null, bold: false }]], data: null },
+  });
+
+/** The result frame of a refused call, with a reply that says why. */
+export const callRefused = (id: unknown, text: string): string =>
+  JSON.stringify({
+    v: 1,
+    type: "result",
+    id,
+    ok: false,
+    reason: "failed",
+    reply: { lines: [[{ text, fg: null, bg: null, bold: false }]], data: null },
+  });
+
 /** One output frame with a coloured and a plain span, for tests that need styled lines. */
 export const colouredOutput = (index: number): string =>
   JSON.stringify({
