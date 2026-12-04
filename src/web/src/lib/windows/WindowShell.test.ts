@@ -307,6 +307,46 @@ describe("WindowShell tabs", () => {
     expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section Two");
   });
 
+  it("returns focus to the input after a pointer click on a tab", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+    flushSync();
+    render({}, ["One", "Two"]);
+    tabs()[1]?.focus();
+    expect(document.activeElement).toBe(tabs()[1]);
+    tabs()[1]?.dispatchEvent(new MouseEvent("click", { detail: 1, bubbles: true }));
+    await tick();
+    await tick();
+    expect(ontab).toHaveBeenCalledWith("Two");
+    expect(document.activeElement).toBe(host.querySelector("input"));
+    void unmount(line);
+    host.remove();
+  });
+
+  it("keeps focus on the tab after a keyboard click and on arrow navigation", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+    flushSync();
+    render({}, ["One", "Two", "Three"]);
+    const second = tabs()[1];
+    second?.focus();
+    second?.dispatchEvent(new MouseEvent("click", { detail: 0, bubbles: true }));
+    await tick();
+    await tick();
+    expect(ontab).toHaveBeenLastCalledWith("Two");
+    expect(document.activeElement).toBe(tabs()[1]);
+    tabs()[1]?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+    await tick();
+    await tick();
+    expect(document.activeElement).toBe(tabs()[2]);
+    void unmount(line);
+    host.remove();
+  });
+
   it("moves between tabs with Left, Right, Home and End, wrapping", async () => {
     render({}, ["One", "Two", "Three"]);
     const press = async (name: string): Promise<void> => {

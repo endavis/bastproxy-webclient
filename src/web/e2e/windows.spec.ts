@@ -584,6 +584,22 @@ test("a view renders with window tabs and a column width under the strict CSP", 
   expect(width).toBeGreaterThan(0);
   await window.getByRole("tab", { name: "Actions" }).click();
   await expect(window.getByRole("button", { name: "show details" })).toBeVisible();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.keyboard.type("look");
+  await expect(page.getByLabel("Command")).toHaveValue("look");
+  expect(harness.problems).toEqual([]);
+});
+
+test("arrow keys on a focused window tab keep focus on the tabs", async ({ page }) => {
+  const full = JSON.parse(
+    readFileSync(join(process.cwd(), "src", "lib", "protocol", "views", "full.json"), "utf8"),
+  ) as unknown;
+  const harness = await start(page, { data: full });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Build service");
+  await window.getByRole("tab", { name: "Overview" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(window.getByRole("tab", { name: "Actions" })).toBeFocused();
   expect(harness.problems).toEqual([]);
 });
 

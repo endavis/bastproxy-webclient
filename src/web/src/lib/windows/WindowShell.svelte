@@ -322,6 +322,15 @@
     ontab(tab);
   }
 
+  // A pointer click hands focus back to the input; a keyboard-generated click
+  // (Enter or Space, detail 0) stays on the tab so the keyboard user keeps their place.
+  async function onTabClick(event: MouseEvent, tab: string): Promise<void> {
+    choose(tab);
+    if (event.detail === 0) return;
+    await tick();
+    focusInput();
+  }
+
   function ontabkeydown(event: KeyboardEvent): void {
     const at = active === null ? -1 : names.indexOf(active);
     let next: number;
@@ -414,8 +423,8 @@
           aria-selected={tab === active}
           aria-controls={panelId}
           tabindex={tab === active ? 0 : -1}
-          onclick={() => {
-            choose(tab);
+          onclick={(event) => {
+            void onTabClick(event, tab);
           }}
           onkeydown={ontabkeydown}
         >
