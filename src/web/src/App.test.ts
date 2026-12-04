@@ -30,7 +30,14 @@ class FakeSocket implements SocketLike {
   }
 
   hello(): void {
-    this.receive({ type: "hello", protocol: 1, proxy: "9.9", connection: "c", topics: [] });
+    this.receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics: [],
+      view_only: false,
+    });
   }
 
   serverClose(code: number): void {
@@ -338,6 +345,7 @@ describe("App data windows", () => {
       proxy: "9.9",
       connection: "c",
       topics: list,
+      view_only: false,
       ...(hints === undefined ? {} : { topic_hints: hints }),
     });
   }
@@ -993,7 +1001,7 @@ describe("App layouts", () => {
     await settle();
   }
 
-  function helloWith(): void {
+  function helloWith(viewOnly = false): void {
     answered.clear();
     last().receive({
       type: "hello",
@@ -1001,6 +1009,7 @@ describe("App layouts", () => {
       proxy: "9.9",
       connection: "c",
       topics,
+      view_only: viewOnly,
     });
   }
 
@@ -1012,7 +1021,7 @@ describe("App layouts", () => {
   /** A full-access proxy with the given layouts, after hello, probe and the startup list. */
   async function fullAccess(names: string[], current: string | null = null): Promise<void> {
     helloWith();
-    await fail("web.layouts.save", "bad_request");
+    await ok("web.layouts.list", list(names, current));
     if (requests("web.layouts.load").length > 0) {
       await ok("web.layouts.load", { name: null, layout: null, updated: null });
     }
@@ -1080,7 +1089,8 @@ describe("App layouts", () => {
     it("hides Layouts until the probe answers", async () => {
       render(makeConnection());
       helloWith();
-      expect(pending("web.layouts.save")["data"]).toEqual({});
+      expect(requests("web.layouts.list")).toHaveLength(1);
+      expect(requests("web.layouts.save")).toHaveLength(0);
       await openMenu();
       expect(labelsOfMenu()).toEqual(topics);
     });
@@ -1104,10 +1114,11 @@ describe("App layouts", () => {
 
     it("shows Load only for a view-only session", async () => {
       render(makeConnection());
-      helloWith();
-      await refuse("web.layouts.save", "view_only");
+      helloWith(true);
+      await ok("web.layouts.list", list(["Combat"]));
       await ok("web.layouts.load", { name: null, layout: null, updated: null });
       await ok("web.layouts.list", list(["Combat"]));
+      expect(requests("web.layouts.save")).toHaveLength(0);
       await openMenu();
       await choose("Layouts");
       expect(labelsOfMenu().slice(3)).toEqual(["Load"]);
@@ -1116,10 +1127,11 @@ describe("App layouts", () => {
     it("keeps Layouts hidden when the plugin is missing", async () => {
       render(makeConnection());
       helloWith();
-      await refuse("web.layouts.save", "unknown_request");
+      await refuse("web.layouts.list", "unknown_request");
       await openMenu();
       expect(labelsOfMenu()).toEqual(topics);
-      expect(requests("web.layouts.list")).toHaveLength(0);
+      expect(requests("web.layouts.list")).toHaveLength(1);
+      expect(requests("web.layouts.save")).toHaveLength(0);
       expect(requests("web.layouts.load")).toHaveLength(0);
     });
 
@@ -1144,7 +1156,7 @@ describe("App layouts", () => {
       vi.advanceTimersByTime(60000);
       await settle();
       helloWith();
-      expect(pending("web.layouts.save")).toBeDefined();
+      expect(pending("web.layouts.list")).toBeDefined();
     });
   });
 
@@ -1335,7 +1347,7 @@ describe("App layouts", () => {
     it("loads the default once when the browser has no saved windows", async () => {
       render(makeConnection());
       helloWith();
-      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.list", list([]));
       expect(pending("web.layouts.load")["data"]).toBeUndefined();
       await ok("web.layouts.load", stored);
       expect(target.querySelector('section[data-window="test.alpha"]')).not.toBeNull();
@@ -1346,22 +1358,22 @@ describe("App layouts", () => {
       localStorage.setItem(key("test.beta"), JSON.stringify({ open: false, ...rect }));
       render(makeConnection());
       helloWith();
-      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.list", list([]));
       expect(requests("web.layouts.load")).toHaveLength(0);
     });
 
     it("changes nothing when no default is set", async () => {
       render(makeConnection());
       helloWith();
-      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.list", list([]));
       await ok("web.layouts.load", { name: null, layout: null, updated: null });
       expect(savedKeys()).toEqual([]);
     });
 
     it("is also tried for a view-only session", async () => {
       render(makeConnection());
-      helloWith();
-      await refuse("web.layouts.save", "view_only");
+      helloWith(true);
+      await ok("web.layouts.list", list([]));
       await ok("web.layouts.load", stored);
       expect(target.querySelector('section[data-window="test.alpha"]')).not.toBeNull();
     });
@@ -1369,7 +1381,7 @@ describe("App layouts", () => {
     it("is not tried again after a reconnect", async () => {
       render(makeConnection());
       helloWith();
-      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.list", list([]));
       await ok("web.layouts.load", stored);
       await ok("web.layouts.list", list([]));
       const first = last();
@@ -1378,7 +1390,7 @@ describe("App layouts", () => {
       await settle();
       expect(last()).not.toBe(first);
       helloWith();
-      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.list", list([]));
       expect(requests("web.layouts.load")).toHaveLength(0);
     });
 
@@ -1397,7 +1409,7 @@ describe("App layouts", () => {
       } as unknown as Storage;
       render(makeConnection(), { storage: broken });
       helloWith();
-      await fail("web.layouts.save", "bad_request");
+      await ok("web.layouts.list", list([]));
       expect(requests("web.layouts.load")).toHaveLength(1);
     });
   });

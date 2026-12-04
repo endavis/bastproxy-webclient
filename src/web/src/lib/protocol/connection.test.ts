@@ -42,7 +42,15 @@ class MockSocket implements SocketLike {
   }
 
   hello(topics: string[] = ["t1", "t2"], protocol = 1, extra: Record<string, unknown> = {}): void {
-    this.receive({ type: "hello", protocol, proxy: "9.9", connection: "c", topics, ...extra });
+    this.receive({
+      type: "hello",
+      protocol,
+      proxy: "9.9",
+      connection: "c",
+      topics,
+      view_only: false,
+      ...extra,
+    });
   }
 }
 
@@ -595,6 +603,12 @@ describe("view-only", () => {
     vi.advanceTimersByTime(60000);
     last().hello();
     expect(get(conn.state).viewOnly).toBe(false);
+  });
+
+  it.each([true, false])("takes view_only %s from the hello", (flag) => {
+    const { conn } = opened();
+    last().hello(["t1"], 1, { view_only: flag });
+    expect(get(conn.state).viewOnly).toBe(flag);
   });
 });
 

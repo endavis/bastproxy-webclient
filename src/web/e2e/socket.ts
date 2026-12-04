@@ -4,6 +4,7 @@ export const hello = (
   proxy = "9.9",
   topics: string[] = [],
   topicHints?: Record<string, unknown>,
+  viewOnly = false,
 ): string =>
   JSON.stringify({
     v: 1,
@@ -12,6 +13,7 @@ export const hello = (
     proxy,
     connection: "c",
     topics,
+    view_only: viewOnly,
     ...(topicHints === undefined ? {} : { topic_hints: topicHints }),
   });
 
@@ -234,7 +236,14 @@ export async function layoutProxy(
           ws.send(requestError(id, "unknown_request"));
       }
     });
-    ws.send(hello("9.9", options.topics ?? ["test.alpha", "test.beta"]));
+    ws.send(
+      hello(
+        "9.9",
+        options.topics ?? ["test.alpha", "test.beta"],
+        undefined,
+        access === "view-only",
+      ),
+    );
   });
   return { layouts, defaultName: () => defaultName, requests };
 }

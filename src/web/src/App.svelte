@@ -252,13 +252,13 @@
     }
   }
 
-  // After each hello: find out what this session may do, then try the default layout (once per
+  // After each hello: find out whether the proxy has the layouts plugin (a list request), then try the default layout (once per
   // page load) and fetch the list.
   async function startLayouts(): Promise<void> {
     layoutRun += 1;
     const run = layoutRun;
     layoutAccess = "unknown";
-    const access = await probeLayoutAccess(connection);
+    const access = await probeLayoutAccess(connection, connState?.viewOnly ?? false);
     if (run !== layoutRun) return;
     layoutAccess = access;
     if (access === "unavailable") return;

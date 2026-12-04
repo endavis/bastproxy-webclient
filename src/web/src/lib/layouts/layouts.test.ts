@@ -139,27 +139,39 @@ describe("the requests", () => {
 });
 
 describe("probeLayoutAccess", () => {
-  it("sends a save with empty data, which writes nothing", async () => {
-    const { connection, request } = answering({});
-    await probeLayoutAccess(connection);
-    expect(request).toHaveBeenCalledWith("web.layouts.save", {});
+  it("sends a list, which writes nothing, and never a save", async () => {
+    const { connection, request } = answering({ layouts: [], default: null });
+    await probeLayoutAccess(connection, false);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith("web.layouts.list");
   });
 
   it.each([
-    ["bad_request", "full"],
-    ["view_only", "view-only"],
+    [false, "full"],
+    [true, "view-only"],
+  ])("takes view-only %s from the hello: %s", async (viewOnly, access) => {
+    const { connection } = answering({ layouts: [], default: null });
+    await expect(probeLayoutAccess(connection, viewOnly)).resolves.toBe(access);
+  });
+
+  it.each([
     ["unknown_request", "unavailable"],
     ["timeout", "unavailable"],
     ["disconnected", "unavailable"],
-    ["error", "unavailable"],
-  ])("maps %s to %s", async (code, access) => {
-    await expect(probeLayoutAccess(failing(code))).resolves.toBe(access);
+    ["error", "full"],
+    ["bad_request", "full"],
+  ])("maps the failure %s to %s", async (code, access) => {
+    await expect(probeLayoutAccess(failing(code), false)).resolves.toBe(access);
   });
 
-  it("treats an unexpected success as full and any other failure as unavailable", async () => {
-    await expect(probeLayoutAccess(answering({}).connection)).resolves.toBe("full");
+  it("counts a failed list as present for a view-only session too", async () => {
+    await expect(probeLayoutAccess(failing("error"), true)).resolves.toBe("view-only");
+  });
+
+  it("treats an odd answer as present and a non-request failure as unavailable", async () => {
+    await expect(probeLayoutAccess(answering({}).connection, false)).resolves.toBe("full");
     const odd = { request: vi.fn().mockRejectedValue(new Error("x")) } as Requester;
-    await expect(probeLayoutAccess(odd)).resolves.toBe("unavailable");
+    await expect(probeLayoutAccess(odd, false)).resolves.toBe("unavailable");
   });
 });
 

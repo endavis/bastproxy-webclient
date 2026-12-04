@@ -135,7 +135,7 @@ test("a browser with saved windows keeps them and does not load the default", as
 });
 
 test("a view-only session can load layouts but not change them", async ({ page }) => {
-  await layoutProxy(page, {
+  const proxy = await layoutProxy(page, {
     access: "view-only",
     layouts: { Solo: { version: 1, windows: { "test.beta": { open: true, ...rect } } } },
   });
@@ -146,12 +146,15 @@ test("a view-only session can load layouts but not change them", async ({ page }
   await page.getByRole("menuitem", { name: "Load" }).click();
   await page.getByRole("menuitem", { name: "Solo" }).click();
   await expect(page.getByRole("region", { name: "test.beta" })).toBeVisible();
+  // The hello says view only, so nothing asks the proxy by trying a write.
+  expect(proxy.requests.filter((request) => request["name"] === "web.layouts.save")).toEqual([]);
 });
 
 test("a proxy without the layouts plugin has no Layouts entry", async ({ page }) => {
-  await layoutProxy(page, { access: "missing" });
+  const proxy = await layoutProxy(page, { access: "missing" });
   await ready(page);
   await page.getByRole("button", { name: "Window" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "test.alpha" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Layouts" })).toBeHidden();
+  expect(proxy.requests.map((request) => request["name"])).toEqual(["web.layouts.list"]);
 });

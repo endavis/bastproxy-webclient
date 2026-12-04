@@ -281,8 +281,9 @@ the proxy's replay of recent output, then live output.
   `WindowShell.svelte`, so views, hinted fields and raw data), and `--font-interface` (system sans-serif,
   also set on `html, body`) for menus, dialogs, titlebars, tabs and the view tab strip. A window can
   override its own content font and size (see Per-window font); without a choice `--font-content` applies.
-- **View only.** `ConnectionState.viewOnly` is true after any `view_only` error, including one that
-  rejects a call, and false after a `hello`. The input is disabled with a notice while it is true.
+- **View only.** `ConnectionState.viewOnly` is set from `hello.view_only` (a required boolean in the
+  socket schema) and is also true after any `view_only` error, including one that rejects a call.
+  The input is disabled with a notice while it is true.
 - **Login.** Without a session `/ws` answers 401, which the page sees as a close before any `hello`; an
   ended session closes with 4001. The status bar then tells the user to run `#bp.core.web.login` and
   open the link it replies with. It does so on `session-ended`, and on `reconnecting` when no `hello`
@@ -493,12 +494,13 @@ Rename and Delete use `LayoutDialog`: Delete asks for confirmation, a refusal sh
 `role="alert"` and keeps it open, and saving over a name that exists says it replaces that layout. Other
 results show in a short-lived notice (`role="status"`, or `role="alert"` for an error).
 
-**Access and the probe.** The hello has no view-only field, so after each hello the client sends
-`web.layouts.save` with empty data, which the proxy refuses before it writes anything: a `bad_request`
-response means the session may change layouts, an `error` `view_only` that it may only load, and
-`unknown_request` that the plugin is not loaded. Anything else, such as a timeout, counts as missing. The
-Layouts entry stays hidden until the probe answers, and stays hidden when the plugin is missing, on
-timeout and while disconnected. A view-only session gets **Load** only.
+**Access and the probe.** Whether the session may change layouts comes from `hello.view_only`, which is
+`ConnectionState.viewOnly`. Whether the proxy has the layouts plugin comes from a read-only request:
+after each hello the client sends `web.layouts.list`. `unknown_request` means the plugin is not loaded and
+a timeout or closed connection counts as missing; any other answer means it is present. The client never
+sends a write request to find out. The Layouts entry stays hidden until that answers, and stays hidden
+when the plugin is missing, on timeout and while disconnected. A view-only session gets **Load** only.
+A `view_only` refusal of a later write also switches the session to view-only access.
 
 **Loading.** `windowStore.apply` sets every window in the layout, closes (keeping its rect) the open
 windows that are not in it, saves each change to `localStorage` and clears the "held open" marks of

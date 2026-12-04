@@ -80,6 +80,8 @@ interface HelloMessage extends Envelope<"hello"> {
   proxy: string;
   connection: string;
   topics: string[];
+  /** True for a view-only session: it may watch but not send. */
+  view_only: boolean;
   topic_hints?: unknown;
 }
 interface OutputMessage extends Envelope<"output">, OutputLine {}
@@ -180,7 +182,7 @@ const BASE = ["v", "type"] as const;
 /** The fields of each message: what the schema requires and what it allows besides. */
 export const MESSAGE_FIELDS = {
   hello: {
-    required: [...BASE, "protocol", "proxy", "connection", "topics"],
+    required: [...BASE, "protocol", "proxy", "connection", "topics", "view_only"],
     optional: ["topic_hints"],
   },
   output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
@@ -266,7 +268,8 @@ const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
     typeof m["protocol"] === "number" &&
     typeof m["proxy"] === "string" &&
     typeof m["connection"] === "string" &&
-    isStringArray(m["topics"]),
+    isStringArray(m["topics"]) &&
+    typeof m["view_only"] === "boolean",
   output: isOutput,
   replay: (m) =>
     Array.isArray(m["lines"]) &&

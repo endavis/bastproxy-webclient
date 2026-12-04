@@ -122,23 +122,25 @@ export async function setDefaultLayout(connection: Requester, name: string | nul
   await connection.request(`${PREFIX}default`, { name });
 }
 
+/** The request codes that say the plugin is missing or that nothing answered. */
+const NO_ANSWER: ReadonlySet<string> = new Set(["unknown_request", "timeout", "disconnected"]);
+
 /**
- * Find out what this session may do. Sends a save with no name, which the proxy refuses before
- * it writes anything: bad_request means the session may change layouts, view_only that it may
- * not, and unknown_request that the proxy has no layouts plugin. Any other outcome, such as a
- * timeout or a closed connection, is "unavailable".
+ * Find out whether the proxy has the layouts plugin, and what this session may do with it. Sends
+ * a list, which reads only: unknown_request means there is no plugin, any other answer means
+ * there is one. A timeout or a closed connection is no answer, so "unavailable". Whether the
+ * session may change layouts is the hello's view_only flag, passed in.
  */
-export async function probeLayoutAccess(connection: Requester): Promise<LayoutAccess> {
+export async function probeLayoutAccess(
+  connection: Requester,
+  viewOnly: boolean,
+): Promise<LayoutAccess> {
   try {
-    await connection.request(`${PREFIX}save`, {});
-    return "full";
+    await listLayouts(connection);
   } catch (error) {
-    if (error instanceof RequestError) {
-      if (error.code === "bad_request") return "full";
-      if (error.code === "view_only") return "view-only";
-    }
-    return "unavailable";
+    if (!(error instanceof RequestError) || NO_ANSWER.has(error.code)) return "unavailable";
   }
+  return viewOnly ? "view-only" : "full";
 }
 
 const ERROR_TEXT: Readonly<Record<string, string>> = {

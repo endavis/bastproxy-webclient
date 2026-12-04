@@ -56,7 +56,7 @@ export interface ConnectionState {
   topicHints: Readonly<Record<string, ProviderHints>>;
   /** The wait before the next attempt while status is reconnecting, else null. */
   retryInMs: number | null;
-  /** True after a view_only error: this client may watch but not send. Cleared by hello. */
+  /** True when this client may watch but not send: the hello says so, and any view_only error sets it. */
   viewOnly: boolean;
   /** The last close of the socket, kept across a reconnect; null before the first. */
   lastClose: LastClose | null;
@@ -386,7 +386,7 @@ export function createConnection(options: ConnectionOptions): Connection {
           topics: message.topics,
           topicHints: parseTopicHints(message.topic_hints),
           retryInMs: null,
-          viewOnly: false,
+          viewOnly: message.view_only,
         });
         for (const topic of wanted) send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
         for (const topic of watchers.keys()) {

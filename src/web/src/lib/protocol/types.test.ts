@@ -10,7 +10,14 @@ function frame(extra: Record<string, unknown>): string {
 }
 
 const valid: Record<string, string> = {
-  hello: frame({ type: "hello", protocol: 1, proxy: "1.0", connection: "c1", topics: ["a"] }),
+  hello: frame({
+    type: "hello",
+    protocol: 1,
+    proxy: "1.0",
+    connection: "c1",
+    topics: ["a"],
+    view_only: false,
+  }),
   output: frame({ type: "output", spans: [span], prompt: false, record: "r1" }),
   snapshot: frame({ type: "snapshot", topic: "t", data: [1] }),
   snapshotUnavailable: frame({ type: "snapshot", topic: "t", data: null, unavailable: "no" }),
@@ -56,6 +63,7 @@ describe("parseServerMessage", () => {
       proxy: "p",
       connection: "c",
       topics: [],
+      view_only: false,
       extra: true,
     });
     expect(parseServerMessage(hello)).not.toBeNull();
@@ -196,5 +204,22 @@ describe("response messages", () => {
     ["an ok that is not a boolean", { type: "response", id: 1, name: "n", ok: 1, data: 1 }],
   ])("rejects %s", (_name, fields) => {
     expect(parseServerMessage(frame(fields))).toBeNull();
+  });
+});
+
+describe("the hello view_only flag", () => {
+  const fields = { type: "hello", protocol: 1, proxy: "p", connection: "c", topics: [] };
+
+  it.each([true, false])("keeps %s", (flag) => {
+    expect(parseServerMessage(frame({ ...fields, view_only: flag }))).toMatchObject({
+      view_only: flag,
+    });
+  });
+
+  it.each([
+    ["missing", fields],
+    ["not a boolean", { ...fields, view_only: "yes" }],
+  ])("rejects a hello with view_only %s", (_name, body) => {
+    expect(parseServerMessage(frame(body))).toBeNull();
   });
 });
