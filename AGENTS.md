@@ -113,6 +113,12 @@ Some of these are blocked in code as well as forbidden here — committing to `m
 | **Slash Commands & Workflows** | `docs/development/ai/slash-commands.md` | Reference for "implement issue N", self-action review/adversarial-review, and cross-agent workflows. |
 | **AI Agent Walkthrough** | `docs/development/ai/first-5-minutes.md` | Narrative onboarding for the AI agent workflow (plan → implement → review → PR → merge). |
 
+## bastproxy-webclient Project Context
+
+This section is specific to this project; the sections above are shared template instructions.
+
+- **Live web checks:** a web-facing change (anything the user can see or click) must follow the `live-web-checks` rule (`.claude/rules/live-web-checks.md`; mirrors in `.github/instructions/` and `.agents/skills/`) before a PR, because mocked-socket tests missed a core contract break (endavis/bastproxy#963).
+
 ## Template Layers and Guarded Docs
 
 Configuration turns this template into a project. Know which layer a file belongs to before editing it:
