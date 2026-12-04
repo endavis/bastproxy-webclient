@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796414544653,
+  "lastUpdate": 1796417724420,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2773,6 +2773,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.577360359454209e-7",
             "extra": "mean: 1.6300954081973613 usec\nrounds: 63156"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "62d58b1d6e7ac3aaef7d74cd529d1a06d4033f76",
+          "message": "feat: make links in the output panel clickable (merges PR #100, addresses #97)\n\nVendor the updated socket schema and render output and replay spans\nthat carry a link as focusable buttons. Clicks, Enter and Space run\nthe link through the same call path as view links (shared callLink),\nshow the result in a status line, honor view-only refusals and return\nfocus to the input. A primary mousedown on a link does not start a text\nselection.\n\nAddresses #97\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T20:54:43Z",
+          "tree_id": "bbf65022abede3554ad7911fdaa4f3f0d09f5ac8",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/62d58b1d6e7ac3aaef7d74cd529d1a06d4033f76"
+        },
+        "date": 1796417724030,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9168583.395988189,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4800921072049944e-8",
+            "extra": "mean: 109.06810319657022 nsec\nrounds: 99325"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9413318.908390757,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1885410496602515e-8",
+            "extra": "mean: 106.23245740762371 nsec\nrounds: 98844"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6670275.9292303035,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4158777149126691e-8",
+            "extra": "mean: 149.91883553389852 nsec\nrounds: 68847"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2480516.1081638406,
+            "unit": "iter/sec",
+            "range": "stddev: 8.920179224898696e-8",
+            "extra": "mean: 403.1419093425008 nsec\nrounds: 196696"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 542585.7665504136,
+            "unit": "iter/sec",
+            "range": "stddev: 4.283317249098921e-7",
+            "extra": "mean: 1.8430265990161878 usec\nrounds: 59521"
           }
         ]
       }
