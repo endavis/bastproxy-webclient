@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796413444285,
+  "lastUpdate": 1796414544653,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2714,6 +2714,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.8409754945666264e-7",
             "extra": "mean: 2.1694304186682563 usec\nrounds: 47484"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ed711b42eacbe42bfa6dd523e9e98b74594bad24",
+          "message": "fix: point the status bar's login notice at the login page (merges PR #99, addresses #94)\n\n* fix: point the status bar's login notice at the login page\n\nThe notice told users to run #bp.core.web.login, but login is now a web\npage. It now says \"Not logged in?\" with a Log in link to\n/login?next=<page directory>, from the same loginUrl helper the\nlogin-expired dialog uses. The link takes the dialog's link colour so it\npasses the axe contrast check.\n\nAddresses #94\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* test: keep the login-expired no-link assertion unchanged\n\nAddresses #94\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T20:01:44Z",
+          "tree_id": "36710ff88ec27ccd35ef2a76d4a14203f287e6aa",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/ed711b42eacbe42bfa6dd523e9e98b74594bad24"
+        },
+        "date": 1796414543702,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10836234.009761145,
+            "unit": "iter/sec",
+            "range": "stddev: 1.205219733978376e-8",
+            "extra": "mean: 92.28298310088286 nsec\nrounds: 102313"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10996360.734505892,
+            "unit": "iter/sec",
+            "range": "stddev: 2.644496756332418e-8",
+            "extra": "mean: 90.9391774373191 nsec\nrounds: 112575"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8269943.919188769,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5697423570460385e-8",
+            "extra": "mean: 120.91980426610849 nsec\nrounds: 85933"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2856083.3140307176,
+            "unit": "iter/sec",
+            "range": "stddev: 8.708694837008358e-8",
+            "extra": "mean: 350.12984218192344 nsec\nrounds: 196967"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 613461.025024203,
+            "unit": "iter/sec",
+            "range": "stddev: 1.577360359454209e-7",
+            "extra": "mean: 1.6300954081973613 usec\nrounds: 63156"
           }
         ]
       }
