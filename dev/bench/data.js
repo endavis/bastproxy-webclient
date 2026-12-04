@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796393249641,
+  "lastUpdate": 1796406076548,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2596,6 +2596,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3768940416487276e-7",
             "extra": "mean: 1.292093503980698 usec\nrounds: 83251"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d51dd4db9c19f2fb181edd676e7e4ed62e71ec2d",
+          "message": "fix: show a login link when the web client's login has expired (merges PR #95, addresses #93)\n\nfix: show a login dialog when the web session has expired (addresses #93)\n\nWhen a socket closes before any hello, the connection now checks the\nsession with a same-origin GET of /data/ (401 without a session). On 401\nit stops reconnecting, enters the login-expired status and App opens a\ndialog with a Log in link to /login?next=<client path>. A valid session\nor a failed fetch keeps reconnecting. The session-ended message now\npoints at the login page.\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T17:40:34Z",
+          "tree_id": "2a59c2042f2834f8b91fe390d96a3a6e7f8168a0",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d51dd4db9c19f2fb181edd676e7e4ed62e71ec2d"
+        },
+        "date": 1796406076048,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8132836.074214679,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7747186384088754e-8",
+            "extra": "mean: 122.95833715012654 nsec\nrounds: 79911"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8484252.37689504,
+            "unit": "iter/sec",
+            "range": "stddev: 1.379990788259652e-8",
+            "extra": "mean: 117.86542356086387 nsec\nrounds: 88724"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5387548.600147235,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8837731671984814e-8",
+            "extra": "mean: 185.61317478837614 nsec\nrounds: 55547"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2156747.787289621,
+            "unit": "iter/sec",
+            "range": "stddev: 8.276098292259604e-8",
+            "extra": "mean: 463.66107613199284 nsec\nrounds: 187266"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 460813.90499343927,
+            "unit": "iter/sec",
+            "range": "stddev: 2.0366011469950337e-7",
+            "extra": "mean: 2.1700734052594126 usec\nrounds: 47735"
           }
         ]
       }
