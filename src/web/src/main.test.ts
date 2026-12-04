@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 class StubWebSocket {
   static urls: string[] = [];
+  static instances: StubWebSocket[] = [];
   onmessage: unknown = null;
   onclose: unknown = null;
 
   constructor(url: string) {
     StubWebSocket.urls.push(url);
+    StubWebSocket.instances.push(this);
   }
 
   send(): void {}
@@ -41,5 +43,42 @@ describe("main", () => {
 
   it("throws when the page has no #app element", async () => {
     await expect(import("./main")).rejects.toThrow("#app");
+  });
+});
+
+describe("main session check", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal("WebSocket", StubWebSocket);
+    StubWebSocket.urls = [];
+    StubWebSocket.instances = [];
+    document.body.innerHTML = '<div id="app"></div>';
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("checks /data/ when the first socket closes before a hello", async () => {
+    vi.useFakeTimers();
+    // jsdom has no showModal on a dialog.
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
+      this.setAttribute("open", "");
+    };
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue({ status: 401 } as Response);
+    await import("./main");
+    await Promise.resolve();
+    const stub = StubWebSocket.instances[0];
+    (stub?.onclose as (event: CloseEvent) => void)(new CloseEvent("close", { code: 1006 }));
+    expect(spy).toHaveBeenCalledWith(
+      "/data/",
+      expect.objectContaining({ credentials: "same-origin" }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    spy.mockRestore();
+    vi.useRealTimers();
   });
 });

@@ -148,6 +148,7 @@ UI: panels build on it. The protocol is described in the
 | `types.ts` | Message types (including `request` and `response`), error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage` |
 | `stores.ts` | `createLineStore` (the newest output lines, with `push`, `append` and `replace`) and `createTopicStore` (the state of each topic) |
 | `connection.ts` | `createConnection`: the socket, reconnects, calls, requests and subscriptions; `socketUrl`, `CallError` and `RequestError` |
+| `session.ts` | `checkSession` (a same-origin fetch of `/data/`: 401 is `expired`, 200 is `valid`, anything else `unknown`) and `loginUrl` (`/login?next=` plus the page's directory) |
 | `index.ts` | The public exports |
 
 After hello the proxy may send `replay` messages: the recent MUD output, oldest first, possibly several in a
@@ -165,7 +166,11 @@ record and sent the whole buffer, which replaces the panel as before. The store 
 
 `createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,
 `close`, `sendInput`, `sendCols`, `call`, `request`, `subscribe`/`unsubscribe` and `watch`. `state.topicHints` holds
-the provider display hints of the last hello (below). `state.status` is one of:
+the provider display hints of the last hello (below). The optional `checkSession` option
+(`() => Promise<"expired" | "valid" | "unknown">`, wired in `main.ts` to `checkSession()`) is asked once
+when a socket closes before any hello and not with 4001, while the normal retry stays scheduled. Only
+`expired` stops the reconnects; `valid`, `unknown` and a rejection keep them going. A result that arrives
+after a connect, hello, `close()` or stop is ignored, and one check runs at a time. `state.status` is one of:
 
 - `connecting`: a socket is open and the proxy's hello has not arrived.
 - `open`: hello arrived. Topics already subscribed are subscribed again.
@@ -173,6 +178,8 @@ the provider display hints of the last hello (below). `state.status` is one of:
   of 30 s, and goes back to 500 ms at the next hello.
 - `update-client`: the hello named a protocol other than 1. The client closes and does not retry.
 - `session-ended`: close code 4001 (logout or an invalid session). It does not retry.
+- `login-expired`: a socket closed before any hello and the `checkSession` option answered `expired`. It
+  does not retry; `message` is "Your login has expired." and `lastClose` keeps the close.
 - `closed`: the user called `close`.
 
 Every close the proxy or network causes is logged to the browser console (`info` for 1000, 1001 and
@@ -243,7 +250,7 @@ pass. The example views are also the renderer's test inputs.
 
 `App.svelte` is the terminal view on the protocol client: a menu bar (Window, then Help with About, Proxy pages and Data index), the output
 panel, the input line and the status bar below it. The title stays in the page as a visually hidden
-`h1`. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location) })` and
+`h1`. `main.ts` creates the connection with `createConnection({ url: socketUrl(window.location), checkSession })` and
 passes it to `App` as the required `connection` prop; `App` calls `connect()` when it mounts and
 `close()` when it unmounts. Tests give it a connection on a fake socket. After a page reload the panel shows
 the proxy's replay of recent output, then live output.
@@ -256,7 +263,8 @@ the proxy's replay of recent output, then live output.
 | `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth |
 | `../menu/AboutDialog.svelte` | A native `<dialog>` opened with `showModal()`: client version, proxy version, the two repository links and an x close button; Escape and a click on the backdrop close it |
 | `../windows/` | The data windows (see Data windows below) |
-| `StatusBar.svelte` | The connection status, the connection message and the login notice |
+| `StatusBar.svelte` | The connection status, the connection message, the login notice and, on `login-expired`, a "Log in" link (`loginHref`) |
+| `LoginExpiredDialog.svelte` | A native `<dialog>` opened with `showModal()` when the status becomes `login-expired`: a "Log in" link (focused) to `/login?next=<the page's directory>`; x, Escape and the backdrop close it, and the status bar keeps the link |
 | `palette.ts`, `colours.css` | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ |
 | `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize` |
 
@@ -287,7 +295,10 @@ the proxy's replay of recent output, then live output.
 - **Login.** Without a session `/ws` answers 401, which the page sees as a close before any `hello`; an
   ended session closes with 4001. The status bar then tells the user to run `#bp.core.web.login` and
   open the link it replies with. It does so on `session-ended`, and on `reconnecting` when no `hello`
-  has arrived since the page loaded.
+  has arrived since the page loaded. When a close comes before any hello, the client also asks `/data/`
+  (see `checkSession`): a 401 means the login expired, the status becomes `login-expired`, the reconnects
+  stop and `App` opens the Login expired dialog, whose link goes to `/login?next=/webclient/` in
+  production. The page does not redirect on its own. The check needs no core change.
 - **Client version.** `doit web_build` passes the installed package version (the hatch-vcs version) to
   npm as `BASTPROXY_WEBCLIENT_VERSION`; `vite.config.ts` bakes it in as `__CLIENT_VERSION__` and
   `lib/version.ts` exports it. A plain `npm run build` or a test run shows `dev`. After the build,
@@ -553,7 +564,7 @@ sideways, that the input line sits inside the window with the status bar below i
 output panel fills the space between the header and the input line, also with the Help menu and the
 About dialog open. `e2e/menu.spec.ts` covers the URL each of Proxy pages and Data index opens, About's contents, closing it (x, Escape, backdrop) with the
 focus returning to the input, the keyboard-only flow, and the focus rules above. `e2e/socket.ts` holds the mock frame
-builders these tests share. `e2e/windows.spec.ts` covers opening, updating and closing a window with the
+builders these tests share. `e2e/session.spec.ts` closes the mocked socket before any hello and answers `/data/` with 401 (the dialog, its link target, axe, focus, Escape, no further sockets) or 200 (the client keeps reconnecting and shows no dialog). `e2e/windows.spec.ts` covers opening, updating and closing a window with the
 input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
 move and resize, reload persistence, blocked storage, `topic_removed` and the waiting and unavailable
 states, all asserting no page or console error. It also covers hinted windows: one that opens on an update

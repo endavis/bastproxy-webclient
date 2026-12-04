@@ -1414,3 +1414,62 @@ describe("App layouts", () => {
     });
   });
 });
+
+describe("login expired", () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement): void {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  function expiring(answer: "expired" | "valid"): Connection {
+    return createConnection({
+      url: "ws://proxy/ws",
+      createSocket: () => new FakeSocket(),
+      checkSession: () => Promise.resolve(answer),
+    });
+  }
+
+  async function settle(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+  }
+
+  it("opens the dialog with a link to the login page and marks the status bar", async () => {
+    render(expiring("expired"));
+    last().serverClose(1006);
+    await settle();
+    const dialog = target.querySelector("dialog");
+    expect(dialog?.hasAttribute("open")).toBe(true);
+    expect(dialog?.querySelector("a")?.getAttribute("href")).toBe("/login?next=/");
+    expect(target.querySelector(".status")?.textContent).toContain("Login expired");
+  });
+
+  it("closes the dialog without reconnecting and keeps the status bar link", async () => {
+    render(expiring("expired"));
+    last().serverClose(1006);
+    await settle();
+    target.querySelector<HTMLButtonElement>('dialog button[aria-label="Close"]')?.click();
+    flushSync();
+    expect(target.querySelector("dialog")).toBeNull();
+    vi.advanceTimersByTime(120000);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(target.querySelector(".status a")?.getAttribute("href")).toBe("/login?next=/");
+  });
+
+  it("opens no dialog while the session is valid", async () => {
+    render(expiring("valid"));
+    last().serverClose(1006);
+    await settle();
+    expect(target.querySelector("dialog")).toBeNull();
+  });
+});

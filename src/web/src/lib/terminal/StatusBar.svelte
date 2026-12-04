@@ -1,7 +1,11 @@
 <script lang="ts">
   import type { ConnectionState } from "../protocol";
 
-  let { state, helloSeen }: { state: ConnectionState; helloSeen: boolean } = $props();
+  let {
+    state,
+    helloSeen,
+    loginHref = undefined,
+  }: { state: ConnectionState; helloSeen: boolean; loginHref?: string | undefined } = $props();
 
   const text = $derived.by((): string => {
     switch (state.status) {
@@ -17,6 +21,8 @@
         return "Update the web client";
       case "session-ended":
         return "Session ended";
+      case "login-expired":
+        return "Login expired";
       case "closed":
         return "Disconnected";
     }
@@ -39,6 +45,9 @@
   <span class="state">{text}</span>
   {#if state.message !== null}
     <span class="message">{state.message}</span>
+  {/if}
+  {#if state.status === "login-expired" && loginHref !== undefined}
+    <a class="login" href={loginHref}>Log in</a>
   {/if}
   {#if needsLogin}
     <span class="login">

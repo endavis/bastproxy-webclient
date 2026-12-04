@@ -1,6 +1,7 @@
 import { derived, get, writable, type Readable } from "svelte/store";
 
 import { parseTopicHints, type ProviderHints } from "./hints";
+import type { SessionCheck } from "./session";
 import {
   createLineStore,
   createTopicStore,
@@ -31,7 +32,13 @@ export interface SocketLike {
 }
 
 type ConnectionStatus =
-  "connecting" | "open" | "reconnecting" | "update-client" | "session-ended" | "closed";
+  | "connecting"
+  | "open"
+  | "reconnecting"
+  | "update-client"
+  | "session-ended"
+  | "login-expired"
+  | "closed";
 
 /** The most recent socket close the proxy or network caused. */
 interface LastClose {
@@ -69,6 +76,11 @@ export interface ConnectionOptions {
   initialBackoffMs?: number;
   maxBackoffMs?: number;
   maxLines?: number;
+  /**
+   * Asked when a socket closes before any hello, to tell an expired login from a network drop.
+   * An "expired" answer stops the reconnects. Without it no check is made.
+   */
+  checkSession?: () => Promise<SessionCheck>;
 }
 
 export type CallFailure = CallReason | ErrorCode | "disconnected";
@@ -210,6 +222,10 @@ export function createConnection(options: ConnectionOptions): Connection {
   let openedAt: number | null = null;
   let nextId = 1;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  // Bumped whenever a session check result would no longer apply; checkRunning holds the token
+  // of the check in flight, so one check runs at a time per token.
+  let checkToken = 0;
+  let checkRunning: number | null = null;
 
   function isWatched(topic: string): boolean {
     return (watchers.get(topic)?.size ?? 0) > 0;
@@ -253,6 +269,7 @@ export function createConnection(options: ConnectionOptions): Connection {
 
   function stop(status: ConnectionStatus, message: string | null, code: number): void {
     const old = socket;
+    checkToken += 1;
     dropSocket();
     if (retryTimer !== null) clearTimeout(retryTimer);
     retryTimer = null;
@@ -292,20 +309,37 @@ export function createConnection(options: ConnectionOptions): Connection {
     }, delay);
   }
 
+  function verifySession(): void {
+    const check = options.checkSession;
+    if (check === undefined || checkRunning === checkToken) return;
+    const mine = checkToken;
+    checkRunning = mine;
+    const finish = (result: SessionCheck): void => {
+      if (checkRunning === mine) checkRunning = null;
+      if (mine !== checkToken || result !== "expired") return;
+      stop("login-expired", "Your login has expired.", CLOSE_NORMAL);
+    };
+    check().then(finish, () => {
+      finish("unknown");
+    });
+  }
+
   function handleClose(event: CloseEvent): void {
+    const hadHello = isOpen;
     dropSocket();
     if (event.code === CLOSE_SESSION_ENDED) {
       const lastClose = recordClose(event, null);
       patch({
         lastClose,
         status: "session-ended",
-        message: "The session ended. Log in again with the proxy's login command.",
+        message: "The session ended. Log in again on the proxy's login page.",
         retryInMs: null,
       });
       return;
     }
     const delay = Math.min(initialBackoffMs * 2 ** attempt, maxBackoffMs);
     scheduleReconnect(CLOSE_MESSAGES[event.code] ?? null, recordClose(event, delay), delay);
+    if (!hadHello) verifySession();
   }
 
   function handleResult(message: ResultMessage): void {
@@ -378,6 +412,7 @@ export function createConnection(options: ConnectionOptions): Connection {
           return;
         }
         attempt = 0;
+        checkToken += 1;
         isOpen = true;
         patch({
           status: "open",
@@ -480,6 +515,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     lines,
     connect(): void {
       if (socket !== null || retryTimer !== null) return;
+      checkToken += 1;
       attempt = 0;
       open(false);
     },
