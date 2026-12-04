@@ -6,7 +6,24 @@
   import AboutDialog from "./lib/menu/AboutDialog.svelte";
   import Menu from "./lib/menu/Menu.svelte";
   import { proxyLinks } from "./lib/menu/proxyLinks";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
+
+  import LayoutDialog from "./lib/layouts/LayoutDialog.svelte";
+  import {
+    deleteLayout,
+    layoutErrorText,
+    listLayouts,
+    loadLayout,
+    probeLayoutAccess,
+    renameLayout,
+    saveLayout,
+    setDefaultLayout,
+    type LayoutAccess,
+    type LayoutList,
+    type LayoutWindows,
+  } from "./lib/layouts/layouts";
+  import { layoutMenuItems } from "./lib/layouts/menu";
+  import { RequestError } from "./lib/protocol";
 
   import { focusInput } from "./lib/terminal/focus";
   import InputLine from "./lib/terminal/InputLine.svelte";
@@ -17,7 +34,7 @@
   import { isEmpty } from "./lib/windows/empty";
   import type { WindowFont } from "./lib/windows/font";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
-  import { browserStorage } from "./lib/windows/storage";
+  import { browserStorage, hasSavedWindows } from "./lib/windows/storage";
   import { createWindowStore, type WindowState } from "./lib/windows/windowStore";
 
   let {
@@ -33,6 +50,7 @@
   let sent: GridSize | null = null;
   let aboutOpen = $state(false);
   let help: Menu | undefined = $state();
+  let windowMenu: Menu | undefined = $state();
 
   interface MenuItem {
     label: string;
@@ -47,11 +65,26 @@
   // not hide them. Left on any update, close or hide.
   const heldUntilChange: Record<string, true> = {};
 
+  // Named layouts on the proxy. The Layouts menu entry shows once the probe says what this
+  // session may do; the default layout is tried once per page load, and only when this browser
+  // had no saved window state when the page opened.
+  let layoutAccess: LayoutAccess = $state("unknown");
+  let layoutList: LayoutList = $state({ layouts: [], default: null });
+  let layoutDialog: { kind: "save" | "rename" | "delete"; name: string } | null = $state(null);
+  let dialogBusy = $state(false);
+  let dialogError: string | null = $state(null);
+  let notice: { text: string; error: boolean } | null = $state(null);
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  // svelte-ignore state_referenced_locally
+  const freshBrowser = !hasSavedWindows(storage);
+  let defaultTried = false;
+  let layoutRun = 0;
+
   const topics = $derived(connState?.topics ?? []);
   const topicHints = $derived(connState?.topicHints ?? {});
   const titleOf = (topic: string): string => topicHints[topic]?.title ?? topic;
   const openTopics = $derived(topics.filter((topic) => windows[topic]?.open === true));
-  const windowItems: MenuItem[] = $derived(
+  const topicItems: MenuItem[] = $derived(
     topics.length === 0
       ? [{ label: "No topics", select: () => undefined, disabled: true }]
       : topics.map((topic) => ({
@@ -62,6 +95,32 @@
           },
         })),
   );
+  const windowItems = $derived([
+    ...topicItems,
+    ...layoutMenuItems(
+      { access: layoutAccess, ...layoutList },
+      {
+        load: (name: string) => {
+          void loadNamedLayout(name);
+        },
+        save: () => {
+          openLayoutDialog("save", "");
+        },
+        rename: (name: string) => {
+          openLayoutDialog("rename", name);
+        },
+        remove: (name: string) => {
+          openLayoutDialog("delete", name);
+        },
+        setDefault: (name: string) => {
+          void changeDefault(name);
+        },
+        clearDefault: () => {
+          void changeDefault(null);
+        },
+      },
+    ),
+  ]);
 
   function setWindow(topic: string, next: WindowState): void {
     windowStore.set(topic, next);
@@ -166,6 +225,148 @@
   function chooseTab(topic: string, activeTab: string): void {
     windowStore.patch(topic, { activeTab });
   }
+
+  function showNotice(text: string, error: boolean): void {
+    if (noticeTimer !== null) clearTimeout(noticeTimer);
+    notice = { text, error };
+    noticeTimer = setTimeout(() => {
+      notice = null;
+      noticeTimer = null;
+    }, 8000);
+  }
+
+  function applyLayout(windowsToApply: LayoutWindows): void {
+    for (const topic of Object.keys(heldUntilChange))
+      Reflect.deleteProperty(heldUntilChange, topic);
+    windowStore.apply(windowsToApply);
+  }
+
+  async function refreshLayouts(): Promise<void> {
+    if (layoutAccess !== "full" && layoutAccess !== "view-only") return;
+    const run = layoutRun;
+    try {
+      const list = await listLayouts(connection);
+      if (run === layoutRun) layoutList = list;
+    } catch {
+      // Keep the list shown last; the next open asks again.
+    }
+  }
+
+  // After each hello: find out whether the proxy has the layouts plugin (a list request), then try the default layout (once per
+  // page load) and fetch the list.
+  async function startLayouts(): Promise<void> {
+    layoutRun += 1;
+    const run = layoutRun;
+    layoutAccess = "unknown";
+    const access = await probeLayoutAccess(connection, connState?.viewOnly ?? false);
+    if (run !== layoutRun) return;
+    layoutAccess = access;
+    if (access === "unavailable") return;
+    if (freshBrowser && !defaultTried) {
+      defaultTried = true;
+      try {
+        const loaded = await loadLayout(connection);
+        if (run !== layoutRun) return;
+        if (loaded.windows !== null) applyLayout(loaded.windows);
+      } catch {
+        // No default to load: the browser keeps what it has.
+      }
+    }
+    await refreshLayouts();
+  }
+
+  function noteViewOnly(error: unknown): void {
+    if (error instanceof RequestError && error.code === "view_only") layoutAccess = "view-only";
+  }
+
+  async function loadNamedLayout(name: string): Promise<void> {
+    try {
+      const loaded = await loadLayout(connection, name);
+      if (loaded.windows === null) {
+        showNotice(`The layout "${name}" could not be read.`, true);
+        return;
+      }
+      applyLayout(loaded.windows);
+      showNotice(`Loaded the layout "${name}".`, false);
+    } catch (error) {
+      showNotice(layoutErrorText(error), true);
+    }
+    await tick();
+    focusInput();
+  }
+
+  async function changeDefault(name: string | null): Promise<void> {
+    try {
+      await setDefaultLayout(connection, name);
+      showNotice(
+        name === null ? "Cleared the default layout." : `"${name}" is now the default layout.`,
+        false,
+      );
+    } catch (error) {
+      noteViewOnly(error);
+      showNotice(layoutErrorText(error), true);
+    }
+    await refreshLayouts();
+    await tick();
+    focusInput();
+  }
+
+  function openLayoutDialog(kind: "save" | "rename" | "delete", name: string): void {
+    dialogError = null;
+    dialogBusy = false;
+    layoutDialog = { kind, name };
+  }
+
+  function closeLayoutDialog(): void {
+    layoutDialog = null;
+    dialogBusy = false;
+    dialogError = null;
+    focusInput();
+    // A view-only session has no input to focus: the Window button is where the user was.
+    if (document.activeElement !== document.getElementById("mud-input")) windowMenu?.focusButton();
+  }
+
+  async function submitLayoutDialog(typed: string): Promise<void> {
+    const dialog = layoutDialog;
+    if (dialog === null) return;
+    dialogBusy = true;
+    dialogError = null;
+    try {
+      if (dialog.kind === "save") {
+        await saveLayout(connection, typed, windowStore.snapshot());
+        showNotice(`Saved the layout "${typed}".`, false);
+      } else if (dialog.kind === "rename") {
+        await renameLayout(connection, dialog.name, typed);
+        showNotice(`Renamed the layout to "${typed}".`, false);
+      } else {
+        await deleteLayout(connection, dialog.name);
+        showNotice(`Deleted the layout "${dialog.name}".`, false);
+      }
+    } catch (error) {
+      noteViewOnly(error);
+      dialogBusy = false;
+      dialogError = layoutErrorText(error);
+      return;
+    }
+    await refreshLayouts();
+    closeLayoutDialog();
+  }
+
+  const connStatus = $derived(connState?.status);
+  $effect(() => {
+    if (connStatus === "open") {
+      untrack(() => {
+        void startLayouts();
+      });
+    } else {
+      layoutRun += 1;
+      layoutAccess = "unknown";
+    }
+  });
+
+  $effect(() => () => {
+    if (noticeTimer !== null) clearTimeout(noticeTimer);
+  });
 
   // After a hello, the windows saved as open come back, for the topics the proxy announces.
   $effect(() => {
@@ -282,7 +483,14 @@
   <header>
     <h1 class="visually-hidden">{title}</h1>
     <nav aria-label="Menu bar" data-owns-focus>
-      <Menu label="Window" items={windowItems} />
+      <Menu
+        bind:this={windowMenu}
+        label="Window"
+        items={windowItems}
+        onopen={() => {
+          void refreshLayouts();
+        }}
+      />
       <Menu bind:this={help} label="Help" items={helpItems} />
     </nav>
   </header>
@@ -351,6 +559,24 @@
       {/each}
     </div>
   {/if}
+  {#if notice}
+    <p class="notice" class:error={notice.error} role={notice.error ? "alert" : "status"}>
+      {notice.text}
+    </p>
+  {/if}
+  {#if layoutDialog}
+    <LayoutDialog
+      kind={layoutDialog.kind}
+      name={layoutDialog.name}
+      existing={layoutList.layouts.map((layout) => layout.name)}
+      busy={dialogBusy}
+      error={dialogError}
+      onsubmit={(name: string) => {
+        void submitLayoutDialog(name);
+      }}
+      onclose={closeLayoutDialog}
+    />
+  {/if}
   {#if aboutOpen}
     <AboutDialog proxy={connState?.proxy ?? null} onclose={closeAbout} />
   {/if}
@@ -388,6 +614,21 @@
   }
   .windows :global(.window) {
     pointer-events: auto;
+  }
+  .notice {
+    position: fixed;
+    right: 0.5rem;
+    bottom: 2rem;
+    z-index: 6;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    color: #e5e5e5;
+    background: #1e2433;
+    border: 1px solid #3a4560;
+  }
+  .notice.error {
+    color: #ffb4b4;
+    border-color: #a04040;
   }
   .visually-hidden {
     position: absolute;

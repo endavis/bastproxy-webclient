@@ -29,6 +29,7 @@ test("shows output, sends input and the window size, and breaks no CSP", async (
         proxy: "9.9",
         connection: "c",
         topics: [],
+        view_only: false,
       }),
     );
     ws.send(

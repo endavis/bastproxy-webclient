@@ -10,13 +10,31 @@ function frame(extra: Record<string, unknown>): string {
 }
 
 const valid: Record<string, string> = {
-  hello: frame({ type: "hello", protocol: 1, proxy: "1.0", connection: "c1", topics: ["a"] }),
+  hello: frame({
+    type: "hello",
+    protocol: 1,
+    proxy: "1.0",
+    connection: "c1",
+    topics: ["a"],
+    view_only: false,
+  }),
   output: frame({ type: "output", spans: [span], prompt: false, record: "r1" }),
   snapshot: frame({ type: "snapshot", topic: "t", data: [1] }),
   snapshotUnavailable: frame({ type: "snapshot", topic: "t", data: null, unavailable: "no" }),
   update: frame({ type: "update", topic: "t", data: { a: 1 } }),
   resultOk: frame({ type: "result", id: 1, ok: true, reply }),
   resultFailed: frame({ type: "result", id: "x", ok: false, reply, reason: "failed" }),
+  responseOk: frame({ type: "response", id: 1, name: "web.layouts.list", ok: true, data: null }),
+  responseOkData: frame({ type: "response", id: "a", name: "n.x", ok: true, data: { a: [1] } }),
+  responseFailed: frame({
+    type: "response",
+    id: 2,
+    name: "web.layouts.save",
+    ok: false,
+    code: "bad_name",
+    message: "m",
+  }),
+  unknownRequest: frame({ type: "error", code: "unknown_request", message: "m", id: 3 }),
   error: frame({ type: "error", code: "bad_message", message: "m", for: "call", id: 4 }),
   errorTopic: frame({ type: "error", code: "unknown_topic", message: "m", topic: "t" }),
 };
@@ -45,6 +63,7 @@ describe("parseServerMessage", () => {
       proxy: "p",
       connection: "c",
       topics: [],
+      view_only: false,
       extra: true,
     });
     expect(parseServerMessage(hello)).not.toBeNull();
@@ -156,5 +175,51 @@ describe("parseServerMessage replay", () => {
     ["an item with bad spans", frame({ type: "replay", lines: [item("a", { spans: [{}] })] })],
   ])("rejects %s", (_name, raw) => {
     expect(parseServerMessage(raw)).toBeNull();
+  });
+});
+
+describe("response messages", () => {
+  it("keeps the fields of a failed response", () => {
+    const raw = frame({ type: "response", id: 2, name: "n", ok: false, code: "c", message: "m" });
+    expect(parseServerMessage(raw)).toMatchObject({ ok: false, code: "c", message: "m" });
+  });
+
+  it.each([
+    ["an ok response without data", { type: "response", id: 1, name: "n", ok: true }],
+    ["no name", { type: "response", id: 1, ok: true, data: 1 }],
+    ["no id", { type: "response", name: "n", ok: true, data: 1 }],
+    ["a bad id", { type: "response", id: 1.5, name: "n", ok: true, data: 1 }],
+    [
+      "a failed one without a code",
+      { type: "response", id: 1, name: "n", ok: false, message: "m" },
+    ],
+    [
+      "a failed one with an empty code",
+      { type: "response", id: 1, name: "n", ok: false, code: "", message: "m" },
+    ],
+    [
+      "a failed one without a message",
+      { type: "response", id: 1, name: "n", ok: false, code: "c" },
+    ],
+    ["an ok that is not a boolean", { type: "response", id: 1, name: "n", ok: 1, data: 1 }],
+  ])("rejects %s", (_name, fields) => {
+    expect(parseServerMessage(frame(fields))).toBeNull();
+  });
+});
+
+describe("the hello view_only flag", () => {
+  const fields = { type: "hello", protocol: 1, proxy: "p", connection: "c", topics: [] };
+
+  it.each([true, false])("keeps %s", (flag) => {
+    expect(parseServerMessage(frame({ ...fields, view_only: flag }))).toMatchObject({
+      view_only: flag,
+    });
+  });
+
+  it.each([
+    ["missing", fields],
+    ["not a boolean", { ...fields, view_only: "yes" }],
+  ])("rejects a hello with view_only %s", (_name, body) => {
+    expect(parseServerMessage(frame(body))).toBeNull();
   });
 });

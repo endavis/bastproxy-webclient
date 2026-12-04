@@ -10,9 +10,17 @@ export const SERVER_MESSAGE_TYPES = [
   "snapshot",
   "update",
   "result",
+  "response",
   "error",
 ] as const;
-export const CLIENT_MESSAGE_TYPES = ["input", "cols", "subscribe", "unsubscribe", "call"] as const;
+export const CLIENT_MESSAGE_TYPES = [
+  "input",
+  "cols",
+  "subscribe",
+  "unsubscribe",
+  "call",
+  "request",
+] as const;
 export const ERROR_CODES = [
   "bad_json",
   "bad_message",
@@ -23,6 +31,7 @@ export const ERROR_CODES = [
   "snapshot_failed",
   "topic_removed",
   "view_only",
+  "unknown_request",
 ] as const;
 export const CALL_REASONS = [
   "unknown_command",
@@ -71,6 +80,8 @@ interface HelloMessage extends Envelope<"hello"> {
   proxy: string;
   connection: string;
   topics: string[];
+  /** True for a view-only session: it may watch but not send. */
+  view_only: boolean;
   topic_hints?: unknown;
 }
 interface OutputMessage extends Envelope<"output">, OutputLine {}
@@ -102,6 +113,22 @@ interface ResultFailedMessage extends Envelope<"result"> {
   reason: CallReason;
 }
 export type ResultMessage = ResultOkMessage | ResultFailedMessage;
+interface ResponseOkMessage extends Envelope<"response"> {
+  id: CallId;
+  name: string;
+  ok: true;
+  data: unknown;
+}
+interface ResponseFailedMessage extends Envelope<"response"> {
+  id: CallId;
+  name: string;
+  ok: false;
+  /** The handler's own code, or the core codes error and timeout. */
+  code: string;
+  message: string;
+}
+/** The answer of a plugin's handler to a request. */
+export type ResponseMessage = ResponseOkMessage | ResponseFailedMessage;
 export interface ErrorMessage extends Envelope<"error"> {
   code: ErrorCode;
   message: string;
@@ -116,6 +143,7 @@ export type ServerMessage =
   | SnapshotMessage
   | UpdateMessage
   | ResultMessage
+  | ResponseMessage
   | ErrorMessage;
 
 interface InputMessage extends Envelope<"input"> {
@@ -136,8 +164,13 @@ interface CallMessage extends Envelope<"call"> {
   command: string;
   args?: string | string[] | null;
 }
+interface RequestMessage extends Envelope<"request"> {
+  id: CallId;
+  name: string;
+  data?: Record<string, unknown>;
+}
 export type ClientMessage =
-  InputMessage | ColsMessage | SubscribeMessage | UnsubscribeMessage | CallMessage;
+  InputMessage | ColsMessage | SubscribeMessage | UnsubscribeMessage | CallMessage | RequestMessage;
 
 interface FieldSpec {
   readonly required: readonly string[];
@@ -149,7 +182,7 @@ const BASE = ["v", "type"] as const;
 /** The fields of each message: what the schema requires and what it allows besides. */
 export const MESSAGE_FIELDS = {
   hello: {
-    required: [...BASE, "protocol", "proxy", "connection", "topics"],
+    required: [...BASE, "protocol", "proxy", "connection", "topics", "view_only"],
     optional: ["topic_hints"],
   },
   output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
@@ -157,12 +190,14 @@ export const MESSAGE_FIELDS = {
   snapshot: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
   update: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
   result: { required: [...BASE, "id", "ok", "reply"], optional: ["reason"] },
+  response: { required: [...BASE, "id", "name", "ok", "data"], optional: ["code", "message"] },
   error: { required: [...BASE, "code", "message"], optional: ["for", "topic", "id"] },
   input: { required: [...BASE, "text"], optional: [] },
   cols: { required: [...BASE, "cols"], optional: ["rows"] },
   subscribe: { required: [...BASE, "topic"], optional: [] },
   unsubscribe: { required: [...BASE, "topic"], optional: [] },
   call: { required: [...BASE, "id", "command"], optional: ["args"] },
+  request: { required: [...BASE, "id", "name"], optional: ["data"] },
 } as const satisfies Record<MessageType, FieldSpec>;
 
 type Fields = Record<string, unknown>;
@@ -233,7 +268,8 @@ const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
     typeof m["protocol"] === "number" &&
     typeof m["proxy"] === "string" &&
     typeof m["connection"] === "string" &&
-    isStringArray(m["topics"]),
+    isStringArray(m["topics"]) &&
+    typeof m["view_only"] === "boolean",
   output: isOutput,
   replay: (m) =>
     Array.isArray(m["lines"]) &&
@@ -245,12 +281,28 @@ const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
     isCallId(m["id"]) &&
     isReply(m["reply"]) &&
     (m["ok"] === true || (m["ok"] === false && isOneOf(CALL_REASONS, m["reason"]))),
+  response: (m) =>
+    isCallId(m["id"]) &&
+    typeof m["name"] === "string" &&
+    (m["ok"] === true ||
+      (m["ok"] === false &&
+        typeof m["code"] === "string" &&
+        m["code"] !== "" &&
+        typeof m["message"] === "string")),
   error: (m) =>
     isOneOf(ERROR_CODES, m["code"]) &&
     typeof m["message"] === "string" &&
     isOptionalString(m["for"]) &&
     isOptionalString(m["topic"]) &&
     (m["id"] === undefined || isCallId(m["id"])),
+};
+
+/**
+ * The fields a message always carries when MESSAGE_FIELDS lists more: a failed response has no
+ * data, so its required list (the schema's first variant) is too long for it.
+ */
+const ALWAYS_PRESENT: Partial<Record<ServerMessageType, readonly string[]>> = {
+  response: [...BASE, "id", "name", "ok"],
 };
 
 function isServerType(value: unknown): value is ServerMessageType {
@@ -272,6 +324,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
   if (!isRecord(value) || value["v"] !== PROTOCOL_VERSION) return null;
   const type = value["type"];
   if (!isServerType(type)) return null;
-  if (!MESSAGE_FIELDS[type].required.every((field) => field in value)) return null;
+  const required = ALWAYS_PRESENT[type] ?? MESSAGE_FIELDS[type].required;
+  if (!required.every((field) => field in value)) return null;
+  if (type === "response" && value["ok"] === true && !("data" in value)) return null;
   return CHECKS[type](value) ? (value as unknown as ServerMessage) : null;
 }

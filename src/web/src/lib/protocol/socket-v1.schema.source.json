@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/endavis/bastproxy",
   "path": "src/bastproxy/plugins/core/web/schema/socket-v1.schema.json",
-  "commit": "7f446fd99998eb209d49d3f58a102b2d613fdb48",
-  "sha256": "9974096d2a1dfa84fe889045fe86d6259e01e9c35e523f874242d1c6f12b2a65"
+  "commit": "42e2278cfa60807705ebe7af8cab39f3c118aed2",
+  "sha256": "d3e3b90bb2318e33f2fddede3d7a1961a4ae4a77aa5575ab787a5cba1c7d4e68"
 }

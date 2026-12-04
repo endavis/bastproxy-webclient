@@ -17,6 +17,7 @@ import {
   type ErrorCode,
   type ErrorMessage,
   type Reply,
+  type ResponseMessage,
   type ResultMessage,
   type ServerMessage,
 } from "./types";
@@ -55,7 +56,7 @@ export interface ConnectionState {
   topicHints: Readonly<Record<string, ProviderHints>>;
   /** The wait before the next attempt while status is reconnecting, else null. */
   retryInMs: number | null;
-  /** True after a view_only error: this client may watch but not send. Cleared by hello. */
+  /** True when this client may watch but not send: the hello says so, and any view_only error sets it. */
   viewOnly: boolean;
   /** The last close of the socket, kept across a reconnect; null before the first. */
   lastClose: LastClose | null;
@@ -85,6 +86,20 @@ export class CallError extends Error {
   }
 }
 
+/**
+ * A request that did not succeed. The code is the handler's own code, a core code (error,
+ * timeout), an error message code (unknown_request, view_only, bad_message) or "disconnected".
+ */
+export class RequestError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "RequestError";
+    this.code = code;
+  }
+}
+
 export interface Connection {
   readonly state: Readable<ConnectionState>;
   readonly lines: LineStore;
@@ -93,6 +108,12 @@ export interface Connection {
   sendInput(text: string): boolean;
   sendCols(cols: number, rows?: number): boolean;
   call(command: string, args?: string | string[] | null): Promise<Reply>;
+  /**
+   * Make a request a plugin added on the proxy and resolve with the data of its response.
+   * Rejects with a RequestError when the handler refuses, the proxy refuses the request, the
+   * connection closes or no answer comes in time.
+   */
+  request(name: string, data?: Record<string, unknown>): Promise<unknown>;
   subscribe(topic: string): Readable<TopicState>;
   unsubscribe(topic: string): void;
   /**
@@ -144,6 +165,12 @@ interface PendingCall {
   timer: ReturnType<typeof setTimeout>;
 }
 
+interface PendingRequest {
+  resolve: (data: unknown) => void;
+  reject: (error: RequestError) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 function defaultCreateSocket(url: string): SocketLike {
   return new WebSocket(url);
 }
@@ -172,6 +199,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     Set<{ update: (data: unknown) => void; snapshot: ((data: unknown) => void) | undefined }>
   >();
   const pending = new Map<CallId, PendingCall>();
+  const pendingRequests = new Map<CallId, PendingRequest>();
 
   let socket: SocketLike | null = null;
   let isOpen = false;
@@ -202,6 +230,13 @@ export function createConnection(options: ConnectionOptions): Connection {
       clearTimeout(call.timer);
       pending.delete(id);
       call.reject(new CallError("disconnected", "The connection closed before the call finished."));
+    }
+    for (const [id, request] of pendingRequests) {
+      clearTimeout(request.timer);
+      pendingRequests.delete(id);
+      request.reject(
+        new RequestError("disconnected", "The connection closed before the request finished."),
+      );
     }
   }
 
@@ -287,9 +322,25 @@ export function createConnection(options: ConnectionOptions): Connection {
     }
   }
 
+  function handleResponse(message: ResponseMessage): void {
+    const request = pendingRequests.get(message.id);
+    if (request === undefined) return;
+    clearTimeout(request.timer);
+    pendingRequests.delete(message.id);
+    if (message.ok) request.resolve(message.data);
+    else request.reject(new RequestError(message.code, message.message));
+  }
+
   function handleError(message: ErrorMessage): void {
     if (message.code === "view_only") patch({ viewOnly: true });
     if (message.id !== undefined) {
+      const request = pendingRequests.get(message.id);
+      if (request !== undefined) {
+        clearTimeout(request.timer);
+        pendingRequests.delete(message.id);
+        request.reject(new RequestError(message.code, message.message));
+        return;
+      }
       const call = pending.get(message.id);
       if (call !== undefined) {
         clearTimeout(call.timer);
@@ -335,7 +386,7 @@ export function createConnection(options: ConnectionOptions): Connection {
           topics: message.topics,
           topicHints: parseTopicHints(message.topic_hints),
           retryInMs: null,
-          viewOnly: false,
+          viewOnly: message.view_only,
         });
         for (const topic of wanted) send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
         for (const topic of watchers.keys()) {
@@ -391,6 +442,9 @@ export function createConnection(options: ConnectionOptions): Connection {
         return;
       case "result":
         handleResult(message);
+        return;
+      case "response":
+        handleResponse(message);
         return;
       case "error":
         handleError(message);
@@ -459,6 +513,26 @@ export function createConnection(options: ConnectionOptions): Connection {
           reject(new CallError("timeout", `No answer to ${command} in ${callTimeoutMs} ms.`));
         }, callTimeoutMs);
         pending.set(id, { resolve, reject, timer });
+      });
+    },
+    request(name: string, data?: Record<string, unknown>): Promise<unknown> {
+      return new Promise<unknown>((resolve, reject) => {
+        // One id counter for calls and requests, so an id never answers the wrong kind.
+        const id = nextId;
+        nextId += 1;
+        const message: ClientMessage =
+          data === undefined
+            ? { v: PROTOCOL_VERSION, type: "request", id, name }
+            : { v: PROTOCOL_VERSION, type: "request", id, name, data };
+        if (!send(message)) {
+          reject(new RequestError("disconnected", "The connection is not open."));
+          return;
+        }
+        const timer = setTimeout(() => {
+          pendingRequests.delete(id);
+          reject(new RequestError("timeout", `No answer to ${name} in ${callTimeoutMs} ms.`));
+        }, callTimeoutMs);
+        pendingRequests.set(id, { resolve, reject, timer });
       });
     },
     subscribe(topic: string): Readable<TopicState> {

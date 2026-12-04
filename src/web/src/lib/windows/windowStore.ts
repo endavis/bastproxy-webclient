@@ -1,7 +1,7 @@
 import { get, writable, type Readable } from "svelte/store";
 
 import type { Rect } from "./geometry";
-import { loadWindow, saveWindow } from "./storage";
+import { loadWindow, saveWindow, type WindowRecord } from "./storage";
 
 /** Everything remembered about one topic's window. */
 export interface WindowState {
@@ -16,6 +16,36 @@ export interface WindowState {
   layer?: number;
 }
 
+/** The storable form of a window state. */
+export function toRecord(state: WindowState): WindowRecord {
+  return {
+    open: state.open,
+    ...state.rect,
+    ...(state.autoOpen === undefined ? {} : { autoOpen: state.autoOpen }),
+    ...(state.shaded === undefined ? {} : { shaded: state.shaded }),
+    ...(state.autoWidth === undefined ? {} : { autoWidth: state.autoWidth }),
+    ...(state.activeTab === undefined ? {} : { activeTab: state.activeTab }),
+    ...(state.fontFamily === undefined ? {} : { fontFamily: state.fontFamily }),
+    ...(state.fontSize === undefined ? {} : { fontSize: state.fontSize }),
+    ...(state.layer === undefined ? {} : { layer: state.layer }),
+  };
+}
+
+/** The window state of a stored record. */
+export function fromRecord(record: WindowRecord): WindowState {
+  return {
+    open: record.open,
+    rect: { x: record.x, y: record.y, width: record.width, height: record.height },
+    ...(record.autoOpen === undefined ? {} : { autoOpen: record.autoOpen }),
+    ...(record.shaded === undefined ? {} : { shaded: record.shaded }),
+    ...(record.autoWidth === undefined ? {} : { autoWidth: record.autoWidth }),
+    ...(record.activeTab === undefined ? {} : { activeTab: record.activeTab }),
+    ...(record.fontFamily === undefined ? {} : { fontFamily: record.fontFamily }),
+    ...(record.fontSize === undefined ? {} : { fontSize: record.fontSize }),
+    ...(record.layer === undefined ? {} : { layer: record.layer }),
+  };
+}
+
 export interface WindowStore extends Readable<Record<string, WindowState>> {
   /** Load what was saved for each topic not seen before; what is in memory wins. */
   restore(topics: readonly string[]): void;
@@ -27,6 +57,13 @@ export interface WindowStore extends Readable<Record<string, WindowState>> {
   raise(topic: string): void;
   /** Put a topic's window behind every other; nothing happens if it already is. */
   lower(topic: string): void;
+  /** The windows now, as stored records by topic. */
+  snapshot(): Record<string, WindowRecord>;
+  /**
+   * Make the windows these records: every record replaces its topic's state, and a topic not
+   * in `records` that has a window is closed, keeping its rect. Everything changed is saved.
+   */
+  apply(records: Readonly<Record<string, WindowRecord>>): void;
 }
 
 /** The per-topic window state, backed by `storage` (looked up on each use). */
@@ -35,17 +72,7 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
   const restored = new Set<string>();
 
   function persist(topic: string, state: WindowState): void {
-    saveWindow(storage(), topic, {
-      open: state.open,
-      ...state.rect,
-      ...(state.autoOpen === undefined ? {} : { autoOpen: state.autoOpen }),
-      ...(state.shaded === undefined ? {} : { shaded: state.shaded }),
-      ...(state.autoWidth === undefined ? {} : { autoWidth: state.autoWidth }),
-      ...(state.activeTab === undefined ? {} : { activeTab: state.activeTab }),
-      ...(state.fontFamily === undefined ? {} : { fontFamily: state.fontFamily }),
-      ...(state.fontSize === undefined ? {} : { fontSize: state.fontSize }),
-      ...(state.layer === undefined ? {} : { layer: state.layer }),
-    });
+    saveWindow(storage(), topic, toRecord(state));
   }
 
   function set(topic: string, state: WindowState): void {
@@ -95,6 +122,29 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
     lower(topic) {
       reorder(topic, false);
     },
+    snapshot() {
+      return Object.fromEntries(
+        Object.entries(get(store)).map(([topic, state]) => [topic, toRecord(state)]),
+      );
+    },
+    apply(records) {
+      const next: Record<string, WindowState> = { ...get(store) };
+      const changed: string[] = [];
+      for (const [topic, record] of Object.entries(records)) {
+        next[topic] = fromRecord(record);
+        changed.push(topic);
+      }
+      for (const [topic, state] of Object.entries(next)) {
+        if (topic in records || !state.open) continue;
+        next[topic] = { ...state, open: false };
+        changed.push(topic);
+      }
+      store.set(next);
+      for (const topic of changed) {
+        const state = next[topic];
+        if (state !== undefined) persist(topic, state);
+      }
+    },
     restore(topics) {
       const loaded: Record<string, WindowState> = {};
       for (const topic of topics) {
@@ -102,17 +152,7 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
         restored.add(topic);
         const record = loadWindow(storage(), topic);
         if (record === null) continue;
-        loaded[topic] = {
-          open: record.open,
-          rect: { x: record.x, y: record.y, width: record.width, height: record.height },
-          ...(record.autoOpen === undefined ? {} : { autoOpen: record.autoOpen }),
-          ...(record.shaded === undefined ? {} : { shaded: record.shaded }),
-          ...(record.autoWidth === undefined ? {} : { autoWidth: record.autoWidth }),
-          ...(record.activeTab === undefined ? {} : { activeTab: record.activeTab }),
-          ...(record.fontFamily === undefined ? {} : { fontFamily: record.fontFamily }),
-          ...(record.fontSize === undefined ? {} : { fontSize: record.fontSize }),
-          ...(record.layer === undefined ? {} : { layer: record.layer }),
-        };
+        loaded[topic] = fromRecord(record);
       }
       if (Object.keys(loaded).length > 0) store.update((all) => ({ ...loaded, ...all }));
     },

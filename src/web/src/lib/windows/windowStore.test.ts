@@ -2,7 +2,7 @@ import { get } from "svelte/store";
 import { describe, expect, it, vi } from "vitest";
 
 import { loadWindow, saveWindow } from "./storage";
-import { createWindowStore } from "./windowStore";
+import { createWindowStore, fromRecord, toRecord } from "./windowStore";
 
 function memory(): Storage {
   const map = new Map<string, string>();
@@ -182,5 +182,81 @@ describe("createWindowStore", () => {
       again.restore(["a", "b", "c"]);
       expect(layers(again)).toEqual({ a: 3, b: 1, c: 2 });
     });
+  });
+});
+
+describe("toRecord and fromRecord", () => {
+  it("round-trip every field", () => {
+    const state = {
+      open: true,
+      rect,
+      autoOpen: false,
+      shaded: true,
+      autoWidth: true,
+      activeTab: "Two",
+      fontFamily: "courier",
+      fontSize: 120,
+      layer: 3,
+    };
+    expect(toRecord(state)).toEqual({
+      open: true,
+      ...rect,
+      autoOpen: false,
+      shaded: true,
+      autoWidth: true,
+      activeTab: "Two",
+      fontFamily: "courier",
+      fontSize: 120,
+      layer: 3,
+    });
+    expect(fromRecord(toRecord(state))).toEqual(state);
+  });
+
+  it("leave out what is not set", () => {
+    expect(toRecord({ open: false, rect })).toEqual({ open: false, ...rect });
+    expect(fromRecord({ open: false, ...rect })).toEqual({ open: false, rect });
+  });
+});
+
+describe("snapshot and apply", () => {
+  it("snapshot is the windows as records", () => {
+    const store = createWindowStore(() => memory());
+    store.set("a", { open: true, rect, layer: 1 });
+    store.set("b", { open: false, rect });
+    expect(store.snapshot()).toEqual({
+      a: { open: true, ...rect, layer: 1 },
+      b: { open: false, ...rect },
+    });
+  });
+
+  it("apply sets the topics of the records and saves them", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: false, rect, fontSize: 80 });
+    store.apply({ a: { open: true, ...rect, x: 9 }, c: { open: true, ...rect } });
+    expect(get(store)["a"]).toEqual({ open: true, rect: { ...rect, x: 9 } });
+    expect(get(store)["c"]).toEqual({ open: true, rect });
+    expect(loadWindow(storage, "a")).toEqual({ open: true, ...rect, x: 9 });
+    expect(loadWindow(storage, "c")).toEqual({ open: true, ...rect });
+  });
+
+  it("apply closes an open topic that is not in the records, keeping its rect", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: true, rect, layer: 2 });
+    store.set("b", { open: false, rect });
+    store.apply({ c: { open: true, ...rect } });
+    expect(get(store)["a"]).toEqual({ open: false, rect, layer: 2 });
+    expect(get(store)["b"]).toEqual({ open: false, rect });
+    expect(loadWindow(storage, "a")?.open).toBe(false);
+  });
+
+  it("apply wins over a later restore of the same topic", () => {
+    const storage = memory();
+    saveWindow(storage, "a", { open: false, ...rect });
+    const store = createWindowStore(() => storage);
+    store.apply({ a: { open: true, ...rect } });
+    store.restore(["a"]);
+    expect(get(store)["a"]?.open).toBe(true);
   });
 });
