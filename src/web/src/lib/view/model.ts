@@ -28,6 +28,8 @@ export const SPAN_KEYS = [
 export const MENU_ITEM_KEYS = ["label", "command", "args", "checked"] as const;
 /** The most menu items a view may carry; schema.test.ts checks it against the schema. */
 export const MAX_MENU_ITEMS = 32;
+/** The keys of a badge span; schema.test.ts checks them against the schema. */
+export const BADGE_SPAN_KEYS = ["text", "fg", "bg", "bold"] as const;
 
 type Align = (typeof ALIGNS)[number];
 
@@ -36,10 +38,23 @@ export interface ViewLink {
   args?: string | string[];
 }
 
-/** An item a view adds to its window's menu: a link, optionally shown as a toggle. */
-interface ViewMenuItem extends ViewLink {
+/**
+ * An item a view adds to its window's menu: a link (with a command), or a display-only line
+ * (without one), optionally shown as a toggle.
+ */
+interface ViewMenuItem {
   label: string;
+  command?: string;
+  args?: string | string[];
   checked?: boolean;
+}
+
+/** A run of the title-bar badge: text with a palette colour and bold. */
+export interface ViewBadgeSpan {
+  text: string;
+  fg: number | null;
+  bg: number | null;
+  bold: boolean;
 }
 
 export interface ViewSpan {
@@ -110,6 +125,8 @@ export interface View {
   center?: boolean;
   /** Items for the window's menu; an empty list means none. */
   menu?: ViewMenuItem[];
+  /** Spans shown in the window's title bar; absent when the view has none worth showing. */
+  badge?: ViewBadgeSpan[];
 }
 
 type Fields = Record<string, unknown>;
@@ -148,15 +165,58 @@ export function parseLink(value: unknown): ViewLink | undefined {
 
 function parseMenuItem(value: unknown): ViewMenuItem | null {
   const label = isRecord(value) ? value["label"] : undefined;
-  const link = parseLink(value);
-  if (typeof label !== "string" || label === "" || label.includes("\n") || link === undefined) {
-    warn("skipped a menu item without a one-line label and a command");
+  if (!isRecord(value) || typeof label !== "string" || label === "" || label.includes("\n")) {
+    warn("skipped a menu item without a one-line label");
     return null;
   }
-  const item: ViewMenuItem = { label, ...link };
-  const checked = (value as Fields)["checked"];
+  let item: ViewMenuItem;
+  if (value["command"] === undefined) {
+    if (value["args"] !== undefined) {
+      warn("skipped a menu item with args but no command");
+      return null;
+    }
+    item = { label };
+  } else {
+    const link = parseLink(value);
+    if (link === undefined) {
+      warn("skipped a menu item with a command that is not usable");
+      return null;
+    }
+    item = { label, ...link };
+  }
+  const checked = value["checked"];
   if (typeof checked === "boolean") item.checked = checked;
   return item;
+}
+
+function parseBadgeSpan(value: unknown): ViewBadgeSpan | null {
+  if (!isRecord(value)) {
+    warn("skipped a badge span that is not an object");
+    return null;
+  }
+  const text = value["text"];
+  if (typeof text !== "string" || text.includes("\n")) {
+    warn("skipped a badge span without one-line text");
+    return null;
+  }
+  return { text, fg: palette(value["fg"]), bg: palette(value["bg"]), bold: value["bold"] === true };
+}
+
+function parseBadge(value: unknown[]): ViewBadgeSpan[] {
+  const spans: ViewBadgeSpan[] = [];
+  for (const entry of value) {
+    const span = parseBadgeSpan(entry);
+    if (span !== null) spans.push(span);
+  }
+  return spans;
+}
+
+/** The plain text of a badge, for a window's accessible name. */
+export function badgeText(badge: readonly ViewBadgeSpan[]): string {
+  return badge
+    .map((span) => span.text)
+    .join("")
+    .trim();
 }
 
 function parseMenu(value: unknown[]): ViewMenuItem[] {
@@ -350,6 +410,10 @@ export function parseView(value: unknown): View | null {
   if (typeof value["title"] === "string" && value["title"] !== "") view.title = value["title"];
   if (value["center"] === true) view.center = true;
   if (Array.isArray(value["menu"])) view.menu = parseMenu(value["menu"] as unknown[]);
+  if (Array.isArray(value["badge"])) {
+    const badge = parseBadge(value["badge"] as unknown[]);
+    if (badge.length > 0) view.badge = badge;
+  }
   return view;
 }
 

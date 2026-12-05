@@ -955,3 +955,82 @@ test("a view's menu items work from the keyboard, show the answer and follow the
   expect(ofType(harness, "call")[1]).toMatchObject({ command: "demo:reset", args: ["now"] });
   expect(harness.problems).toEqual([]);
 });
+
+const badgeView = (badge: unknown[] | undefined, extra: Record<string, unknown> = {}): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Badge view",
+  body: [{ type: "text", lines: [gridLine("body text")] }],
+  ...(badge === undefined ? {} : { badge }),
+  ...extra,
+});
+
+const noexp = [{ text: "NOEXP", fg: 9, bg: null, bold: true }];
+
+test("a view's badge sits in the title bar, names the window and follows the view", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: badgeView(noexp) });
+  await toggle(page, "test.alpha");
+  const window = page.getByRole("region", { name: "Badge view, NOEXP", exact: true });
+  await expect(window).toContainText("body text");
+  const badge = window.locator(".title .badge");
+  await expect(badge).toHaveText("NOEXP");
+  const name = await window.locator(".title .name").boundingBox();
+  const badgeBox = await badge.boundingBox();
+  const menu = await window.getByRole("button", { name: "M: Menu for Badge view" }).boundingBox();
+  if (name === null || badgeBox === null || menu === null) throw new Error("no box");
+  expect(badgeBox.x).toBeGreaterThanOrEqual(name.x + name.width - 1);
+  expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(menu.x + 1);
+  const bar = await window.locator(".title").boundingBox();
+  const closeButton = await window.getByRole("button", { name: "Close Badge view" }).boundingBox();
+  if (bar === null || closeButton === null) throw new Error("no bar");
+  expect(bar.height).toBeLessThanOrEqual(closeButton.height + 12);
+
+  // Auto-size keeps the badge and the title whole.
+  await window.getByRole("button", { name: "M: Menu for Badge view" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await expect
+    .poll(() => window.locator(".name").evaluate((el) => el.scrollWidth <= el.clientWidth))
+    .toBe(true);
+  const barAfter = await window.locator(".title").boundingBox();
+  const badgeAfter = await badge.boundingBox();
+  if (barAfter === null || badgeAfter === null) throw new Error("no bar");
+  expect(badgeAfter.x + badgeAfter.width).toBeLessThanOrEqual(barAfter.x + barAfter.width + 1);
+  expect(barAfter.height).toBeLessThanOrEqual(closeButton.height + 12);
+
+  harness.route().send(update("test.alpha", badgeView(undefined)));
+  await expect(window.locator(".title .badge")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Badge view", exact: true })).toBeVisible();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a display-only menu item is announced, reachable and does nothing", async ({ page }) => {
+  const harness = await start(page, {
+    data: badgeView(undefined, {
+      menu: [
+        { label: "Greeting is Hello", checked: true },
+        { label: "Reset", command: "demo:reset" },
+      ],
+    }),
+  });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Badge view");
+  await expect(window).toContainText("body text");
+  const menu = window.getByRole("button", { name: "M: Menu for Badge view" });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  const info = page.getByRole("menuitemcheckbox", { name: "Greeting is Hello" });
+  await expect(info).toHaveAttribute("aria-disabled", "true");
+  await expect(info).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Reset" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(info).toBeFocused();
+  await page.keyboard.press("Enter");
+  await info.click({ force: true });
+  await expect(page.getByRole("menu")).toBeVisible();
+  expect(ofType(harness, "call")).toHaveLength(0);
+  await expect(window.getByRole("status")).toHaveText("");
+  expect(harness.problems).toEqual([]);
+});

@@ -671,3 +671,89 @@ describe("DataWindow view menu items", () => {
     lineHost.remove();
   });
 });
+
+describe("DataWindow view badge and display-only items", () => {
+  const plain = (text: string): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [{ text, fg: null, bg: null, bold: false }] }],
+  });
+  const viewWith = (extra: Record<string, unknown>): Record<string, unknown> => ({
+    v: 1,
+    type: "view",
+    body: [plain("hello")],
+    ...extra,
+  });
+  const noexp = [{ text: "NOEXP", fg: 9, bg: null, bold: true }];
+
+  function mountWindow(call?: Call): void {
+    app = mount(DataWindow, {
+      target,
+      props: {
+        topic: "test.alpha",
+        hints: { title: "Badge view", open_on_change: true },
+        source: call === undefined ? { subscribe, unsubscribe } : { subscribe, unsubscribe, call },
+        rect,
+        onmove,
+        onclose,
+        onremoved,
+      },
+    });
+    flushSync();
+  }
+
+  function ready(data: unknown): void {
+    store.set({ status: "ready", data, unavailable: null });
+    flushSync();
+  }
+
+  async function items(): Promise<HTMLButtonElement[]> {
+    const button = target.querySelector<HTMLButtonElement>("button[aria-haspopup]");
+    if (button !== null && button.getAttribute("aria-expanded") !== "true") button.click();
+    await tick();
+    flushSync();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+  }
+
+  it("shows the badge in the title bar and names the region with it", () => {
+    mountWindow();
+    ready(viewWith({ badge: noexp }));
+    expect(title().querySelector(".badge")?.textContent).toBe("NOEXP");
+    expect(section().getAttribute("aria-label")).toBe("Badge view, NOEXP");
+  });
+
+  it("removes the badge when a later snapshot has none", () => {
+    mountWindow();
+    ready(viewWith({ badge: noexp }));
+    ready(viewWith({}));
+    expect(target.querySelector(".badge")).toBeNull();
+    expect(section().getAttribute("aria-label")).toBe("Badge view");
+  });
+
+  it("shows a checked display-only item as a disabled checkbox", async () => {
+    mountWindow();
+    ready(viewWith({ menu: [{ label: "Greeting is Hello", checked: true }] }));
+    const item = (await items()).find((node) => node.textContent.trim() === "Greeting is Hello");
+    expect(item?.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(item?.getAttribute("aria-checked")).toBe("true");
+    expect(item?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("shows a plain display-only item as a disabled menu item", async () => {
+    mountWindow();
+    ready(viewWith({ menu: [{ label: "Info" }] }));
+    const item = (await items()).find((node) => node.textContent.trim() === "Info");
+    expect(item?.getAttribute("role")).toBe("menuitem");
+    expect(item?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("makes no call and shows no status line when a display-only item is clicked", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWindow(call);
+    ready(viewWith({ menu: [{ label: "Info", checked: false }] }));
+    (await items()).find((node) => node.textContent.trim() === "Info")?.click();
+    await tick();
+    flushSync();
+    expect(call).not.toHaveBeenCalled();
+    expect(target.querySelector('[role="status"]')?.textContent.trim() ?? "").toBe("");
+  });
+});

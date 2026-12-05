@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import InputLine from "../terminal/InputLine.svelte";
 import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
+import BadgeShell from "./testing/BadgeShell.svelte";
 import RenamableShell from "./testing/RenamableShell.svelte";
 import TabbedShell from "./testing/TabbedShell.svelte";
 
@@ -741,6 +742,96 @@ describe("auto width", () => {
     target.replaceChildren();
     render({ autoWidth: false });
     expect(measureBar).not.toHaveBeenCalled();
+  });
+});
+
+describe("WindowShell badge", () => {
+  const noexp = [{ text: "NOEXP", fg: 9, bg: null, bold: true }];
+  const measureBar = vi.mocked(measureTitleWidth);
+
+  function mountBadge(extra: Record<string, unknown> = {}): void {
+    app = mount(BadgeShell, {
+      target,
+      props: {
+        title: "Test",
+        name: "test.topic",
+        rect,
+        names: [],
+        onmove,
+        onclose,
+        badge: noexp,
+        ...extra,
+      },
+    });
+    flushSync();
+  }
+
+  it("shows the badge between the title and the buttons, with its colour and bold", () => {
+    mountBadge();
+    const bar = title();
+    const badge = bar.querySelector<HTMLElement>(".badge");
+    expect(badge?.textContent).toBe("NOEXP");
+    expect(badge?.previousElementSibling?.classList.contains("name")).toBe(true);
+    expect(badge?.nextElementSibling?.classList.contains("buttons")).toBe(true);
+    const chip = badge?.querySelector<HTMLElement>("span");
+    expect(chip?.classList.contains("chip")).toBe(true);
+    expect(chip?.classList.contains("bold")).toBe(true);
+    expect(chip?.style.background).toBe("rgb(255, 0, 0)");
+    expect(chip?.style.color).toBe("rgb(0, 0, 0)");
+  });
+
+  it("leaves a span with no colour as plain bold text", () => {
+    mountBadge({ badge: [{ text: "PLAIN", fg: null, bg: null, bold: true }] });
+    const span = title().querySelector<HTMLElement>(".badge span");
+    expect(span?.classList.contains("chip")).toBe(false);
+    expect(span?.classList.contains("bold")).toBe(true);
+    expect(span?.style.background).toBe("");
+    expect(span?.style.color).toBe("");
+  });
+
+  it("adds the badge text to the section's accessible name only", () => {
+    mountBadge();
+    expect(section().getAttribute("aria-label")).toBe("Test, NOEXP");
+    expect(title().getAttribute("aria-label")).toBe(
+      "Test window: arrows move, Shift and arrows resize, Escape returns to the input",
+    );
+    expect(shadeButton().getAttribute("aria-label")).toBe("Shade Test");
+    expect(target.querySelector("button[aria-haspopup]")?.getAttribute("aria-label")).toBe(
+      "M: Menu for Test",
+    );
+    expect(target.querySelector('[aria-label="Close Test"]')).not.toBeNull();
+  });
+
+  it("has no badge element and a plain name without a badge", () => {
+    render();
+    expect(target.querySelector(".badge")).toBeNull();
+    expect(section().getAttribute("aria-label")).toBe("Test");
+  });
+
+  it("removes the badge when it becomes empty", async () => {
+    mountBadge();
+    (app as unknown as { rebadge: (next: unknown[]) => void }).rebadge([]);
+    await tick();
+    flushSync();
+    expect(target.querySelector(".badge")).toBeNull();
+    expect(section().getAttribute("aria-label")).toBe("Test");
+  });
+
+  it("measures again when the badge changes", async () => {
+    vi.mocked(measureWidth).mockReset();
+    vi.mocked(measureWidth).mockReturnValue(rect.width);
+    vi.mocked(measureHeight).mockReset();
+    vi.mocked(measureHeight).mockReturnValue(rect.height);
+    measureBar.mockReset();
+    measureBar.mockReturnValue(0);
+    mountBadge({ autoWidth: true });
+    const before = measureBar.mock.calls.length;
+    (app as unknown as { rebadge: (next: unknown[]) => void }).rebadge([
+      { text: "A MUCH LONGER BADGE", fg: null, bg: null, bold: false },
+    ]);
+    await tick();
+    flushSync();
+    expect(measureBar.mock.calls.length).toBeGreaterThan(before);
   });
 });
 

@@ -339,3 +339,42 @@ test("axe finds nothing with an output link and its result shown", async ({ page
   await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with a badge in the title bar and display-only menu items open", async ({
+  page,
+}) => {
+  const view = {
+    v: 1,
+    type: "view",
+    title: "Badge view",
+    body: [
+      { type: "text", lines: [{ spans: [{ text: "body", fg: null, bg: null, bold: false }] }] },
+    ],
+    // Palette 9 (red) is a chip with black text, which clears the contrast whatever the proxy picks.
+    badge: [{ text: "NOEXP", fg: 9, bg: null, bold: true }],
+    menu: [
+      { label: "Greeting is Hello", checked: true },
+      { label: "Info" },
+      { label: "Reset", command: "demo:reset" },
+    ],
+  };
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, view));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  const window = page.getByRole("region", { name: "Badge view, NOEXP" });
+  await expect(window.locator(".badge")).toHaveText("NOEXP");
+  expect(await violations(page)).toEqual([]);
+  await window.getByRole("button", { name: "M: Menu for Badge view" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Greeting is Hello" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});

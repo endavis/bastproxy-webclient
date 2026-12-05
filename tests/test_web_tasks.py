@@ -797,7 +797,9 @@ class TestPlantedViolations:
         assert "no-at-html-tags" in result.stdout
 
     def test_coverage_below_threshold_fails_test(self, app: Path) -> None:
-        body = "\n".join(f"  if (n === {i}) return {i};" for i in range(40))
+        # Large enough that the planted file stays below the threshold as the suite's own
+        # coverage rises: 40 branches stopped being enough once #109's tests landed.
+        body = "\n".join(f"  if (n === {i}) return {i};" for i in range(400))
         _plant(
             app,
             "untested.ts",

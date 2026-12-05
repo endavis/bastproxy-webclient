@@ -1,8 +1,14 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  BADGE_SPAN_KEYS,
   MAX_MENU_ITEMS,
   applyWidth,
+  badgeText,
   isView,
   parseView,
   viewSpanClass,
@@ -483,7 +489,6 @@ describe("parseView menu", () => {
           entry(""),
           entry("two\nlines"),
           { command: "demo:run" },
-          { label: "No command" },
           { label: "Empty command", command: "" },
           "text",
           entry("Fine"),
@@ -491,7 +496,7 @@ describe("parseView menu", () => {
       }),
     );
     expect(result.menu).toEqual([{ label: "Fine", command: "demo:run" }]);
-    expect(warn).toHaveBeenCalledTimes(6);
+    expect(warn).toHaveBeenCalledTimes(5);
   });
 
   it("drops a checked value that is not a boolean", () => {
@@ -505,5 +510,112 @@ describe("parseView menu", () => {
     expect(result.menu).toHaveLength(MAX_MENU_ITEMS);
     expect(result.menu?.at(-1)?.label).toBe(`Item ${String(MAX_MENU_ITEMS - 1)}`);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("parseView display-only menu items", () => {
+  it("keeps an item without a command, with its checked state and no command", () => {
+    const result = parsed(
+      view([], { menu: [{ label: "Info", checked: true }, { label: "Plain" }] }),
+    );
+    expect(result.menu).toEqual([{ label: "Info", checked: true }, { label: "Plain" }]);
+    expect(result.menu?.[0]).not.toHaveProperty("command");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("skips an item with args but no command, with a warning", () => {
+    const result = parsed(
+      view([], {
+        menu: [
+          { label: "Bad", args: "x" },
+          { label: "Bad2", args: ["a"] },
+        ],
+      }),
+    );
+    expect(result.menu).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips an item whose command is not usable", () => {
+    const result = parsed(view([], { menu: [{ label: "Bad", command: 3 }] }));
+    expect(result.menu).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("parseView badge", () => {
+  it("keeps the spans with their palette colours and bold", () => {
+    const result = parsed(
+      view([], {
+        badge: [
+          { text: "NO", fg: 9, bg: null, bold: true },
+          { text: "EXP", fg: 2, bg: 0, bold: false },
+        ],
+      }),
+    );
+    expect(result.badge).toEqual([
+      { text: "NO", fg: 9, bg: null, bold: true },
+      { text: "EXP", fg: 2, bg: 0, bold: false },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("turns a bad colour into null", () => {
+    const result = parsed(view([], { badge: [{ text: "x", fg: 300, bg: "red", bold: "yes" }] }));
+    expect(result.badge).toEqual([{ text: "x", fg: null, bg: null, bold: false }]);
+  });
+
+  it("drops invalid spans with a warning each and keeps the rest", () => {
+    const result = parsed(
+      view([], {
+        badge: [
+          "text",
+          { text: 4 },
+          { text: "two\nlines" },
+          { text: "ok", fg: 1, bg: null, bold: false },
+        ],
+      }),
+    );
+    expect(result.badge).toEqual([{ text: "ok", fg: 1, bg: null, bold: false }]);
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([[[]], [undefined], ["x"], [[{ text: 1 }]]])("has no badge for %j", (badge) => {
+    expect(parsed(view([], { badge })).badge).toBeUndefined();
+  });
+
+  it("joins the span texts and trims them for the accessible name", () => {
+    const base = { fg: null, bg: null, bold: false };
+    expect(
+      badgeText([
+        { text: " NO", ...base },
+        { text: "EXP ", ...base },
+      ]),
+    ).toBe("NOEXP");
+    expect(badgeText([])).toBe("");
+  });
+
+  it("knows the span keys the schema lists", () => {
+    expect([...BADGE_SPAN_KEYS]).toEqual(["text", "fg", "bg", "bold"]);
+  });
+});
+
+describe("the vendored badge and menu examples", () => {
+  const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+  const example = (name: string): unknown =>
+    JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8"));
+
+  it("parses the badge example with its badge and title", () => {
+    const result = parsed(example("badge"));
+    expect(result.title).toBe("Badge");
+    expect(badgeText(result.badge ?? [])).toBe("NOEXP");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("parses the menu example without warnings and keeps a display-only item", () => {
+    const result = parsed(example("menu"));
+    expect((result.menu ?? []).length).toBeGreaterThan(0);
+    expect(result.menu?.some((item) => item.command === undefined)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
   });
 });
