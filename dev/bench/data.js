@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796475783456,
+  "lastUpdate": 1796477730765,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3068,6 +3068,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.895578815964005e-7",
             "extra": "mean: 1.970629753726303 usec\nrounds: 55304"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b90978ec08593b3972837e2c7d27a98bc0f4e3a3",
+          "message": "fix: clear a link's result line on the next activity or on dismiss (merges PR #113, addresses #107)\n\nThe result of an output link, view link or window menu item stayed under\nthe panel until the next link click replaced it. It now clears when the\nuser sends a command (a small input-sent signal the input line raises)\nand, in the output panel, when a new output line arrives. Both the\noutput panel and the view renderer also get a dismiss (x) button, which\nis the only way to clear a view window, as it has no live output.\n\nAddresses #107\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T13:34:47Z",
+          "tree_id": "55ccf1b639c178f00409e9b7d1ade9052560c279",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/b90978ec08593b3972837e2c7d27a98bc0f4e3a3"
+        },
+        "date": 1796477730076,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 17090941.5167888,
+            "unit": "iter/sec",
+            "range": "stddev: 6.171216349856419e-9",
+            "extra": "mean: 58.510527288252575 nsec\nrounds: 171557"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 16671867.139095252,
+            "unit": "iter/sec",
+            "range": "stddev: 6.724473023601914e-9",
+            "extra": "mean: 59.9812841391362 nsec\nrounds: 169234"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 12714168.285547176,
+            "unit": "iter/sec",
+            "range": "stddev: 7.25268973457018e-9",
+            "extra": "mean: 78.65241182443287 nsec\nrounds: 132066"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4459109.271912071,
+            "unit": "iter/sec",
+            "range": "stddev: 3.785138450818994e-8",
+            "extra": "mean: 224.26003468876618 nsec\nrounds: 46701"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 876866.6627241205,
+            "unit": "iter/sec",
+            "range": "stddev: 1.833132124092961e-7",
+            "extra": "mean: 1.1404242429440148 usec\nrounds: 93058"
           }
         ]
       }
