@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796484476494,
+  "lastUpdate": 1796504362298,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3245,6 +3245,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3265703960524568e-7",
             "extra": "mean: 1.310640713290064 usec\nrounds: 83921"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5778410d583b627ebcb373eedc094463d0196b2d",
+          "message": "feat: show a link's command line as a tooltip on output, view and menu links (merges PR #118, addresses #116)\n\nShow each link's hint as its title and aria-description on output links,\nview links and window menu items that run a command, falling back to the\ncommand and args joined with spaces when a proxy sends no hint. The\naccessible name stays the link text, and display-only menu items get no\ntooltip. Re-vendor the socket and view schemas from core a338696d.\n\nAddresses #116\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T20:58:50Z",
+          "tree_id": "9dcdde19cf456e08bac9cb66ba166b040a9afd2c",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/5778410d583b627ebcb373eedc094463d0196b2d"
+        },
+        "date": 1796504361947,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9440694.318799827,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3597354104747657e-8",
+            "extra": "mean: 105.92441257298621 nsec\nrounds: 98242"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9752111.95175138,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2996759778345469e-8",
+            "extra": "mean: 102.54189092039802 nsec\nrounds: 102934"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6683826.424259903,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2295226954240636e-8",
+            "extra": "mean: 149.6148966960538 nsec\nrounds: 69794"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2486263.7225714033,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9788718864431117e-7",
+            "extra": "mean: 402.2099469664288 nsec\nrounds: 193275"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 534639.9091828146,
+            "unit": "iter/sec",
+            "range": "stddev: 4.6397744492315193e-7",
+            "extra": "mean: 1.8704177949013907 usec\nrounds: 60995"
           }
         ]
       }
