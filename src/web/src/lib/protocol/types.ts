@@ -99,6 +99,7 @@ interface HelloMessage extends Envelope<"hello"> {
   /** True for a view-only session: it may watch but not send. */
   view_only: boolean;
   topic_hints?: unknown;
+  packages?: unknown;
 }
 interface OutputMessage extends Envelope<"output">, OutputLine {}
 /** The recent output the proxy sends once after hello, oldest first. */
@@ -199,7 +200,7 @@ const BASE = ["v", "type"] as const;
 export const MESSAGE_FIELDS = {
   hello: {
     required: [...BASE, "protocol", "proxy", "connection", "topics", "view_only"],
-    optional: ["topic_hints"],
+    optional: ["topic_hints", "packages"],
   },
   output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
   replay: { required: [...BASE, "lines"], optional: ["resumed"] },
@@ -220,6 +221,56 @@ type Fields = Record<string, unknown>;
 
 function isRecord(value: unknown): value is Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A plugin package the proxy has loaded, as About lists it. */
+export interface PackageInfo {
+  name: string;
+  version: string;
+  /** An https link to the package's home page. */
+  url?: string;
+}
+
+/** The keys of a package; schema.test.ts fails when they drift from the schema. */
+export const PACKAGE_KEYS = ["name", "version", "url"] as const;
+/** The longest name, version and url the schema allows. */
+export const MAX_PACKAGE_NAME = 100;
+export const MAX_PACKAGE_VERSION = 100;
+export const MAX_PACKAGE_URL = 300;
+
+function boundedString(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.length >= 1 && value.length <= max;
+}
+
+/** The url when it is an https link with a host: the schema does not enforce https. */
+function httpsUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > MAX_PACKAGE_URL) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname !== "" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The packages of a hello, in the order received. Anything that is not an array gives none; an
+ * entry without a usable name and version is dropped and a bad url is dropped from its entry,
+ * so a bad value never costs the connection.
+ */
+export function parsePackages(value: unknown): PackageInfo[] {
+  if (!Array.isArray(value)) return [];
+  const packages: PackageInfo[] = [];
+  for (const item of value as unknown[]) {
+    if (!isRecord(item)) continue;
+    const { name, version } = item;
+    if (!boundedString(name, MAX_PACKAGE_NAME) || !boundedString(version, MAX_PACKAGE_VERSION)) {
+      continue;
+    }
+    const url = httpsUrl(item["url"]);
+    packages.push(url === undefined ? { name, version } : { name, version, url });
+  }
+  return packages;
 }
 
 function isStringArray(value: unknown): value is string[] {

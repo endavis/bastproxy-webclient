@@ -25,3 +25,17 @@ test("a view-only session can watch but not send", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Greet" }).click();
   await expect(region.getByRole("status")).toContainText("this session cannot run commands");
 });
+
+test("About lists the fixture plugin package with its link and a dev tag", async ({ page }) => {
+  await login(page, PASSWORD);
+  await expect(page.getByLabel("Command")).toBeEnabled();
+  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "About" }).click();
+  const dialog = page.getByRole("dialog", { name: "About" });
+  await expect(dialog).toContainText("0.0.1.dev1+gfixture");
+  await expect(dialog.getByRole("link", { name: /home page$/ }).first()).toHaveAttribute(
+    "href",
+    "https://github.com/endavis/bastproxy-webclient",
+  );
+  await expect(dialog.locator(".dev").first()).toBeVisible();
+});

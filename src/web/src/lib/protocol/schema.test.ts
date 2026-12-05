@@ -21,7 +21,11 @@ import {
   CLIENT_MESSAGE_TYPES,
   CLOSE_CODES,
   ERROR_CODES,
+  MAX_PACKAGE_NAME,
+  MAX_PACKAGE_URL,
+  MAX_PACKAGE_VERSION,
   MESSAGE_FIELDS,
+  PACKAGE_KEYS,
   PROTOCOL_VERSION,
   SERVER_MESSAGE_TYPES,
   LINK_KEYS,
@@ -110,6 +114,30 @@ describe("the vendored schema", () => {
       expect(sorted(MESSAGE_FIELDS[type].optional)).toEqual(sorted(expected.optional));
     },
   );
+});
+
+describe("packages", () => {
+  it("are an optional hello array of packages", () => {
+    expect(MESSAGE_FIELDS.hello.optional).toContain("packages");
+    const props = def("hello")["properties"] as Record<string, Json>;
+    expect(props["packages"]?.["type"]).toBe("array");
+    expect(props["packages"]?.["items"]).toEqual({ $ref: "#/$defs/package" });
+    expect(def("hello")["required"]).not.toContain("packages");
+  });
+
+  it("have the keys the client reads", () => {
+    const props = def("package")["properties"] as Json;
+    expect(sorted(Object.keys(props))).toEqual(sorted(PACKAGE_KEYS));
+    expect(def("package")["required"]).toEqual(["name", "version"]);
+    expect(def("package")["additionalProperties"]).toBe(false);
+  });
+
+  it("have the lengths the client enforces", () => {
+    const props = def("package")["properties"] as Record<string, Json>;
+    expect(props["name"]?.["maxLength"]).toBe(MAX_PACKAGE_NAME);
+    expect(props["version"]?.["maxLength"]).toBe(MAX_PACKAGE_VERSION);
+    expect(props["url"]?.["maxLength"]).toBe(MAX_PACKAGE_URL);
+  });
 });
 
 describe("provider display hints", () => {

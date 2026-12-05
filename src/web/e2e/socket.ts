@@ -5,6 +5,7 @@ export const hello = (
   topics: string[] = [],
   topicHints?: Record<string, unknown>,
   viewOnly = false,
+  packages?: unknown,
 ): string =>
   JSON.stringify({
     v: 1,
@@ -15,6 +16,7 @@ export const hello = (
     topics,
     view_only: viewOnly,
     ...(topicHints === undefined ? {} : { topic_hints: topicHints }),
+    ...(packages === undefined ? {} : { packages }),
   });
 
 export const output = (text: string, options: { prompt?: boolean; record: string }): string =>

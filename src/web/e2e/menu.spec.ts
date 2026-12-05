@@ -127,3 +127,43 @@ for (const [name, path] of [
     await expect(opened).toHaveURL(`${new URL(page.url()).origin}${path}`);
   });
 }
+
+const PACKAGES = [
+  { name: "aardwolf", version: "1.4.0", url: "https://github.com/endavis/bastproxy-aardwolf" },
+  { name: "cookbook", version: "0.2.0.dev3+gabc1234", url: "https://example.org/cookbook" },
+  { name: "tools", version: "2.0.0", url: "https://example.org/tools" },
+  { name: "nolink", version: "1.0.0" },
+];
+
+test("About lists the packages with their links and one dev tag", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello("9.9", [], undefined, false, PACKAGES));
+  });
+  await page.goto("/");
+  await openAbout(page);
+  const dialog = page.getByRole("dialog", { name: "About" });
+  for (const pkg of PACKAGES) {
+    await expect(dialog).toContainText(pkg.name);
+    await expect(dialog).toContainText(pkg.version);
+  }
+  const links = dialog.getByRole("link", { name: /home page$/ });
+  await expect(links).toHaveCount(3);
+  await expect(links.nth(1)).toHaveAttribute("href", "https://example.org/cookbook");
+  for (const index of [0, 1, 2]) {
+    await expect(links.nth(index)).toHaveAttribute("target", "_blank");
+    await expect(links.nth(index)).toHaveAttribute("rel", "noopener noreferrer");
+  }
+  await expect(dialog.locator(".dev")).toHaveCount(1);
+});
+
+test("a bad packages value still connects and About shows no packages", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello("9.9", [], undefined, false, "bad"));
+  });
+  await page.goto("/");
+  await expect(page.getByLabel("Command")).toBeEnabled();
+  await openAbout(page);
+  const dialog = page.getByRole("dialog", { name: "About" });
+  await expect(dialog.locator("dt")).toHaveCount(2);
+  await expect(dialog.getByRole("link")).toHaveCount(2);
+});
