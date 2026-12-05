@@ -4,6 +4,7 @@
   import { focusInput } from "../terminal/focus";
 
   import { isGroup, type MenuAction, type MenuItem } from "./items";
+  import { NO_PLACEMENT, placeTopLevel, type Placement } from "./placement";
 
   let {
     label,
@@ -37,6 +38,9 @@
   /** Lists (by id) that would run off the viewport and so open the other way. */
   let flips: Record<string, { x: boolean; y: boolean }> = $state({});
 
+  /** Where the top-level list sits when its default placement would run off the viewport. */
+  let topPlace: Placement = $state(NO_PLACEMENT);
+
   /** Move the focus back to the menu button (used when the menu closes with the keyboard). */
   export function focusButton(): void {
     button?.focus();
@@ -58,10 +62,20 @@
   }
 
   async function show(which: "first" | "last"): Promise<void> {
+    topPlace = NO_PLACEMENT;
     open = true;
     onopen?.();
     await tick();
-    const all = entries(listById(menuId));
+    const top = listById(menuId);
+    if (top && button) {
+      topPlace = placeTopLevel(
+        top.getBoundingClientRect(),
+        button.getBoundingClientRect(),
+        { width: window.innerWidth, height: window.innerHeight },
+        align,
+      );
+    }
+    const all = entries(top);
     (which === "first" ? all[0] : all[all.length - 1])?.focus();
   }
 
@@ -69,6 +83,7 @@
     open = false;
     path = [];
     flips = {};
+    topPlace = NO_PLACEMENT;
   }
 
   function toggle(): void {
@@ -221,6 +236,12 @@
     aria-labelledby={labelledBy}
     class:flip-x={flips[listId]?.x}
     class:flip-y={flips[listId]?.y}
+    class:top-flip-x={depth === 0 && topPlace.flipX}
+    class:top-flip-y={depth === 0 && topPlace.flipY}
+    style:left={depth === 0 && topPlace.pinLeft !== null
+      ? `${String(topPlace.pinLeft)}px`
+      : undefined}
+    style:right={depth === 0 && topPlace.pinLeft !== null ? "auto" : undefined}
     onkeydown={(event) => {
       onmenukeydown(event, depth);
     }}
@@ -320,6 +341,18 @@
   .end > ul {
     left: auto;
     right: 0;
+  }
+  .menu > ul.top-flip-x {
+    left: auto;
+    right: 0;
+  }
+  .end > ul.top-flip-x {
+    left: 0;
+    right: auto;
+  }
+  .menu > ul.top-flip-y {
+    top: auto;
+    bottom: 100%;
   }
   li {
     position: relative;
