@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796504362298,
+  "lastUpdate": 1796506027167,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3304,6 +3304,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 4.6397744492315193e-7",
             "extra": "mean: 1.8704177949013907 usec\nrounds: 60995"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ab87ed679bf9ba137468d1e290fb159e0539fb47",
+          "message": "chore: bump filelock to 4.3.3 to clear pip-audit findings (merges PR #121, addresses #120)\n\nThe locked filelock 4.2.4 has known vulnerabilities fixed in 4.3.0, so\ndoit audit failed on every branch. filelock is a dev-only transitive\ndependency (pre-commit/virtualenv, pip-audit); uv.lock is the only change.\n\nAddresses #120\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T21:26:28Z",
+          "tree_id": "6eb28df549496eae279ce75c54819bde03a443c7",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/ab87ed679bf9ba137468d1e290fb159e0539fb47"
+        },
+        "date": 1796506026214,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 16751947.509118719,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4130280388578874e-8",
+            "extra": "mean: 59.69455189945302 nsec\nrounds: 169549"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 16614388.72658256,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5631684813189345e-8",
+            "extra": "mean: 60.1887927661177 nsec\nrounds: 172742"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 12536645.496432986,
+            "unit": "iter/sec",
+            "range": "stddev: 6.61054522081342e-9",
+            "extra": "mean: 79.76615437395331 nsec\nrounds: 129685"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4692474.608714106,
+            "unit": "iter/sec",
+            "range": "stddev: 3.995046603726134e-8",
+            "extra": "mean: 213.1071733756346 nsec\nrounds: 48542"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 836413.4038995412,
+            "unit": "iter/sec",
+            "range": "stddev: 6.483292457127507e-7",
+            "extra": "mean: 1.1955810312672925 usec\nrounds: 91693"
           }
         ]
       }
