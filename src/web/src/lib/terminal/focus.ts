@@ -50,15 +50,18 @@ function overlayOpen(): boolean {
   return document.querySelector('dialog[open], [role="menu"]') !== null;
 }
 
-/** Return focus to the input line, unless there is none, it is disabled, focused, text is selected or an overlay is open. */
-export function focusInput(): void {
+/**
+ * Return focus to the input line, unless there is none, it is disabled, focused, text is selected or an overlay is open.
+ * With `ignoreSelection` a selection does not stop it (a typed key or a returning tab); the selection stays.
+ */
+export function focusInput(options: { ignoreSelection?: boolean } = {}): void {
   const input = registered;
   if (
     input === null ||
     overlayOpen() ||
     input.disabled ||
     document.activeElement === input ||
-    hasSelection()
+    (options.ignoreSelection !== true && hasSelection())
   ) {
     return;
   }
@@ -79,18 +82,30 @@ function onkeydown(event: KeyboardEvent): void {
   ) {
     return;
   }
-  focusInput();
+  focusInput({ ignoreSelection: true });
 }
 
-/** Svelte attachment for the input line: focus it now and after a click or a typed key elsewhere. */
+function onwindowfocus(): void {
+  focusInput({ ignoreSelection: true });
+}
+
+function onvisibilitychange(): void {
+  if (document.visibilityState === "visible") focusInput({ ignoreSelection: true });
+}
+
+/** Svelte attachment for the input line: focus it now and after a click, a typed key elsewhere or the tab returning. */
 export const keepFocus: Attachment<HTMLInputElement> = (element) => {
   registered = element;
   focusInput();
   document.addEventListener("click", onclick);
   document.addEventListener("keydown", onkeydown);
+  window.addEventListener("focus", onwindowfocus);
+  document.addEventListener("visibilitychange", onvisibilitychange);
   return () => {
     document.removeEventListener("click", onclick);
     document.removeEventListener("keydown", onkeydown);
+    window.removeEventListener("focus", onwindowfocus);
+    document.removeEventListener("visibilitychange", onvisibilitychange);
     if (registered === element) registered = null;
   };
 };

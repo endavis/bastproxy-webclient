@@ -157,3 +157,103 @@ describe("with an overlay open", () => {
     stop();
   });
 });
+
+describe("returning the focus with text selected", () => {
+  function setup(): { input: HTMLInputElement; stop: () => void } {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = "selected output";
+    const input = document.createElement("input");
+    document.body.append(paragraph, input);
+    const cleanup = keepFocus(input);
+    input.blur();
+    window.getSelection()?.selectAllChildren(paragraph);
+    return {
+      input,
+      stop: () => {
+        if (typeof cleanup === "function") cleanup();
+      },
+    };
+  }
+
+  function setVisibility(state: DocumentVisibilityState): void {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, "visibilityState");
+  });
+
+  it("focusInput ignores the selection only when asked", () => {
+    const { input, stop } = setup();
+    focusInput();
+    expect(document.activeElement).not.toBe(input);
+    focusInput({ ignoreSelection: true });
+    expect(document.activeElement).toBe(input);
+    stop();
+  });
+
+  it("a typed key moves the focus to the input despite the selection", () => {
+    const { input, stop } = setup();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    expect(document.activeElement).toBe(input);
+    stop();
+  });
+
+  it("Ctrl+C with a selection does not move the focus", () => {
+    const { input, stop } = setup();
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "c", ctrlKey: true, bubbles: true }),
+    );
+    expect(document.activeElement).not.toBe(input);
+    stop();
+  });
+
+  it("a click with a selection keeps the selection and the focus", () => {
+    const { input, stop } = setup();
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
+    expect(document.activeElement).not.toBe(input);
+    stop();
+  });
+
+  it("the window focus event returns the focus with a selection", () => {
+    const { input, stop } = setup();
+    window.dispatchEvent(new Event("focus"));
+    expect(document.activeElement).toBe(input);
+    stop();
+  });
+
+  it("visibilitychange returns the focus only when the page is visible", () => {
+    const { input, stop } = setup();
+    setVisibility("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(document.activeElement).not.toBe(input);
+    setVisibility("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(document.activeElement).toBe(input);
+    stop();
+  });
+
+  it("forces nothing while an overlay is open or the input is disabled", () => {
+    const { input, stop } = setup();
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    window.dispatchEvent(new Event("focus"));
+    expect(document.activeElement).not.toBe(input);
+    dialog.remove();
+    input.disabled = true;
+    window.dispatchEvent(new Event("focus"));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+    expect(document.activeElement).not.toBe(input);
+    stop();
+  });
+
+  it("removes the listeners on cleanup", () => {
+    const { input, stop } = setup();
+    stop();
+    window.dispatchEvent(new Event("focus"));
+    setVisibility("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(document.activeElement).not.toBe(input);
+  });
+});
