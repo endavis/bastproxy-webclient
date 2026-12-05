@@ -240,12 +240,12 @@ over the copy, update `commit` and `sha256` in the source file, then update `typ
 pass.
 
 The view format (core ADR-0028) is vendored the same way: `view-v1.schema.json` and the example views
-`views/{text,table,tabs,header-footer,full,countdown,menu}.json`, each with a `*.source.json` holding the core
+`views/{text,table,tabs,header-footer,full,countdown,menu,badge}.json`, each with a `*.source.json` holding the core
 repository, path, full commit and sha256. `.prettierignore` skips the schema and the examples but not
 the `.source.json` files. `schema.test.ts` checks each file's sha256 and, with `BASTPROXY_CORE_DIR`
 set, its bytes against core. It also checks the renderer's constants in `view/model.ts`
-(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`) against the schema, so a new node type, span
-key or menu item key in core fails `doit check` until the renderer knows it. To re-vendor, copy each file from the new
+(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`) against the schema, so a new node type, span
+key, badge span key or menu item key in core fails `doit check` until the renderer knows it. To re-vendor, copy each file from the new
 core commit, update `commit` and `sha256` in its source file, then fix `view/model.ts` until the tests
 pass. The example views are also the renderer's test inputs.
 
@@ -346,18 +346,19 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont` |
 | `autosize.ts` | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size |
 | `tabs.ts` | `WindowTabs` (the content's side of the tab contract) and `pickActive` |
-| `WindowShell.svelte` | The window chrome: title bar, drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs` |
+| `WindowShell.svelte` | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs` |
 | `testing/` | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests |
 | `DataView.svelte` | The recursive renderer |
 | `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS` |
 | `clock.ts` | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed |
 | `empty.ts` | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule |
 | `HintedView.svelte` | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView` |
-| `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, passes the view's `menu` items to it as `trailing`, and renders a view with `ViewRenderer` |
+| `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, passes the view's `menu` items to it as `trailing` and its `badge` as `badge`, and renders a view with `ViewRenderer` |
 
 | File (`src/lib/view/`) | Holds |
 | :--- | :--- |
-| `model.ts` | The view types (menu items included: `ViewMenuItem`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `viewSpanClass`, `windowTabs` and `applyWidth` |
+| `model.ts` | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `windowTabs` and `applyWidth` |
+| `contrast.ts` | Pure WCAG helpers (`luminance`, `contrastRatio`, `pickText`) and `badgeChip(fg, bg)`, the fill and text colour of a badge chip |
 | `ViewRenderer.svelte` | Header, body and footer, the window tab declaration and the link status line; `runLink(link)` runs a link's call the way a click does, for the window menu's items |
 | `ViewNodes.svelte` | The recursive dispatcher over `text`, `table` and `tabs` nodes |
 | `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text or a link button, either with a countdown when the span has one) |
@@ -400,11 +401,26 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
     `CallError` its reply lines, else its message (for a view-only session, the proxy's own refusal
     text). Without a `call` it says "Links need a connection." Afterwards the focus returns to the
     input.
-  - **Menu.** A view's optional `menu` (at most 32 items of `label`, `command`, optional `args` and
-    `checked`) is not drawn in the body: `DataWindow` puts the items in the window's menu (see
-    Per-window menu). `parseView` keeps an item with a one-line label and a command, keeps `checked`
-    only when it is a boolean, skips the rest with a `console.warn`, and keeps the first 32. An empty
-    list means no items; a new view replaces the items.
+  - **Badge.** A view's optional `badge` is a list of spans with `text`, `fg`, `bg` and `bold` only,
+    shown in the window's title bar between the title and the buttons (`.badge` in `WindowShell`;
+    the bar keeps its height, the title keeps its ellipsis and auto-size measures the badge too).
+    `parseView` drops a span that is not an object or whose `text` is not a string or holds a newline
+    (each with a `console.warn`), and leaves `badge` unset when no span survives, so a missing, empty
+    or all-invalid badge shows nothing, and a later snapshot without one removes it. The badge text
+    (`badgeText`) is added to the window's region name only, as "<title>, <badge>"; the title
+    bar's group, Menu, Shade and Close labels keep the title alone. Each span with a colour is a
+    small chip (inline `background` and `color`, no classes): the fill is `bg` when set, else `fg`;
+    the text is black or white, whichever has at least 4.5:1 contrast (WCAG) against the fill, or
+    `fg` itself when both are set and `fg` has 4.5:1 against `bg`. A span with neither colour is
+    plain text in the title colour; bold applies to all. `contrast.ts` holds the rule.
+  - **Menu.** A view's optional `menu` (at most 32 items of `label`, optional `command` and `args`,
+    and `checked`) is not drawn in the body: `DataWindow` puts the items in the window's menu (see
+    Per-window menu). `parseView` keeps an item with a one-line label and either a command or no
+    command at all, keeps `checked` only when it is a boolean, skips the rest (including an item with
+    `args` but no `command`) with a `console.warn`, and keeps the first 32. An item without a
+    command is display-only: it shows in the menu as disabled (`aria-disabled`), as a
+    `menuitemcheckbox` with `aria-checked` when it has `checked`, stays reachable with the arrow
+    keys, and does nothing when chosen. An empty list means no items; a new view replaces the items.
 - **Provider hints.** The owner of a topic's data can send hints in the hello (core passes them on
   unread; the client names no topic or field). `title` is the window title, the **Window** menu label,
   the region's `aria-label` and the close button's label. With `fields`, `HintedView` shows those
@@ -437,7 +453,8 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   whose label is already in the menu is dropped with a `console.warn` (`appendUnique` in
   `menu/items.ts`). An item with `checked` is a `menuitemcheckbox` showing the view's state; a click
   runs its `command` and `args` through `ViewRenderer.runLink`, so it shares the link call path, the
-  status line, a view-only session's refusal text and the focus return. Picking an item returns the focus to the input once the menu has closed; Escape returns it
+  status line, a view-only session's refusal text and the focus return. An item without a `command`
+  is disabled and runs nothing. Picking an item returns the focus to the input once the menu has closed; Escape returns it
   to the button. Further window options are more entries in the `options` list a `WindowShell` gets.
 - **Shading.** A **Shade** button between **Menu** and **Close** (`aria-label` "Shade <title>", "Restore
   <title>" when shaded; `aria-expanded`, not `aria-pressed`) and the menu item fold the window to its
@@ -659,7 +676,7 @@ The specs log in through the real login form (`e2e-integration/proxy.ts`) and co
   `test.cookbook.greet` and shows "Hello, Ann!" (it fails when a proxy change drops the link);
 - `view-menu.spec.ts`: the window menu of a view from the fixture plugin
   (`e2e-integration/proxy-plugins/bpwce2e`, which the task copies into the profile's `plugins/`; its files are stored as `*.py.tmpl` so no tracked `.py` file sits under `src/web`, where bandit does not look, and the copy drops the suffix)
-  has a checked item and an item that runs a command;
+  has a checked item, an item that runs a command, a display-only checked item and a badge;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; a view-only

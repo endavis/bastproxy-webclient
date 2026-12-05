@@ -209,6 +209,28 @@ describe("Menu checkable and disabled items", () => {
     expect(pick).not.toHaveBeenCalled();
   });
 
+  it("keeps a disabled checked item reachable, announced and inert", async () => {
+    renderWith([
+      { label: "Info", select: pick, checked: true, disabled: true },
+      { label: "Act", select: gone, checked: false },
+    ]);
+    await press(button(), "ArrowDown");
+    expect(boxes()[0]?.getAttribute("aria-checked")).toBe("true");
+    expect(boxes()[0]?.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(boxes()[0]);
+    const list = target.querySelector('[role="menu"]');
+    if (!list) throw new Error("no menu");
+    await press(list, "ArrowDown");
+    expect(document.activeElement).toBe(boxes()[1]);
+    await press(list, "ArrowUp");
+    expect(document.activeElement).toBe(boxes()[0]);
+    await press(boxes()[0] as Element, "Enter");
+    boxes()[0]?.click();
+    flushSync();
+    expect(pick).not.toHaveBeenCalled();
+    expect(target.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
   it("copes with an empty list on arrow keys, Tab and Escape", async () => {
     renderWith([]);
     await press(button(), "ArrowDown");

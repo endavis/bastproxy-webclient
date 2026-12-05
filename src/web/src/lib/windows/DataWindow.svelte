@@ -116,18 +116,29 @@
   // The view's own menu items, after every built-in one. A click runs through the renderer, so it
   // shares the link call path: the status line, a view-only refusal and the focus return.
   const trailing = $derived<MenuItem[]>(
-    (view?.menu ?? []).map((item) => ({
-      label: item.label,
-      ...(item.checked === undefined ? {} : { checked: item.checked }),
-      select: () => {
-        void renderer?.runLink(
-          item.args === undefined
-            ? { command: item.command }
-            : { command: item.command, args: item.args },
-        );
-      },
-    })),
+    (view?.menu ?? []).map((item): MenuItem => {
+      const command = item.command;
+      // A display-only item has no command: it stays in the menu, disabled, and does nothing.
+      if (command === undefined) {
+        return {
+          label: item.label,
+          ...(item.checked === undefined ? {} : { checked: item.checked }),
+          disabled: true,
+          select: () => undefined,
+        };
+      }
+      return {
+        label: item.label,
+        ...(item.checked === undefined ? {} : { checked: item.checked }),
+        select: () => {
+          void renderer?.runLink(
+            item.args === undefined ? { command } : { command, args: item.args },
+          );
+        },
+      };
+    }),
   );
+  const badge = $derived(view?.badge ?? []);
 
   // The menu is still in the DOM until the next tick; focusInput refuses while it is.
   async function toggleAuto(): Promise<void> {
@@ -153,6 +164,7 @@
   {onlower}
   {options}
   {trailing}
+  {badge}
   {onmove}
   {onshade}
   {ontab}

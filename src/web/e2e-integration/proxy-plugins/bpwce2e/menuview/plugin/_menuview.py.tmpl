@@ -27,5 +27,11 @@ class MenuViewPlugin(BasePlugin):
         menu = [
             builder.menu_item("Greet", "test.cookbook.greet", ["Ann"]),
             builder.menu_item("Plain greeting", "test.cookbook.greet", checked=greeting == "Hello"),
+            builder.menu_item(f"Greeting is {greeting}", checked=greeting == "Hello"),
         ]
-        return builder.view(builder.text("Use the window menu"), title="Integration menu", menu=menu)
+        return builder.view(
+            builder.text("Use the window menu"),
+            title="Integration menu",
+            menu=menu,
+            badge="@RNOEXP",
+        )

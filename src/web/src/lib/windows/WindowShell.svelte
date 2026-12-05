@@ -4,6 +4,8 @@
   import { appendUnique, type MenuItem } from "../menu/items";
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
+  import { badgeChip } from "../view/contrast";
+  import { badgeText, type ViewBadgeSpan } from "../view/model";
   import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
   import { applyFont, fontMenu, type WindowFont } from "./font";
   import {
@@ -38,6 +40,7 @@
     layer = undefined,
     options = [],
     trailing = [],
+    badge = [],
     onmove,
     onshade = () => undefined,
     onfont = undefined,
@@ -66,6 +69,8 @@
     options?: readonly Option[];
     /** Menu items after every built-in one; an item whose label is already in the menu is dropped. */
     trailing?: readonly MenuItem[];
+    /** Spans shown in the title bar after the title; part of the window's accessible name. */
+    badge?: readonly ViewBadgeSpan[];
     onmove: (rect: Rect) => void;
     onshade?: (shaded: boolean) => void;
     /** Called with the part of the font the user changed; without it the menu has no font items. */
@@ -146,7 +151,7 @@
 
   $effect(() => {
     // Read so a change to any of them re-measures; the font is applied by an earlier effect.
-    void [autoWidth, shaded, fontFamily, fontSize, title, element, body, bar];
+    void [autoWidth, shaded, fontFamily, fontSize, title, badge, element, body, bar];
     untrack(fit);
   });
 
@@ -371,7 +376,7 @@
   class:shaded
   data-owns-focus
   data-window={name}
-  aria-label={title}
+  aria-label={badge.length > 0 ? `${title}, ${badgeText(badge)}` : title}
   onpointerdowncapture={() => onraise?.()}
   onfocusin={() => onraise?.()}
 >
@@ -395,6 +400,21 @@
     onpointercancel={end}
   >
     <span class="name">{title}</span>
+    {#if badge.length > 0}
+      <span class="badge">
+        {#each badge as span, i (i)}
+          {@const chip = badgeChip(span.fg, span.bg)}
+          <span
+            class:chip={chip !== null}
+            class:bold={span.bold}
+            style:background={chip?.background}
+            style:color={chip?.color}
+          >
+            {span.text}
+          </span>
+        {/each}
+      </span>
+    {/if}
     <span class="buttons">
       <Menu label="M ▾" title="Menu" name="M: Menu for {title}" align="end" {items} />
       <button
@@ -484,7 +504,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .badge {
+    flex: none;
+    margin-left: auto;
+    padding: 0 0.5rem;
+    white-space: nowrap;
+  }
+  .badge .bold {
+    font-weight: bold;
+  }
+  .badge .chip {
+    padding: 0 0.375rem;
+    border-radius: 0.25rem;
+    line-height: 1.25;
+  }
   .buttons {
+    flex: none;
     display: flex;
     gap: 0.25rem;
   }

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { COUNTDOWN_FORMATS } from "../windows/countdown";
 import {
   ALIGNS,
+  BADGE_SPAN_KEYS,
   MAX_MENU_ITEMS,
   MENU_ITEM_KEYS,
   NODE_TYPES,
@@ -141,6 +142,7 @@ const VIEW_FILES = [
   "views/full",
   "views/countdown",
   "views/menu",
+  "views/badge",
 ];
 
 function viewFile(name: string): string {
@@ -206,6 +208,22 @@ describe("the view renderer", () => {
     expect(sorted(Object.keys(viewDef("menuitem")["properties"] as Json))).toEqual(
       sorted(MENU_ITEM_KEYS),
     );
+  });
+
+  it("knows the badge span keys the schema lists", () => {
+    expect(sorted(Object.keys(viewDef("badgespan")["properties"] as Json))).toEqual(
+      sorted(BADGE_SPAN_KEYS),
+    );
+  });
+
+  it("types the badge as a list of badge spans", () => {
+    const props = viewSchema["properties"] as Record<string, Json>;
+    expect((props["badge"]?.["items"] as Json)["$ref"]).toBe("#/$defs/badgespan");
+  });
+
+  it("requires only a label on a menu item, and args only with a command", () => {
+    expect(viewDef("menuitem")["required"]).toEqual(["label"]);
+    expect(viewDef("menuitem")["dependentRequired"]).toEqual({ args: ["command"] });
   });
 
   it("allows as many menu items as the client keeps", () => {
