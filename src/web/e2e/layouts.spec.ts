@@ -158,3 +158,18 @@ test("a proxy without the layouts plugin has no Layouts entry", async ({ page })
   await expect(page.getByRole("menuitem", { name: "Layouts" })).toBeHidden();
   expect(proxy.requests.map((request) => request["name"])).toEqual(["web.layouts.list"]);
 });
+
+test("every row of the Layouts menu stays on one line", async ({ page }) => {
+  await layoutProxy(page, {
+    layouts: { Home: { version: 1, windows: {} } },
+    defaultName: "Home",
+  });
+  await ready(page);
+  await openLayouts(page);
+  const rows = page.locator("li > button[role^='menuitem']:visible");
+  const heights = await rows.evaluateAll((buttons) =>
+    buttons.map((button) => Math.round(button.getBoundingClientRect().height)),
+  );
+  expect(heights.length).toBeGreaterThan(3);
+  expect(new Set(heights).size).toBe(1);
+});

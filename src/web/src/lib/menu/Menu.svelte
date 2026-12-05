@@ -337,13 +337,16 @@
   }
   li button[aria-haspopup="menu"]::after {
     content: "\25B8";
-    float: right;
-    margin-left: 1rem;
   }
   li button {
     display: block;
     width: 100%;
     text-align: left;
+  }
+  li button[aria-haspopup="menu"] {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
   }
   li button:hover,
   li button:focus {
