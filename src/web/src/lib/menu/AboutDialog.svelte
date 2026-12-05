@@ -38,45 +38,63 @@
         ×
       </button>
     </div>
-    <dl>
-      <dt>Web client</dt>
-      <dd>{clientVersion}</dd>
-      <dt>Proxy</dt>
-      <dd>
-        {proxy ?? "not connected"}
-        {#if proxy !== null && isDevVersion(proxy)}<span class="dev">dev</span>{/if}
-      </dd>
-      {#each packages as pkg, index (index)}
-        <dt>{pkg.name}</dt>
-        <dd>
-          {pkg.version}
-          {#if isDevVersion(pkg.version)}<span class="dev">dev</span>{/if}
-        </dd>
-      {/each}
-    </dl>
-    <ul>
-      {#each packages as pkg, index (index)}
-        {#if pkg.url !== undefined}
-          <li>
-            <a href={pkg.url} target="_blank" rel="noopener noreferrer">{pkg.name} home page</a>
-          </li>
-        {/if}
-      {/each}
-      <li>
-        <a
-          href="https://github.com/endavis/bastproxy-webclient"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          bastproxy-webclient on GitHub
-        </a>
-      </li>
-      <li>
-        <a href="https://github.com/endavis/bastproxy" target="_blank" rel="noopener noreferrer">
-          bastproxy on GitHub
-        </a>
-      </li>
-    </ul>
+    <table>
+      <caption>Component versions and links</caption>
+      <thead>
+        <tr>
+          <th scope="col">Component</th>
+          <th scope="col">Version</th>
+          <th scope="col">Link</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Web client</th>
+          <td>{clientVersion}</td>
+          <td>
+            <a
+              href="https://github.com/endavis/bastproxy-webclient"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              bastproxy-webclient on GitHub
+            </a>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">Proxy</th>
+          <td>
+            {proxy ?? "not connected"}
+            {#if proxy !== null && isDevVersion(proxy)}<span class="dev">dev</span>{/if}
+          </td>
+          <td>
+            <a
+              href="https://github.com/endavis/bastproxy"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              bastproxy on GitHub
+            </a>
+          </td>
+        </tr>
+        {#each packages as pkg, index (index)}
+          <tr>
+            <th scope="row">{pkg.name}</th>
+            <td>
+              {pkg.version}
+              {#if isDevVersion(pkg.version)}<span class="dev">dev</span>{/if}
+            </td>
+            <td>
+              {#if pkg.url !== undefined}
+                <a href={pkg.url} target="_blank" rel="noopener noreferrer">
+                  {pkg.name} home page
+                </a>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
   </div>
 </dialog>
 
@@ -110,20 +128,24 @@
     border: 1px solid #888;
     cursor: pointer;
   }
-  dl {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.25rem 1rem;
+  table {
+    border-collapse: collapse;
   }
-  dt {
+  caption {
+    margin-bottom: 0.25rem;
+    text-align: left;
+    color: #bbb;
+    font-size: 0.85rem;
+  }
+  th,
+  td {
+    padding: 0.25rem 0.75rem 0.25rem 0;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid #333;
+  }
+  th {
     font-weight: bold;
-  }
-  dd {
-    margin: 0;
-  }
-  ul {
-    margin: 0;
-    padding-left: 1.25rem;
   }
   a {
     color: #8ab4ff;

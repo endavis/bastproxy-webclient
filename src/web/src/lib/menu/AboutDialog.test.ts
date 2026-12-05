@@ -50,14 +50,14 @@ describe("AboutDialog", () => {
 
   it("shows the client and proxy versions", () => {
     render("9.9");
-    expect(target.querySelector("dl")?.textContent).toContain("Web client");
-    expect(target.querySelector("dl")?.textContent).toContain("dev");
-    expect(target.querySelector("dl")?.textContent).toContain("9.9");
+    expect(target.querySelector("table")?.textContent).toContain("Web client");
+    expect(target.querySelector("table")?.textContent).toContain("dev");
+    expect(target.querySelector("table")?.textContent).toContain("9.9");
   });
 
   it("says not connected without a proxy version", () => {
     render(null);
-    expect(target.querySelector("dl")?.textContent).toContain("not connected");
+    expect(target.querySelector("table")?.textContent).toContain("not connected");
   });
 
   it("links to both repositories safely", () => {
@@ -106,15 +106,17 @@ describe("AboutDialog packages", () => {
 
   it("shows no package rows without packages", () => {
     render("9.9");
-    expect(target.querySelectorAll("dt")).toHaveLength(2);
+    expect(target.querySelectorAll("tbody th")).toHaveLength(2);
     expect(target.querySelectorAll("a")).toHaveLength(2);
   });
 
   it("lists a row per package after Proxy, in order", () => {
     render("9.9", undefined, packages);
-    const terms = [...target.querySelectorAll("dt")].map((dt) => dt.textContent);
+    const terms = [...target.querySelectorAll("tbody th")].map((th) => th.textContent);
     expect(terms).toEqual(["Web client", "Proxy", "zeta", "alpha"]);
-    const values = [...target.querySelectorAll("dd")].map((dd) => dd.textContent);
+    const values = [...target.querySelectorAll("tbody td:nth-child(2)")].map(
+      (td) => td.textContent,
+    );
     expect(values[2]).toContain("1.0.0");
     expect(values[3]).toContain("0.2.0.dev3+gabc1234");
   });
@@ -132,12 +134,74 @@ describe("AboutDialog packages", () => {
 
   it("tags a dev or local package and proxy but not a release or no proxy", () => {
     render("9.9.dev1+gabc", undefined, packages);
-    const tags = [...target.querySelectorAll("dd")].map((dd) => dd.querySelector(".dev") !== null);
+    const tags = [...target.querySelectorAll("tbody td:nth-child(2)")].map(
+      (td) => td.querySelector(".dev") !== null,
+    );
     expect(tags).toEqual([false, true, false, true]);
   });
 
   it("tags nothing when not connected", () => {
     render(null);
     expect(target.querySelector(".dev")).toBeNull();
+  });
+});
+
+describe("AboutDialog table", () => {
+  const packages: PackageInfo[] = [
+    { name: "zeta", version: "1.0.0", url: "https://example.org/zeta" },
+    { name: "alpha", version: "0.2.0.dev3+gabc1234" },
+  ];
+
+  function rows(): HTMLTableRowElement[] {
+    return [...target.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+  }
+
+  it("is one table with a caption and Component, Version, Link column headers", () => {
+    render("9.9", undefined, packages);
+    expect(target.querySelectorAll("table")).toHaveLength(1);
+    expect(target.querySelector("caption")?.textContent.trim()).not.toBe("");
+    const headers = [...target.querySelectorAll('thead th[scope="col"]')];
+    expect(headers.map((th) => th.textContent)).toEqual(["Component", "Version", "Link"]);
+  });
+
+  it("has three cells in every row and no separate link list", () => {
+    render("9.9", undefined, packages);
+    expect(rows()).toHaveLength(4);
+    for (const row of rows()) expect(row.children).toHaveLength(3);
+    expect(target.querySelector("ul")).toBeNull();
+    expect(target.querySelector("dl")).toBeNull();
+  });
+
+  it("puts each link in its own component's row", () => {
+    render("9.9", undefined, packages);
+    const linkTexts = rows().map((row) => row.querySelector("a")?.textContent.trim());
+    expect(linkTexts).toEqual([
+      "bastproxy-webclient on GitHub",
+      "bastproxy on GitHub",
+      "zeta home page",
+      undefined,
+    ]);
+    expect(rows()[2]?.querySelector("a")?.getAttribute("href")).toBe("https://example.org/zeta");
+  });
+
+  it("leaves the link cell empty for a package without a url", () => {
+    render("9.9", undefined, packages);
+    const cell = rows()[3]?.children[2];
+    expect(cell?.textContent.trim()).toBe("");
+    expect(cell?.querySelector("a")).toBeNull();
+  });
+
+  it("shows not connected in the Proxy row", () => {
+    render(null);
+    expect(rows()[1]?.children[1]?.textContent).toContain("not connected");
+  });
+
+  it("tags a dev proxy version and not a release one", () => {
+    render("9.9.dev1+gabc");
+    expect(rows()[1]?.querySelector(".dev")).not.toBeNull();
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    render("9.9.0");
+    expect(rows()[1]?.querySelector(".dev")).toBeNull();
   });
 });
