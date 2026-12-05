@@ -1,5 +1,6 @@
 <script lang="ts">
   import ViewCountdown from "./ViewCountdown.svelte";
+  import { linkTitle } from "./links";
   import { viewSpanClass, type ViewLink, type ViewSpan } from "./model";
 
   let { spans, onlink }: { spans: readonly ViewSpan[]; onlink: (link: ViewLink) => void } =
@@ -17,9 +18,12 @@
 {#each spans as span, index (index)}
   {#if span.link !== undefined}
     {@const link = span.link}
+    <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
     <button
       type="button"
       class="link {viewSpanClass(span)}"
+      title={linkTitle(link)}
+      aria-description={linkTitle(link)}
       onclick={() => {
         onlink(link);
       }}

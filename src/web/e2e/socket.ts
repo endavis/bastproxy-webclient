@@ -32,6 +32,7 @@ export const output = (text: string, options: { prompt?: boolean; record: string
 export interface OutputLinkTarget {
   command: string;
   args?: string | string[];
+  hint?: string;
 }
 
 const linkSpans = (

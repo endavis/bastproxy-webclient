@@ -594,3 +594,32 @@ describe("center", () => {
     expect(target.textContent).toContain("ab");
   });
 });
+
+describe("link tooltips", () => {
+  const hinted = (extra: Record<string, unknown>): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [span("go", { link: { command: "demo.go", ...extra } })] }],
+  });
+  const button = (): HTMLButtonElement | null =>
+    target.querySelector<HTMLButtonElement>("button.link");
+
+  it("shows the hint as the title and the description, keeping the link text as the name", () => {
+    show(view([hinted({ args: ["x"], hint: "#bp.demo.go x" })]));
+    expect(button()?.getAttribute("title")).toBe("#bp.demo.go x");
+    expect(button()?.getAttribute("aria-description")).toBe("#bp.demo.go x");
+    expect(button()?.textContent.trim()).toBe("go");
+    expect(button()?.hasAttribute("aria-label")).toBe(false);
+    expect(button()?.hasAttribute("aria-labelledby")).toBe(false);
+  });
+
+  it("falls back to the command and args without a hint", () => {
+    show(view([hinted({ args: ["a", "b"] })]));
+    expect(button()?.getAttribute("title")).toBe("demo.go a b");
+    expect(button()?.getAttribute("aria-description")).toBe("demo.go a b");
+  });
+
+  it("falls back to the command alone when there are no args", () => {
+    show(view([hinted({})]));
+    expect(button()?.getAttribute("title")).toBe("demo.go");
+  });
+});

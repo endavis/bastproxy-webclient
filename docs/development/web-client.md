@@ -341,6 +341,19 @@ starts on a link selects no text and the link does not take the focus. CSS `user
 used: it would drop the link text from a copied range. Replayed lines keep their links, since
 `connection.ts` passes spans through.
 
+### Link tooltips
+
+A link carries an optional `hint`, the full command line it runs (for example
+`#bp.test.cookbook.greet Ann`; one line, 1 to 1024 characters), and so does a view menu item that has
+a command (`LINK_KEYS`, `MENU_ITEM_KEYS`; `parseLink` drops a hint that is not a one-line string and
+keeps the link). The output link button (`OutputPanel`), the view link button (`ViewSpans`, inside
+`ViewRenderer`) and the window menu item (`DataWindow` passes `hint` to `Menu`) show it as `title`
+and also set `aria-description`, so a screen reader reads it as a description. The accessible name
+stays the link or label text: no `aria-label` or `aria-labelledby` is set. `linkTitle` (`view/links.ts`)
+picks the text: the hint, else the `command` and `args` joined with spaces (for an older proxy). A
+display-only menu item has no command, so it gets neither attribute. `aria-description` is missing
+from Svelte's element types, so `vite-env.d.ts` declares it.
+
 ## Data windows
 
 The **Window** menu, before **Help**, lists `connState.topics` (the topics of the last `hello`) as
