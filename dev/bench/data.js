@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796509218987,
+  "lastUpdate": 1796510395052,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3481,6 +3481,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.798044994105955e-7",
             "extra": "mean: 1.7293934436039455 usec\nrounds: 63480"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6e76a921fb45507b82f56b1d87b6903e2cfd4d6e",
+          "message": "feat: change the main output's font from the menu bar (merges PR #124, addresses #108)\n\nAdd a View menu between Window and Help with a Font group (Type and\nSize) built from the window font menu. The choice applies to the output\npanel and the input line, re-measures the grid size, and is saved in\nlocalStorage under bastproxy-webclient.output-font. Invalid stored\nvalues are ignored per field. Data windows and the interface font are\nunchanged. Saved layouts do not include the output font.\n\nThe menu bar order test in App.test.ts and the keyboard tab-order step\nin e2e/windows.spec.ts now account for the View menu.\n\nAddresses #108\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T22:39:15Z",
+          "tree_id": "e1bc9f4e10ea9ca7a0c398a0d3ed6f63e5ace21f",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/6e76a921fb45507b82f56b1d87b6903e2cfd4d6e"
+        },
+        "date": 1796510394477,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8186934.03700953,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6715205682387064e-8",
+            "extra": "mean: 122.1458479425191 nsec\nrounds: 84876"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8365713.232059669,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1988512790127865e-8",
+            "extra": "mean: 119.53553418108217 nsec\nrounds: 85823"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5317952.634719942,
+            "unit": "iter/sec",
+            "range": "stddev: 1.496651003770079e-8",
+            "extra": "mean: 188.0422915900346 nsec\nrounds: 54604"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2074622.016720528,
+            "unit": "iter/sec",
+            "range": "stddev: 7.814610873852472e-8",
+            "extra": "mean: 482.0155150868187 nsec\nrounds: 199243"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 463850.6106487244,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9759602963262966e-7",
+            "extra": "mean: 2.155866516164411 usec\nrounds: 48059"
           }
         ]
       }
