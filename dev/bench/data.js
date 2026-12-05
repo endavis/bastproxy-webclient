@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796508124065,
+  "lastUpdate": 1796509218987,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3422,6 +3422,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.693803188469597e-7",
             "extra": "mean: 1.2122935386079339 usec\nrounds: 90058"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8b418e82a69687fec5b981de90023b3ba357e8d9",
+          "message": "fix: keep a window's menu inside the viewport when the window is near an edge (merges PR #123, addresses #114)\n\nfix: keep a window's menu inside the viewport near an edge\n\nThe top-level menu list was never measured, so an end-aligned window\nmenu near the left edge opened partly off screen. Measure it after it\nopens and flip it horizontally or vertically, pinning it to the left\nedge when it is wider than the viewport. Submenus keep their flipping.\n\nAddresses #114\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T22:19:45Z",
+          "tree_id": "e65afd0cc9862b7e33157f3ca6d57436e44dbf15",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/8b418e82a69687fec5b981de90023b3ba357e8d9"
+        },
+        "date": 1796509218617,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10894978.56629285,
+            "unit": "iter/sec",
+            "range": "stddev: 8.999361608582159e-9",
+            "extra": "mean: 91.78540314836637 nsec\nrounds: 106214"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10636150.593144188,
+            "unit": "iter/sec",
+            "range": "stddev: 9.383393258456101e-9",
+            "extra": "mean: 94.01897718941441 nsec\nrounds: 107713"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8158827.375166928,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1186132889786592e-8",
+            "extra": "mean: 122.56663292616118 nsec\nrounds: 82591"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2968633.904109198,
+            "unit": "iter/sec",
+            "range": "stddev: 5.3069780786562856e-8",
+            "extra": "mean: 336.8552783203732 nsec\nrounds: 189826"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 578237.4182684906,
+            "unit": "iter/sec",
+            "range": "stddev: 3.798044994105955e-7",
+            "extra": "mean: 1.7293934436039455 usec\nrounds: 63480"
           }
         ]
       }
