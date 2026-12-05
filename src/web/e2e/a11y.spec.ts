@@ -393,7 +393,25 @@ test("axe finds nothing with packages and a dev tag in About", async ({ page }) 
   await page.getByRole("menuitem", { name: "About" }).click();
   const dialog = page.getByRole("dialog", { name: "About" });
   await expect(dialog).toContainText("cookbook");
-  await expect(dialog.locator(".dev")).toHaveCount(2);
+  await expect(dialog.locator(".dev")).toHaveCount(3);
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with the About table and a package without a url", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(
+      hello("9.9", [], undefined, false, [
+        { name: "cookbook", version: "0.2.0.dev3+gabc1234", url: "https://example.org/cookbook" },
+        { name: "nolink", version: "1.0.0" },
+      ]),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "About" }).click();
+  const dialog = page.getByRole("dialog", { name: "About" });
+  await expect(dialog.getByRole("table")).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /^nolink/ })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 

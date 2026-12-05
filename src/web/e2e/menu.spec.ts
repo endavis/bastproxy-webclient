@@ -135,7 +135,7 @@ const PACKAGES = [
   { name: "nolink", version: "1.0.0" },
 ];
 
-test("About lists the packages with their links and one dev tag", async ({ page }) => {
+test("About lists the packages with their links and two dev tags", async ({ page }) => {
   await page.routeWebSocket(/\/ws$/, (ws) => {
     ws.send(hello("9.9", [], undefined, false, PACKAGES));
   });
@@ -153,7 +153,7 @@ test("About lists the packages with their links and one dev tag", async ({ page 
     await expect(links.nth(index)).toHaveAttribute("target", "_blank");
     await expect(links.nth(index)).toHaveAttribute("rel", "noopener noreferrer");
   }
-  await expect(dialog.locator(".dev")).toHaveCount(1);
+  await expect(dialog.locator(".dev")).toHaveCount(2);
 });
 
 test("a bad packages value still connects and About shows no packages", async ({ page }) => {
@@ -164,6 +164,35 @@ test("a bad packages value still connects and About shows no packages", async ({
   await expect(page.getByLabel("Command")).toBeEnabled();
   await openAbout(page);
   const dialog = page.getByRole("dialog", { name: "About" });
-  await expect(dialog.locator("dt")).toHaveCount(2);
+  await expect(dialog.locator("tbody tr")).toHaveCount(2);
   await expect(dialog.getByRole("link")).toHaveCount(2);
+});
+
+test("About is one table with column headers and each link in its component's row", async ({
+  page,
+}) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello("9.9", [], undefined, false, PACKAGES));
+  });
+  await page.goto("/");
+  await openAbout(page);
+  const dialog = page.getByRole("dialog", { name: "About" });
+  const table = dialog.getByRole("table");
+  await expect(table).toHaveCount(1);
+  await expect(table.getByRole("columnheader")).toHaveText(["Component", "Version", "Link"]);
+  await expect(table.getByRole("row")).toHaveCount(PACKAGES.length + 3);
+  const proxyRow = table.getByRole("row", { name: /^Proxy/ });
+  await expect(proxyRow.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/endavis/bastproxy",
+  );
+  const cookbook = table.getByRole("row", { name: /^cookbook/ });
+  await expect(cookbook.getByRole("link", { name: "cookbook home page" })).toHaveAttribute(
+    "href",
+    "https://example.org/cookbook",
+  );
+  const nolink = table.getByRole("row", { name: /^nolink/ });
+  await expect(nolink.getByRole("link")).toHaveCount(0);
+  // The name cell is a rowheader, so the version and the empty link cell are the two cells.
+  await expect(nolink.getByRole("cell")).toHaveCount(2);
 });
