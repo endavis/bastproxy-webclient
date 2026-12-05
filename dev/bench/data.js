@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796421464614,
+  "lastUpdate": 1796471090203,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -2950,6 +2950,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.4942707343319828e-7",
             "extra": "mean: 1.3024871696952764 usec\nrounds: 83599"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c02a83e35cd603ceb63f13c8c67cd12fa16c89ae",
+          "message": "fix: keep submenu arrows on the label's line (merges PR #106, addresses #105)\n\nfix: keep a submenu item's arrow on the same line as its label\n\nThe submenu arrow was floated right, so a long label pushed it onto a second\nline and doubled the row height (44 px against 25 px for \"Set as default\").\nLay submenu buttons out as a flex row with space-between and a gap instead.\nAdd a mocked e2e test that opens Window > Layouts and asserts every row has\nthe same height; it fails with the old CSS.\n\nAddresses #105\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T11:44:11Z",
+          "tree_id": "4f56ce32047b118a01b8b9e35d9e17c38f0fde95",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/c02a83e35cd603ceb63f13c8c67cd12fa16c89ae"
+        },
+        "date": 1796471089823,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9996267.68764814,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0010939405007904e-8",
+            "extra": "mean: 100.0373370588752 nsec\nrounds: 102000"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9894137.600097284,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5843716329757515e-8",
+            "extra": "mean: 101.06995075449198 nsec\nrounds: 103157"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7819044.859655944,
+            "unit": "iter/sec",
+            "range": "stddev: 1.826751745915072e-8",
+            "extra": "mean: 127.89285877610406 nsec\nrounds: 82217"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2944924.882633269,
+            "unit": "iter/sec",
+            "range": "stddev: 4.142252755343065e-8",
+            "extra": "mean: 339.5672351091781 nsec\nrounds: 192419"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 596681.1946110895,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2605682562722192e-7",
+            "extra": "mean: 1.6759368470658595 usec\nrounds: 62602"
           }
         ]
       }
