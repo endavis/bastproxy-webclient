@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796506027167,
+  "lastUpdate": 1796508124065,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3363,6 +3363,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 6.483292457127507e-7",
             "extra": "mean: 1.1955810312672925 usec\nrounds: 91693"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d7d9a40ff002b9baface9e310d014c8c9dfd9735",
+          "message": "feat: show the About dialog's components as a table with name, version and link (merges PR #122, addresses #119)\n\n* feat: show the About dialog's components as a table with name, version and link\n\nReplace the definition list and the separate link list with one table:\nComponent, Version and Link columns, one row for the web client, the\nproxy and each plugin package, each link in its component's row. A\npackage without a url leaves its link cell empty.\n\nAddresses #119\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: tag a dev web client version in the About table\n\nThe Web client row shows the same dev tag as the Proxy and package rows\nwhen the client's own version is a dev or local build.\n\nAddresses #119\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T22:01:30Z",
+          "tree_id": "2d056e53b43480991df851a578b8ea43f49353a3",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d7d9a40ff002b9baface9e310d014c8c9dfd9735"
+        },
+        "date": 1796508123410,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 13469060.868839443,
+            "unit": "iter/sec",
+            "range": "stddev: 8.234270226520381e-9",
+            "extra": "mean: 74.24422606282012 nsec\nrounds: 141704"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13692083.566699246,
+            "unit": "iter/sec",
+            "range": "stddev: 9.342449560047816e-9",
+            "extra": "mean: 73.03490335335941 nsec\nrounds: 144030"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 10562583.134301215,
+            "unit": "iter/sec",
+            "range": "stddev: 1.048885427993761e-8",
+            "extra": "mean: 94.67381106356203 nsec\nrounds: 108862"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3677941.027530847,
+            "unit": "iter/sec",
+            "range": "stddev: 4.6612702032423124e-8",
+            "extra": "mean: 271.89125451294717 nsec\nrounds: 196387"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 824882.7269576074,
+            "unit": "iter/sec",
+            "range": "stddev: 1.693803188469597e-7",
+            "extra": "mean: 1.2122935386079339 usec\nrounds: 90058"
           }
         ]
       }
