@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796477730765,
+  "lastUpdate": 1796478903273,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3127,6 +3127,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.833132124092961e-7",
             "extra": "mean: 1.1404242429440148 usec\nrounds: 93058"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b4180a8e1eb28fcc40d11b7446c8b23ec91fb8cb",
+          "message": "feat: show loaded plugin packages and their versions in the About dialog (merges PR #115, addresses #111)\n\nRead the optional hello.packages list (re-vendored socket schema from core\nf3e3e41b) leniently: a bad list or entry is dropped and never rejects hello,\nand a non-https url is dropped. About lists each package after Proxy, with a\nlink for an https url, and tags a proxy or package version that has a .dev or\n+local part with a small \"dev\" tag.\n\nAddresses #111\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T13:54:20Z",
+          "tree_id": "7f99919cd386ef42fcd901d94b9103f951269b57",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/b4180a8e1eb28fcc40d11b7446c8b23ec91fb8cb"
+        },
+        "date": 1796478902909,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12644844.701106088,
+            "unit": "iter/sec",
+            "range": "stddev: 9.099266840703093e-9",
+            "extra": "mean: 79.08361262139712 nsec\nrounds: 131597"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13099904.657708889,
+            "unit": "iter/sec",
+            "range": "stddev: 8.763618931652515e-9",
+            "extra": "mean: 76.33643344201981 nsec\nrounds: 136706"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9599631.624466958,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2367734238953116e-8",
+            "extra": "mean: 104.1706639504021 nsec\nrounds: 99315"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3498549.2320045205,
+            "unit": "iter/sec",
+            "range": "stddev: 3.955142903522099e-8",
+            "extra": "mean: 285.83276486495015 nsec\nrounds: 193686"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 772714.7321764048,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3322755227112537e-7",
+            "extra": "mean: 1.2941386495679077 usec\nrounds: 82878"
           }
         ]
       }
