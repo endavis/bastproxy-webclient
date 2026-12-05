@@ -11,12 +11,14 @@ import {
 } from "./stores";
 import {
   PROTOCOL_VERSION,
+  parsePackages,
   parseServerMessage,
   type CallId,
   type CallReason,
   type ClientMessage,
   type ErrorCode,
   type ErrorMessage,
+  type PackageInfo,
   type Reply,
   type ResponseMessage,
   type ResultMessage,
@@ -61,6 +63,8 @@ export interface ConnectionState {
   topics: readonly string[];
   /** The display hints of the last hello, by topic; a topic without hints is absent. */
   topicHints: Readonly<Record<string, ProviderHints>>;
+  /** The plugin packages the proxy has loaded, from the last hello. */
+  packages: readonly PackageInfo[];
   /** The wait before the next attempt while status is reconnecting, else null. */
   retryInMs: number | null;
   /** True when this client may watch but not send: the hello says so, and any view_only error sets it. */
@@ -199,6 +203,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     proxy: null,
     topics: [],
     topicHints: {},
+    packages: [],
     retryInMs: null,
     viewOnly: false,
     lastClose: null,
@@ -420,6 +425,7 @@ export function createConnection(options: ConnectionOptions): Connection {
           proxy: message.proxy,
           topics: message.topics,
           topicHints: parseTopicHints(message.topic_hints),
+          packages: parsePackages(message.packages),
           retryInMs: null,
           viewOnly: message.view_only,
         });

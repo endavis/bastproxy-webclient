@@ -456,6 +456,40 @@ describe("topic hints", () => {
   });
 });
 
+describe("packages", () => {
+  const a = { name: "a", version: "1.0", url: "https://example.org/a" };
+
+  it("is empty before a hello and when the hello has none", () => {
+    const conn = make();
+    expect(get(conn.state).packages).toEqual([]);
+    conn.connect();
+    last().hello();
+    expect(get(conn.state).packages).toEqual([]);
+  });
+
+  it("takes the packages of each hello, replacing the last", () => {
+    const conn = make();
+    conn.connect();
+    last().hello(["t1"], 1, { packages: [a] });
+    expect(get(conn.state).packages).toEqual([a]);
+    last().hello(["t1"], 1, { packages: [{ name: "b", version: "2" }] });
+    expect(get(conn.state).packages).toEqual([{ name: "b", version: "2" }]);
+    last().hello(["t1"]);
+    expect(get(conn.state).packages).toEqual([]);
+  });
+
+  it("opens even when packages is malformed, keeping the valid entries", () => {
+    const conn = make();
+    conn.connect();
+    last().hello(["t1"], 1, { packages: [a, { name: 5, version: "1" }, 7] });
+    expect(get(conn.state).status).toBe("open");
+    expect(get(conn.state).packages).toEqual([a]);
+    last().hello(["t1"], 1, { packages: "bad" });
+    expect(get(conn.state).status).toBe("open");
+    expect(get(conn.state).packages).toEqual([]);
+  });
+});
+
 describe("watching topics", () => {
   it("subscribes on the proxy and fires on an update, not on the snapshot", () => {
     const { conn, socket } = opened();

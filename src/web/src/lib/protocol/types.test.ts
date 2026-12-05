@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseServerMessage } from "./types";
+import { parsePackages, parseServerMessage } from "./types";
 
 const span = { text: "hi", fg: 3, bg: null, bold: false };
 const reply = { lines: [[span]], data: null };
@@ -238,5 +238,79 @@ describe("parseServerMessage with a link", () => {
     const line = { v: 1, type: "output", spans: [linked], prompt: false, record: "r1" };
     const parsed = parseServerMessage(frame({ type: "replay", lines: [line] }));
     expect(parsed).toMatchObject({ type: "replay", lines: [{ spans: [linked] }] });
+  });
+});
+
+describe("hello packages", () => {
+  const base = {
+    type: "hello",
+    protocol: 1,
+    proxy: "1.0",
+    connection: "c1",
+    topics: [],
+    view_only: false,
+  };
+
+  it.each(["bad", 5, {}, [1, null], [{ name: "a" }]])("never rejects a hello with %j", (value) => {
+    const message = parseServerMessage(frame({ ...base, packages: value }));
+    expect(message?.type).toBe("hello");
+  });
+
+  it("accepts valid and absent packages", () => {
+    const valid = frame({ ...base, packages: [{ name: "a", version: "1" }] });
+    expect(parseServerMessage(valid)?.type).toBe("hello");
+    expect(parseServerMessage(frame(base))?.type).toBe("hello");
+  });
+});
+
+describe("parsePackages", () => {
+  const ok = { name: "a", version: "1.0" };
+
+  it.each(["bad", 5, null, undefined, {}, []])("gives none for %j", (value) => {
+    expect(parsePackages(value)).toEqual([]);
+  });
+
+  it("keeps the order received", () => {
+    const list = [
+      { name: "z", version: "1" },
+      { name: "a", version: "2" },
+    ];
+    expect(parsePackages(list)).toEqual(list);
+  });
+
+  it.each([
+    [{ version: "1" }],
+    [{ name: "", version: "1" }],
+    [{ name: 5, version: "1" }],
+    [{ name: "x".repeat(101), version: "1" }],
+    [{ name: "a" }],
+    [{ name: "a", version: "" }],
+    [{ name: "a", version: 1 }],
+    [{ name: "a", version: "v".repeat(101) }],
+    [null],
+    [[1]],
+  ])("drops the entry %j", (entry) => {
+    expect(parsePackages([entry, ok])).toEqual([ok]);
+  });
+
+  it("keeps a name and a version of the longest length", () => {
+    const long = { name: "n".repeat(100), version: "v".repeat(100) };
+    expect(parsePackages([long])).toEqual([long]);
+  });
+
+  it.each([
+    "http://example.org/x",
+    "javascript:alert(1)",
+    "https://",
+    5,
+    `https://example.org/${"x".repeat(300)}`,
+    "not a url",
+  ])("drops the url %j but keeps the entry", (url) => {
+    expect(parsePackages([{ ...ok, url }])).toEqual([ok]);
+  });
+
+  it("keeps an https url", () => {
+    const entry = { ...ok, url: "https://example.org/x" };
+    expect(parsePackages([entry])).toEqual([entry]);
   });
 });

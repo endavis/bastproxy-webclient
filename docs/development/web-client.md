@@ -166,7 +166,7 @@ record and sent the whole buffer, which replaces the panel as before. The store 
 
 `createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,
 `close`, `sendInput`, `sendCols`, `call`, `request`, `subscribe`/`unsubscribe` and `watch`. `state.topicHints` holds
-the provider display hints of the last hello (below). The optional `checkSession` option
+the provider display hints of the last hello (below) and `state.packages` the plugin packages of the last hello (below). The optional `checkSession` option
 (`() => Promise<"expired" | "valid" | "unknown">`, wired in `main.ts` to `checkSession()`) is asked once
 when a socket closes before any hello and not with 4001, while the normal retry stays scheduled. Only
 `expired` stops the reconnects; `valid`, `unknown` and a rejection keep them going. A result that arrives
@@ -232,6 +232,14 @@ The hello's optional `topic_hints` is read by `protocol/hints.ts` (`parseTopicHi
 only the well-formed keys of each topic's hints and never rejects the hello: a bad hint costs the
 hint, not the connection. `schema.test.ts` checks `HINT_KEYS` against the schema's `providerHints`.
 
+The hello's optional `packages` (`{name, version, url?}`, sorted by name, left out when empty) is
+read leniently by `parsePackages` in `protocol/types.ts`; `CHECKS.hello` does not look at it, so a bad
+value never rejects a hello. A non-array gives none; an entry is dropped unless `name` and `version`
+are strings of 1 to 100 characters; a `url` is kept only when it is at most 300 characters and parses
+as an `https:` URL with a host, otherwise it is dropped and the entry stays (the schema does not
+enforce https, so the client does). `schema.test.ts` checks `PACKAGE_KEYS` and the length limits
+against `$defs/package`.
+
 An output span may carry a `link` (`$defs/outputSpan`, `$defs/link`, core ADR-0030); `schema.test.ts`
 checks `OUTPUT_SPAN_KEYS` and `LINK_KEYS` in `types.ts` against them.
 
@@ -264,7 +272,7 @@ the proxy's replay of recent output, then live output.
 | `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
 | `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
 | `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth |
-| `../menu/AboutDialog.svelte` | A native `<dialog>` opened with `showModal()`: client version, proxy version, the two repository links and an x close button; Escape and a click on the backdrop close it |
+| `../menu/AboutDialog.svelte` | A native `<dialog>` opened with `showModal()`: client version, proxy version, the two repository links, one row per loaded plugin package (`packages` prop, from `state.packages`) with an https `<name> home page` link when it has a url, a small "dev" tag beside a proxy or package version that `isDevVersion` (`lib/version.ts`) finds to be a `.dev` or `+local` build, and an x close button; Escape and a click on the backdrop close it |
 | `../windows/` | The data windows (see Data windows below) |
 | `StatusBar.svelte` | The connection status, the connection message, the login notice and, on `login-expired`, a "Log in" link (`loginHref`) |
 | `LoginExpiredDialog.svelte` | A native `<dialog>` opened with `showModal()` when the status becomes `login-expired`: a "Log in" link (focused) to `/login?next=<the page's directory>`; x, Escape and the backdrop close it, and the status bar keeps the link |
@@ -619,7 +627,7 @@ No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black o
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
 sideways, that the input line sits inside the window with the status bar below it at the bottom, and that the
 output panel fills the space between the header and the input line, also with the Help menu and the
-About dialog open. `e2e/menu.spec.ts` covers the URL each of Proxy pages and Data index opens, About's contents, closing it (x, Escape, backdrop) with the
+About dialog open. `e2e/menu.spec.ts` covers the URL each of Proxy pages and Data index opens, About's contents (including the package rows, their links, the dev tag and a malformed `packages` that still connects), closing it (x, Escape, backdrop) with the
 focus returning to the input, the keyboard-only flow, and the focus rules above. `e2e/socket.ts` holds the mock frame
 builders these tests share. `e2e/session.spec.ts` closes the mocked socket before any hello and answers `/data/` with 401 (the dialog, its link target, axe, focus, Escape, no further sockets) or 200 (the client keeps reconnecting and shows no dialog). `e2e/windows.spec.ts` covers opening, updating and closing a window with the
 input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
@@ -630,7 +638,7 @@ with labelled fields, the input still focused and a countdown (`page.clock`), th
 and Auto off, set in the window menu, surviving a close and a reload. It also grows and shrinks an auto-sized window as rows come and go. It also shades a window (the body
 hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (Font, then Type or Size: the body's computed font changes, a reload keeps it, each **Default** clears its half). It opens the Font submenu in a window dragged to the bottom-right corner of a small viewport and checks every list stays inside it, and drives the Font group with the keyboard (Enter, Space and Right open it and it stays open; Left closes it). It also raises a window on click, sends one to the back from its menu, keeps the order after a reload and checks the menu bar popups stay above the windows.
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
-window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, a shaded window, and a window menu holding a view's items. `windows.spec.ts` also opens that menu from the keyboard, runs an item with Enter, shows the answer and follows a new view's checked state. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints`), `snapshot`, `update` and `topic_removed` frames.
+window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, a shaded window, and a window menu holding a view's items. `windows.spec.ts` also opens that menu from the keyboard, runs an item with Enter, shows the answer and follows a new view's checked state. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints` and `packages`), `snapshot`, `update` and `topic_removed` frames.
 
 `e2e/output-perf.spec.ts` replays 5000 lines, streams 300 coloured ones and asserts that all
 300 reach the DOM in at most one update and one scroll to the end per animation frame (it logs the frame
@@ -687,7 +695,8 @@ The specs log in through the real login form (`e2e-integration/proxy.ts`) and co
   has a checked item, an item that runs a command, a display-only checked item and a badge;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
-- `hello.spec.ts`: a full session can send and About shows the proxy's version; a view-only
+- `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the
+  fixture package (`bpwce2e`, version `0.0.1.dev1+gfixture`) with its link and a dev tag; a view-only
   session (view password) shows its notice, cannot send, and a menu item is refused.
 
 To add a scenario, add a spec to `e2e-integration/` that calls `login(page, PASSWORD)` (or

@@ -1,9 +1,14 @@
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
 
-  import { clientVersion } from "../version";
+  import type { PackageInfo } from "../protocol/types";
+  import { clientVersion, isDevVersion } from "../version";
 
-  let { proxy, onclose }: { proxy: string | null; onclose: () => void } = $props();
+  let {
+    proxy,
+    packages = [],
+    onclose,
+  }: { proxy: string | null; packages?: readonly PackageInfo[]; onclose: () => void } = $props();
 
   // showModal() puts the dialog in the top layer, makes the rest of the page inert and gives
   // Escape its native close; a click on the backdrop lands on the dialog itself.
@@ -37,9 +42,26 @@
       <dt>Web client</dt>
       <dd>{clientVersion}</dd>
       <dt>Proxy</dt>
-      <dd>{proxy ?? "not connected"}</dd>
+      <dd>
+        {proxy ?? "not connected"}
+        {#if proxy !== null && isDevVersion(proxy)}<span class="dev">dev</span>{/if}
+      </dd>
+      {#each packages as pkg, index (index)}
+        <dt>{pkg.name}</dt>
+        <dd>
+          {pkg.version}
+          {#if isDevVersion(pkg.version)}<span class="dev">dev</span>{/if}
+        </dd>
+      {/each}
     </dl>
     <ul>
+      {#each packages as pkg, index (index)}
+        {#if pkg.url !== undefined}
+          <li>
+            <a href={pkg.url} target="_blank" rel="noopener noreferrer">{pkg.name} home page</a>
+          </li>
+        {/if}
+      {/each}
       <li>
         <a
           href="https://github.com/endavis/bastproxy-webclient"
@@ -105,5 +127,13 @@
   }
   a {
     color: #8ab4ff;
+  }
+  .dev {
+    margin-left: 0.25rem;
+    padding: 0 0.3rem;
+    font-size: 0.75rem;
+    color: #ffd479;
+    border: 1px solid #ffd479;
+    border-radius: 3px;
   }
 </style>

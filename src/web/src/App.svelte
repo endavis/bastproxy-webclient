@@ -592,7 +592,11 @@
     />
   {/if}
   {#if aboutOpen}
-    <AboutDialog proxy={connState?.proxy ?? null} onclose={closeAbout} />
+    <AboutDialog
+      proxy={connState?.proxy ?? null}
+      packages={connState?.packages ?? []}
+      onclose={closeAbout}
+    />
   {/if}
 </main>
 

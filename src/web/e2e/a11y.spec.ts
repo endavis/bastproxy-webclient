@@ -378,3 +378,21 @@ test("axe finds nothing with a badge in the title bar and display-only menu item
   await expect(page.getByRole("menuitemcheckbox", { name: "Greeting is Hello" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with packages and a dev tag in About", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(
+      hello("9.9.dev1+gabc", [], undefined, false, [
+        { name: "cookbook", version: "0.2.0.dev3+gabc1234", url: "https://example.org/cookbook" },
+        { name: "tools", version: "2.0.0" },
+      ]),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "About" }).click();
+  const dialog = page.getByRole("dialog", { name: "About" });
+  await expect(dialog).toContainText("cookbook");
+  await expect(dialog.locator(".dev")).toHaveCount(2);
+  expect(await violations(page)).toEqual([]);
+});
