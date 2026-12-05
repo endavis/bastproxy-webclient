@@ -135,7 +135,7 @@ const PACKAGES = [
   { name: "nolink", version: "1.0.0" },
 ];
 
-test("About lists the packages with their links and one dev tag", async ({ page }) => {
+test("About lists the packages with their links and two dev tags", async ({ page }) => {
   await page.routeWebSocket(/\/ws$/, (ws) => {
     ws.send(hello("9.9", [], undefined, false, PACKAGES));
   });
@@ -153,7 +153,7 @@ test("About lists the packages with their links and one dev tag", async ({ page 
     await expect(links.nth(index)).toHaveAttribute("target", "_blank");
     await expect(links.nth(index)).toHaveAttribute("rel", "noopener noreferrer");
   }
-  await expect(dialog.locator(".dev")).toHaveCount(1);
+  await expect(dialog.locator(".dev")).toHaveCount(2);
 });
 
 test("a bad packages value still connects and About shows no packages", async ({ page }) => {

@@ -393,7 +393,7 @@ test("axe finds nothing with packages and a dev tag in About", async ({ page }) 
   await page.getByRole("menuitem", { name: "About" }).click();
   const dialog = page.getByRole("dialog", { name: "About" });
   await expect(dialog).toContainText("cookbook");
-  await expect(dialog.locator(".dev")).toHaveCount(2);
+  await expect(dialog.locator(".dev")).toHaveCount(3);
   expect(await violations(page)).toEqual([]);
 });
 

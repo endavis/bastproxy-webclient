@@ -50,7 +50,10 @@
       <tbody>
         <tr>
           <th scope="row">Web client</th>
-          <td>{clientVersion}</td>
+          <td>
+            {clientVersion}
+            {#if isDevVersion(clientVersion)}<span class="dev">dev</span>{/if}
+          </td>
           <td>
             <a
               href="https://github.com/endavis/bastproxy-webclient"

@@ -4,10 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PackageInfo } from "../protocol/types";
 import AboutDialog from "./AboutDialog.svelte";
 
+const versionMock = vi.hoisted(() => ({ client: "dev" }));
+vi.mock("../version", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../version")>();
+  return {
+    ...actual,
+    get clientVersion(): string {
+      return versionMock.client;
+    },
+  };
+});
+
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
 
 beforeEach(() => {
+  versionMock.client = "dev";
   // jsdom has no showModal or close on a dialog.
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
     this.setAttribute("open", "");
@@ -133,11 +145,24 @@ describe("AboutDialog packages", () => {
   });
 
   it("tags a dev or local package and proxy but not a release or no proxy", () => {
+    versionMock.client = "0.0.1.dev64+gab87ed679";
     render("9.9.dev1+gabc", undefined, packages);
     const tags = [...target.querySelectorAll("tbody td:nth-child(2)")].map(
       (td) => td.querySelector(".dev") !== null,
     );
-    expect(tags).toEqual([false, true, false, true]);
+    expect(tags).toEqual([true, true, false, true]);
+  });
+
+  it("tags a dev or local web client version in the Web client row", () => {
+    versionMock.client = "0.0.1.dev64+gab87ed679";
+    render("1.0.0");
+    expect(target.querySelector("tbody tr:first-child .dev")?.textContent).toBe("dev");
+  });
+
+  it("does not tag a release web client version", () => {
+    versionMock.client = "1.2.3";
+    render("1.0.0");
+    expect(target.querySelector("tbody tr:first-child .dev")).toBeNull();
   });
 
   it("tags nothing when not connected", () => {
