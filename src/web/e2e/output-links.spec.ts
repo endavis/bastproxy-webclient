@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 
-import { callRefused, callResult, hello, linkedOutput, linkedReplay } from "./socket";
+import { callRefused, callResult, hello, linkedOutput, linkedReplay, output } from "./socket";
 
 const link = { command: "demo.go", args: ["north"] };
 
@@ -78,4 +78,43 @@ test("a replayed line keeps its link", async ({ page }) => {
   await page.getByRole("button", { name: "go north" }).click();
   await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
   expect(calls).toHaveLength(1);
+});
+
+/** Click the link and wait for its result to show. */
+async function showResult(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "go north" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+}
+
+test("the link result clears on the next command the user sends", async ({ page }) => {
+  await open(page);
+  await showResult(page);
+  await page.getByLabel("Command").fill("look");
+  await page.getByLabel("Command").press("Enter");
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
+});
+
+test("the link result clears on the next output the proxy sends", async ({ page }) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    sockets.push(ws);
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as Record<string, unknown>;
+      if (message["type"] === "call") ws.send(callResult(message["id"], "went north"));
+    });
+    ws.send(hello());
+    ws.send(linkedOutput("exits: ", "go north", link, " end", "r1"));
+  });
+  await page.goto("/");
+  await showResult(page);
+  sockets[0]?.send(output("a new line", { record: "r2" }));
+  await expect(page.getByRole("log")).toContainText("a new line");
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
+});
+
+test("the link result clears on the dismiss button", async ({ page }) => {
+  await open(page);
+  await showResult(page);
+  await page.getByRole("button", { name: "Dismiss link result" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
 });

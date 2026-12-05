@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CallError } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
+import { noteInputSent } from "../terminal/activity";
 import InputLine from "../terminal/InputLine.svelte";
 import { parseView } from "./model";
 import ViewShell from "./testing/ViewShell.svelte";
@@ -248,6 +249,45 @@ describe("links", () => {
     await tick();
     expect(document.activeElement).toBe(target.querySelector("input"));
     void unmount(input);
+  });
+});
+
+describe("clearing a link result", () => {
+  const dismiss = (): HTMLButtonElement | null =>
+    target.querySelector<HTMLButtonElement>("button.dismiss");
+
+  async function shown(): Promise<void> {
+    const call = vi.fn<Call>().mockResolvedValue({
+      lines: [[{ text: "done", fg: null, bg: null, bold: false }]],
+      data: null,
+    });
+    show(view([link("go")]), { call });
+    target.querySelector<HTMLButtonElement>("button.link")?.click();
+    await vi.waitFor(() => {
+      expect(status()).toBe("done");
+    });
+  }
+
+  it("clears when the user sends a command", async () => {
+    await shown();
+    noteInputSent();
+    flushSync();
+    expect(status()).toBe("");
+  });
+
+  it("clears on the dismiss button", async () => {
+    await shown();
+    expect(dismiss()?.getAttribute("aria-label")).toBe("Dismiss link result");
+    dismiss()?.click();
+    flushSync();
+    expect(status()).toBe("");
+    expect(dismiss()).toBeNull();
+  });
+
+  it("has no dismiss button while there is no result", () => {
+    show(view([link("go")]));
+    expect(dismiss()).toBeNull();
+    expect(target.querySelector('[role="status"]')).not.toBeNull();
   });
 });
 

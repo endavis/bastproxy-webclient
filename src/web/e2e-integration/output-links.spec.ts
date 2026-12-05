@@ -12,3 +12,22 @@ test("a link in a command's output runs its command", async ({ page }) => {
   await expect(page.getByLabel("Command")).toBeFocused();
   expect(problems).toEqual([]);
 });
+
+test("a link's result clears on the next command, on new output and on dismiss", async ({
+  page,
+}) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  const result = page.getByRole("status", { name: "Link result" });
+  await runCommand(page, "#bp.test.cookbook.links");
+  await page.getByRole("log").getByRole("button", { name: "Ann" }).click();
+  await expect(result).toContainText("Hello, Ann!");
+  await runCommand(page, "#bp.test.cookbook.links");
+  await expect(result).toHaveCount(0);
+
+  await page.getByRole("log").getByRole("button", { name: "Ann" }).last().click();
+  await expect(result).toContainText("Hello, Ann!");
+  await page.getByRole("button", { name: "Dismiss link result" }).click();
+  await expect(result).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

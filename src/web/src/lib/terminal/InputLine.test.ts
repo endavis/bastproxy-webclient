@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { onInputSent } from "./activity";
 import InputLine from "./InputLine.svelte";
 
 let target: HTMLDivElement;
@@ -49,6 +50,26 @@ describe("InputLine", () => {
     press(input, "Enter");
     expect(sent).toEqual(["look"]);
     expect(input.value).toBe("");
+  });
+
+  it("tells the panels that input was sent after a successful send", () => {
+    const heard = vi.fn();
+    const stop = onInputSent(heard);
+    const input = render(() => true);
+    type(input, "look");
+    press(input, "Enter");
+    stop();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not tell the panels when the send is refused", () => {
+    const heard = vi.fn();
+    const stop = onInputSent(heard);
+    const input = render(() => false);
+    type(input, "look");
+    press(input, "Enter");
+    stop();
+    expect(heard).not.toHaveBeenCalled();
   });
 
   it("keeps the text and says so when the send fails", () => {

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import type { OutputLine, Reply } from "../protocol/types";
   import { callLink, type LinkCall } from "../view/links";
   import { parseLink, type ViewLink } from "../view/model";
+  import { onInputSent } from "./activity";
   import { focusInput } from "./focus";
   import { gridSize, type GridSize } from "./size";
   import { spanClass } from "./spans";
@@ -26,6 +27,18 @@
   let pinned = $state(true);
 
   let status: Reply["lines"] = $state.raw([]);
+
+  // The result clears on the user's next command and on the next output line that arrives.
+  $effect(() => onInputSent(() => (status = [])));
+
+  let lastLine: OutputLine | undefined;
+  $effect(() => {
+    const latest = lines.at(-1);
+    untrack(() => {
+      if (latest !== lastLine && lastLine !== undefined) status = [];
+      lastLine = latest;
+    });
+  });
 
   async function run(link: ViewLink): Promise<void> {
     status = await callLink(call, link);
@@ -157,6 +170,14 @@
           {/each}
         </div>
       {/each}
+      <button
+        type="button"
+        class="dismiss"
+        aria-label="Dismiss link result"
+        onclick={() => (status = [])}
+      >
+        ×
+      </button>
     </div>
   {/if}
   {#if !pinned}
@@ -222,6 +243,19 @@
     color: #e5e5e5;
     font-family: var(--font-content);
     font-size: 14px;
+    position: relative;
+    padding-right: 1.75rem;
+  }
+  .dismiss {
+    position: absolute;
+    top: 0.1rem;
+    right: 0.4rem;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    padding: 0 0.25rem;
+    cursor: pointer;
   }
   .jump {
     position: absolute;
