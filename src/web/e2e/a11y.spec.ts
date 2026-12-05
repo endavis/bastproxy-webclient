@@ -396,3 +396,69 @@ test("axe finds nothing with packages and a dev tag in About", async ({ page }) 
   await expect(dialog.locator(".dev")).toHaveCount(2);
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with link tooltips on output, a view and its menu", async ({ page }) => {
+  const view = {
+    v: 1,
+    type: "view",
+    title: "Hint view",
+    body: [
+      {
+        type: "text",
+        lines: [
+          {
+            spans: [
+              {
+                text: "view link",
+                fg: null,
+                bg: null,
+                bold: false,
+                link: { command: "demo:go", hint: "#bp.demo.go" },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    menu: [
+      { label: "Run", command: "demo:run", args: ["x"], hint: "#bp.demo.run x" },
+      { label: "Info" },
+    ],
+  };
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, view));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+    ws.send(
+      linkedOutput(
+        "exits: ",
+        "go north",
+        { command: "demo.go", hint: "#bp.demo.go" },
+        " end",
+        "r1",
+      ),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  const viewLink = page.getByRole("button", { name: "view link", exact: true });
+  await expect(viewLink).toHaveAttribute("title", "#bp.demo.go");
+  await expect(viewLink).toHaveAttribute("aria-description", "#bp.demo.go");
+  await expect(page.getByRole("button", { name: "go north", exact: true })).toHaveAttribute(
+    "title",
+    "#bp.demo.go",
+  );
+  await page.getByRole("button", { name: "M: Menu for Hint view" }).click();
+  const run = page.getByRole("menuitem", { name: "Run", exact: true });
+  await expect(run).toHaveAttribute("title", "#bp.demo.run x");
+  await expect(run).toHaveAttribute("aria-description", "#bp.demo.run x");
+  await expect(page.getByRole("menuitem", { name: "Info", exact: true })).not.toHaveAttribute(
+    "title",
+  );
+  expect(await violations(page)).toEqual([]);
+});

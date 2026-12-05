@@ -468,3 +468,37 @@ describe("OutputPanel links", () => {
     });
   });
 });
+
+describe("OutputPanel link tooltips", () => {
+  const linked = (link: unknown): OutputLine => line("go north", { link } as never);
+  const button = (): HTMLButtonElement | null =>
+    target.querySelector<HTMLButtonElement>("button.link");
+
+  it("shows the hint as the title and the description", () => {
+    render({ lines: [linked({ command: "demo.go", args: ["north"], hint: "#bp.demo.go north" })] });
+    expect(button()?.getAttribute("title")).toBe("#bp.demo.go north");
+    expect(button()?.getAttribute("aria-description")).toBe("#bp.demo.go north");
+  });
+
+  it("keeps the link text as the name: no aria-label or aria-labelledby", () => {
+    render({ lines: [linked({ command: "demo.go", hint: "#bp.demo.go" })] });
+    expect(button()?.textContent.trim()).toBe("go north");
+    expect(button()?.hasAttribute("aria-label")).toBe(false);
+    expect(button()?.hasAttribute("aria-labelledby")).toBe(false);
+  });
+
+  it.each([
+    ["an args list", { command: "demo.go", args: ["a", "b"] }, "demo.go a b"],
+    ["an args string", { command: "demo.go", args: "a b" }, "demo.go a b"],
+    ["no args", { command: "demo.go" }, "demo.go"],
+  ])("falls back to the command and %s without a hint", (_name, link, expected) => {
+    render({ lines: [linked(link)] });
+    expect(button()?.getAttribute("title")).toBe(expected);
+    expect(button()?.getAttribute("aria-description")).toBe(expected);
+  });
+
+  it("ignores a hint that is not a one-line string", () => {
+    render({ lines: [linked({ command: "demo.go", hint: "a\nb" })] });
+    expect(button()?.getAttribute("title")).toBe("demo.go");
+  });
+});

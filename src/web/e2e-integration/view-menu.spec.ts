@@ -56,3 +56,18 @@ test("a view's link result clears on dismiss and on the next command", async ({ 
   await expect(region.getByRole("status")).toHaveText("");
   expect(problems).toEqual([]);
 });
+
+test("a view's menu item with a command shows its command line, a display-only one none", async ({
+  page,
+}) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await openWindow(page, TITLE);
+  await page.getByRole("button", { name: "M: Menu for Integration menu" }).click();
+  const greet = page.getByRole("menuitem", { name: "Greet" });
+  await expect(greet).toHaveAttribute("title", "#bp.test.cookbook.greet Ann");
+  await expect(greet).toHaveAttribute("aria-description", "#bp.test.cookbook.greet Ann");
+  const info = page.getByRole("menuitemcheckbox", { name: "Greeting is Hello" });
+  await expect(info).not.toHaveAttribute("title");
+  expect(problems).toEqual([]);
+});

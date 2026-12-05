@@ -31,3 +31,13 @@ test("a link's result clears on the next command, on new output and on dismiss",
   await expect(result).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test("an output link shows the proxy's full command line as its tooltip", async ({ page }) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await runCommand(page, "#bp.test.cookbook.links");
+  const ann = page.getByRole("log").getByRole("button", { name: "Ann" }).first();
+  await expect(ann).toHaveAttribute("title", "#bp.test.cookbook.greet Ann");
+  await expect(ann).toHaveAttribute("aria-description", "#bp.test.cookbook.greet Ann");
+  expect(problems).toEqual([]);
+});

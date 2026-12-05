@@ -2,6 +2,8 @@
 export interface MenuAction {
   label: string;
   select: () => void;
+  /** The command line the item runs, shown as its tooltip and description. */
+  hint?: string;
   checked?: boolean;
   disabled?: boolean;
 }

@@ -10,6 +10,7 @@ import {
   applyWidth,
   badgeText,
   isView,
+  parseLink,
   parseView,
   viewSpanClass,
   windowTabs,
@@ -617,5 +618,30 @@ describe("the vendored badge and menu examples", () => {
     expect((result.menu ?? []).length).toBeGreaterThan(0);
     expect(result.menu?.some((item) => item.command === undefined)).toBe(true);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseLink hint", () => {
+  it("keeps a one-line hint", () => {
+    expect(parseLink({ command: "a", hint: "#bp.a" })).toEqual({ command: "a", hint: "#bp.a" });
+  });
+
+  it.each([
+    ["empty", ""],
+    ["multi-line", "a\nb"],
+    ["too long", "x".repeat(1025)],
+    ["not text", 4],
+  ])("drops a hint that is %s and keeps the link", (_name, hint) => {
+    expect(parseLink({ command: "a", hint })).toEqual({ command: "a" });
+  });
+
+  it("keeps the hint on a menu item with a command", () => {
+    const view = parseView({
+      v: 1,
+      type: "view",
+      body: [],
+      menu: [{ label: "Go", command: "a", hint: "#bp.a" }],
+    });
+    expect(view?.menu).toEqual([{ label: "Go", command: "a", hint: "#bp.a" }]);
   });
 });

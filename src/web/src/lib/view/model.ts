@@ -25,7 +25,7 @@ export const SPAN_KEYS = [
 ] as const;
 
 /** The keys of a view menu item; schema.test.ts checks them against the schema. */
-export const MENU_ITEM_KEYS = ["label", "command", "args", "checked"] as const;
+export const MENU_ITEM_KEYS = ["label", "command", "args", "hint", "checked"] as const;
 /** The most menu items a view may carry; schema.test.ts checks it against the schema. */
 export const MAX_MENU_ITEMS = 32;
 /** The keys of a badge span; schema.test.ts checks them against the schema. */
@@ -36,6 +36,8 @@ type Align = (typeof ALIGNS)[number];
 export interface ViewLink {
   command: string;
   args?: string | string[];
+  /** The full command line the link runs, for a tooltip; absent from an older proxy. */
+  hint?: string;
 }
 
 /**
@@ -46,6 +48,7 @@ interface ViewMenuItem {
   label: string;
   command?: string;
   args?: string | string[];
+  hint?: string;
   checked?: boolean;
 }
 
@@ -150,17 +153,25 @@ function palette(value: unknown): number | null {
     : null;
 }
 
+/** The longest hint the schema allows. */
+const MAX_HINT = 1024;
+
 /** The link of a span or menu item, or undefined when it is not a usable one. */
 export function parseLink(value: unknown): ViewLink | undefined {
   if (!isRecord(value)) return undefined;
   const command = value["command"];
   if (typeof command !== "string" || command === "") return undefined;
+  const link: ViewLink = { command };
   const args = value["args"];
-  if (typeof args === "string") return { command, args };
-  if (Array.isArray(args) && args.every((arg) => typeof arg === "string")) {
-    return { command, args: [...(args as string[])] };
+  if (typeof args === "string") link.args = args;
+  else if (Array.isArray(args) && args.every((arg) => typeof arg === "string")) {
+    link.args = [...(args as string[])];
   }
-  return { command };
+  const hint = value["hint"];
+  if (typeof hint === "string" && hint !== "" && hint.length <= MAX_HINT && !/[\r\n]/.test(hint)) {
+    link.hint = hint;
+  }
+  return link;
 }
 
 function parseMenuItem(value: unknown): ViewMenuItem | null {

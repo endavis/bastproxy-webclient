@@ -25,3 +25,10 @@ export async function callLink(call: LinkCall | undefined, link: ViewLink): Prom
     return say(error instanceof Error ? error.message : String(error));
   }
 }
+
+/** The tooltip of a link: the proxy's full command line, else the command and args joined. */
+export function linkTitle(link: ViewLink, hint: string | undefined = link.hint): string {
+  if (hint !== undefined && hint !== "") return hint;
+  const args = typeof link.args === "string" ? [link.args] : (link.args ?? []);
+  return [link.command, ...args].join(" ");
+}
