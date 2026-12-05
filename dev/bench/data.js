@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796471090203,
+  "lastUpdate": 1796475783456,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3009,6 +3009,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2605682562722192e-7",
             "extra": "mean: 1.6759368470658595 usec\nrounds: 62602"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0387aca1f85043137de9f33abdb4c469af2a97c0",
+          "message": "feat: show a view's title-bar badge and its display-only menu items (merges PR #112, addresses #109)\n\nDraw a view's `badge` as coloured chips between the window title and its\nbuttons; the chip fill is the span's colour and the text is black or\nwhite, whichever gives at least 4.5:1 contrast. The badge is part of the\nwindow's accessible name and goes away when a snapshot has none.\n\nA menu item without `command` is a disabled row that keeps its label and\nchecked state, stays reachable by keyboard and runs no call. An item with\n`args` but no `command` is skipped with a warning.\n\nRe-vendor the view schema, the menu example and the new badge example\nfrom core 9c6a3980 (bastproxy PR #971). The planted-violation coverage\ntest now plants a larger uncovered file so it stays below the threshold\nas the suite's coverage rises.\n\nAddresses #109\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T13:02:21Z",
+          "tree_id": "63ea591bd2b01a546ba75550a05a6f6fb9b366f3",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/0387aca1f85043137de9f33abdb4c469af2a97c0"
+        },
+        "date": 1796475783185,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8267787.499197203,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1044388454144188e-8",
+            "extra": "mean: 120.951342798433 nsec\nrounds: 86141"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 7710655.504840793,
+            "unit": "iter/sec",
+            "range": "stddev: 4.375383668385498e-8",
+            "extra": "mean: 129.69065981124362 nsec\nrounds: 89662"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5738663.518345215,
+            "unit": "iter/sec",
+            "range": "stddev: 1.46394892896437e-8",
+            "extra": "mean: 174.2566011760796 nsec\nrounds: 58838"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2149250.5212732092,
+            "unit": "iter/sec",
+            "range": "stddev: 4.962225127998859e-8",
+            "extra": "mean: 465.2784727057333 nsec\nrounds: 187829"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 507451.99503310054,
+            "unit": "iter/sec",
+            "range": "stddev: 1.895578815964005e-7",
+            "extra": "mean: 1.970629753726303 usec\nrounds: 55304"
           }
         ]
       }
