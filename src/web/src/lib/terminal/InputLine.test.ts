@@ -217,3 +217,22 @@ describe("InputLine", () => {
     });
   });
 });
+
+describe("InputLine font", () => {
+  it("applies a family and a size to the input", () => {
+    app = mount(InputLine, {
+      target,
+      props: { send: () => true, fontFamily: "dejavu", fontSize: 150 },
+    });
+    flushSync();
+    const input = target.querySelector("input");
+    expect(input?.style.getPropertyValue("font-family")).toContain("DejaVu Sans Mono");
+    expect(input?.style.getPropertyValue("font-size")).toBe("150%");
+  });
+
+  it("sets no inline font without a choice", () => {
+    const input = render(() => true);
+    expect(input.style.getPropertyValue("font-family")).toBe("");
+    expect(input.style.getPropertyValue("font-size")).toBe("");
+  });
+});

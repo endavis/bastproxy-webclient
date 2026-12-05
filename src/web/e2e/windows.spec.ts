@@ -125,6 +125,8 @@ test("the Window menu works with the keyboard, and unchecking closes the window"
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Help" })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "View" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Window" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitemcheckbox", { name: "test.alpha" })).toBeFocused();

@@ -1,15 +1,27 @@
 <script lang="ts">
   import { noteInputSent } from "./activity";
   import { keepFocus } from "./focus";
+  import { applyFont } from "../windows/font";
   import { createHistory } from "./history";
 
   let {
     send,
     viewOnly = false,
+    fontFamily,
+    fontSize,
   }: {
     send: (text: string) => boolean;
     viewOnly?: boolean;
+    /** A font family id from the fixed list; without one the stylesheet's applies. */
+    fontFamily?: string;
+    /** The font size in percent of 14px; without one the stylesheet's applies. */
+    fontSize?: number;
   } = $props();
+  let field: HTMLInputElement | undefined = $state();
+
+  $effect(() => {
+    if (field) applyFont(field, fontFamily, fontSize);
+  });
 
   const history = createHistory();
   let text = $state("");
@@ -47,6 +59,7 @@
     spellcheck="false"
     disabled={viewOnly}
     bind:value={text}
+    bind:this={field}
     {onkeydown}
     {@attach keepFocus}
   />
@@ -64,6 +77,8 @@
     gap: 0.25rem 0.5rem;
     align-items: center;
     padding: 0.25rem 0.5rem;
+    /* The input's percent size is of this. */
+    font-size: 14px;
   }
   label {
     position: absolute;
@@ -80,6 +95,7 @@
   }
   p {
     margin: 0;
+    font-size: 1rem;
     flex-basis: 100%;
   }
 </style>

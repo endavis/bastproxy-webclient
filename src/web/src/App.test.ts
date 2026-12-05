@@ -384,13 +384,13 @@ describe("App data windows", () => {
     localStorage.clear();
   });
 
-  it("puts the Window menu before Help and says so when there are no topics", async () => {
+  it("puts the Window and View menus before Help and says so when there are no topics", async () => {
     render(makeConnection());
     last().hello();
     const labels = [...target.querySelectorAll("nav button[aria-haspopup]")].map((node) =>
       node.textContent.trim(),
     );
-    expect(labels).toEqual(["Window", "Help"]);
+    expect(labels).toEqual(["Window", "View", "Help"]);
     const list = await items();
     expect(list.map((node) => node.textContent.trim())).toEqual(["No topics"]);
     expect(list[0]?.getAttribute("aria-disabled")).toBe("true");
@@ -1497,5 +1497,138 @@ describe("output links", () => {
       command: "demo.go",
       args: "x",
     });
+  });
+});
+
+describe("output font", () => {
+  const KEY = "bastproxy-webclient.output-font";
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  function viewButton(): HTMLButtonElement {
+    const found = [...target.querySelectorAll<HTMLButtonElement>("nav button[aria-haspopup]")].find(
+      (node) => node.textContent.trim() === "View",
+    );
+    if (!found) throw new Error("no View menu");
+    return found;
+  }
+
+  function find(name: string): HTMLButtonElement | undefined {
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === name,
+    );
+  }
+
+  async function click(name: string): Promise<void> {
+    find(name)?.click();
+    await tick();
+    flushSync();
+  }
+
+  async function choose(group: "Type" | "Size", name: string): Promise<void> {
+    viewButton().click();
+    await tick();
+    flushSync();
+    await click("Font");
+    await click(group);
+    await click(name);
+    await tick();
+  }
+
+  const log = (): HTMLElement => {
+    const node = target.querySelector<HTMLElement>('[role="log"]');
+    if (!node) throw new Error("no log");
+    return node;
+  };
+  const input = (): HTMLInputElement => {
+    const node = target.querySelector("input");
+    if (!node) throw new Error("no input");
+    return node;
+  };
+
+  it("holds one Font group with Type and Size", async () => {
+    render(makeConnection());
+    last().hello();
+    viewButton().click();
+    await tick();
+    flushSync();
+    const top = [...target.querySelectorAll('[role^="menuitem"]')].map((node) =>
+      node.textContent.trim(),
+    );
+    expect(top).toEqual(["Font"]);
+    await click("Font");
+    expect(find("Type")).toBeDefined();
+    expect(find("Size")).toBeDefined();
+    await click("Type");
+    expect(find("Courier New")).toBeDefined();
+    expect(find("Default")?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("applies a type to the output and the input and saves it", async () => {
+    render(makeConnection());
+    last().hello();
+    await choose("Type", "Courier New");
+    expect(log().style.getPropertyValue("font-family")).toContain("Courier New");
+    expect(input().style.getPropertyValue("font-family")).toContain("Courier New");
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "")).toEqual({ fontFamily: "courier" });
+  });
+
+  it("applies a size and keeps the family when the size changes", async () => {
+    render(makeConnection());
+    last().hello();
+    await choose("Type", "Consolas");
+    await choose("Size", "Larger");
+    expect(log().style.getPropertyValue("font-size")).toBe("110%");
+    expect(input().style.getPropertyValue("font-size")).toBe("110%");
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "")).toEqual({
+      fontFamily: "consolas",
+      fontSize: 110,
+    });
+  });
+
+  it("restores a saved font on mount", () => {
+    localStorage.setItem(KEY, JSON.stringify({ fontFamily: "sans", fontSize: 90 }));
+    render(makeConnection());
+    expect(log().style.getPropertyValue("font-size")).toBe("90%");
+    expect(input().style.getPropertyValue("font-size")).toBe("90%");
+    expect(log().style.getPropertyValue("font-family")).toContain("--font-interface");
+  });
+
+  it("ignores an invalid stored value, per half", () => {
+    localStorage.setItem(KEY, JSON.stringify({ fontFamily: "comic", fontSize: 120 }));
+    render(makeConnection());
+    expect(log().style.getPropertyValue("font-family")).toBe("");
+    expect(log().style.getPropertyValue("font-size")).toBe("120%");
+  });
+
+  it("clears only its own half with each Default", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ fontFamily: "courier", fontSize: 120 }));
+    render(makeConnection());
+    last().hello();
+    await choose("Size", "Default");
+    expect(log().style.getPropertyValue("font-size")).toBe("");
+    expect(log().style.getPropertyValue("font-family")).toContain("Courier New");
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "")).toEqual({ fontFamily: "courier" });
+    await choose("Type", "Default");
+    expect(log().style.getPropertyValue("font-family")).toBe("");
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("leaves data windows and the window records alone, and returns the focus to the input", async () => {
+    render(makeConnection());
+    last().receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics: ["test.alpha"],
+      view_only: false,
+    });
+    await choose("Type", "Courier New");
+    expect(document.activeElement).toBe(input());
+    expect(localStorage.getItem("bastproxy-webclient.window.test.alpha")).toBeNull();
+    expect(target.querySelector("section")).toBeNull();
   });
 });

@@ -305,12 +305,67 @@ describe("OutputPanel", () => {
       expect(sizes).toEqual([]);
     });
 
+    it("reports the grid again when the font changes", () => {
+      layout();
+      // The probe is wider once the output is at 150%.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const big = this.parentElement?.style.fontSize === "150%";
+        return { width: big ? 160 : 80, height: 20 } as DOMRect;
+      });
+      const sizes: GridSize[] = [];
+      const controls: { setFont?: (next: { fontFamily?: string; fontSize?: number }) => void } = {};
+      app = mount(LinesHarness, {
+        target,
+        props: { lines: [], controls, onsize: (size: GridSize) => sizes.push(size) },
+      });
+      flushSync();
+      expect(sizes.at(-1)).toEqual({ cols: 100, rows: 20 });
+      controls.setFont?.({ fontSize: 150 });
+      flushSync();
+      expect(sizes.at(-1)).toEqual({ cols: 50, rows: 20 });
+    });
+
     it("works without a listener", () => {
       layout();
       render({});
       window.dispatchEvent(new Event("resize"));
       expect(target.querySelector(".probe")).not.toBeNull();
     });
+  });
+});
+
+describe("OutputPanel font", () => {
+  const output = (): HTMLElement => {
+    const node = target.querySelector<HTMLElement>('[role="log"]');
+    if (!node) throw new Error("no log");
+    return node;
+  };
+
+  it("applies a family and a size to the output", () => {
+    render({ fontFamily: "courier", fontSize: 120 });
+    expect(output().style.getPropertyValue("font-family")).toContain("Courier New");
+    expect(output().style.getPropertyValue("font-size")).toBe("120%");
+  });
+
+  it("sets no inline font without a choice", () => {
+    render({});
+    expect(output().style.getPropertyValue("font-family")).toBe("");
+    expect(output().style.getPropertyValue("font-size")).toBe("");
+  });
+
+  it("clears the inline font when the choice is removed", () => {
+    const controls: { setFont?: (next: { fontFamily?: string; fontSize?: number }) => void } = {};
+    app = mount(LinesHarness, { target, props: { lines: [], controls } });
+    flushSync();
+    controls.setFont?.({ fontFamily: "sans", fontSize: 80 });
+    flushSync();
+    expect(output().style.getPropertyValue("font-size")).toBe("80%");
+    controls.setFont?.({});
+    flushSync();
+    expect(output().style.getPropertyValue("font-family")).toBe("");
+    expect(output().style.getPropertyValue("font-size")).toBe("");
   });
 });
 
