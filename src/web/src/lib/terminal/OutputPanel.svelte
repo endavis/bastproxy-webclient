@@ -5,6 +5,7 @@
   import { callLink, linkTitle, type LinkCall } from "../view/links";
   import { parseLink, type ViewLink } from "../view/model";
   import { onInputSent } from "./activity";
+  import { applyFont } from "../windows/font";
   import { focusInput } from "./focus";
   import { gridSize, type GridSize } from "./size";
   import { spanClass } from "./spans";
@@ -14,12 +15,18 @@
     onsize,
     call,
     maxLines = 5000,
+    fontFamily,
+    fontSize,
   }: {
     lines: readonly OutputLine[];
     /** Runs the command of a link in the output; without it a link says it needs a connection. */
     call?: LinkCall;
     onsize?: (size: GridSize) => void;
     maxLines?: number;
+    /** A font family id from the fixed list; without one the stylesheet's applies. */
+    fontFamily?: string;
+    /** The font size in percent of 14px; without one the stylesheet's applies. */
+    fontSize?: number;
   } = $props();
 
   let box: HTMLDivElement | undefined = $state();
@@ -112,7 +119,10 @@
     }
   });
 
+  // The font goes on through the CSSOM, then the grid is measured from the probe, which takes
+  // the font with it. The first run measures too, so mount reports the grid once.
   $effect(() => {
+    if (box) applyFont(box, fontFamily, fontSize);
     measure();
   });
 
@@ -121,6 +131,7 @@
     if (!box || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       if (pinned) scrollToEnd();
+      measure();
     });
     observer.observe(box);
     return () => observer.disconnect();
@@ -195,6 +206,8 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    /* The output's percent size is of this. */
+    font-size: 14px;
   }
   .output {
     flex: 1;
@@ -202,7 +215,7 @@
     overflow-y: auto;
     padding: 0.25rem 0.5rem;
     font-family: var(--font-content);
-    font-size: 14px;
+    font-size: 100%;
     line-height: 1.3;
     white-space: pre-wrap;
     overflow-wrap: anywhere;

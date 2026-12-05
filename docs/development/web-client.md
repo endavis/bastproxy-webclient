@@ -64,20 +64,20 @@ web tasks use the downloaded Node there too, so CI and local runs use the same v
 
 Each web check is the counterpart of a Python one, and runs inside the matching `doit` task.
 
-| Python | Web (`src/web/`) | Task |
-| :--- | :--- | :--- |
-| ruff | ESLint with `typescript-eslint` and `eslint-plugin-svelte` | `web_lint` |
-| ruff format | Prettier with `prettier-plugin-svelte` | `web_format_check`, `web_format` |
-| mypy | `tsc --noEmit` (strict, twice) and `svelte-check` | `web_typecheck` |
-| bandit | `eslint-plugin-no-unsanitized` and `svelte/no-at-html-tags`; CodeQL `javascript-typescript` | `web_lint` |
-| coverage | Vitest with `@vitest/coverage-v8`, thresholds of 90 that fail the run | `web_test` |
-| vulture | knip: unused files, exports and dependencies | `web_deadcode` |
-| pip-audit | `npm audit --audit-level=moderate` | `web_audit` |
-| pip-licenses | `scripts/check-licenses.mjs` with an allowlist | `web_licenses` |
-| cyclonedx-bom | `@cyclonedx/cyclonedx-npm`, to `tmp/sbom-web.json` | `web_sbom` |
-| `wheel_check` | `vite build`, then a CSP check of the output | `web_build` |
-| (none) | The release zip of the built app | `web_zip` |
-| (none) | Playwright smoke, accessibility (axe-core) and layout tests in Chromium against the built app | `web_e2e` |
+| Python        | Web (`src/web/`)                                                                              | Task                             |
+| :------------ | :-------------------------------------------------------------------------------------------- | :------------------------------- |
+| ruff          | ESLint with `typescript-eslint` and `eslint-plugin-svelte`                                    | `web_lint`                       |
+| ruff format   | Prettier with `prettier-plugin-svelte`                                                        | `web_format_check`, `web_format` |
+| mypy          | `tsc --noEmit` (strict, twice) and `svelte-check`                                             | `web_typecheck`                  |
+| bandit        | `eslint-plugin-no-unsanitized` and `svelte/no-at-html-tags`; CodeQL `javascript-typescript`   | `web_lint`                       |
+| coverage      | Vitest with `@vitest/coverage-v8`, thresholds of 90 that fail the run                         | `web_test`                       |
+| vulture       | knip: unused files, exports and dependencies                                                  | `web_deadcode`                   |
+| pip-audit     | `npm audit --audit-level=moderate`                                                            | `web_audit`                      |
+| pip-licenses  | `scripts/check-licenses.mjs` with an allowlist                                                | `web_licenses`                   |
+| cyclonedx-bom | `@cyclonedx/cyclonedx-npm`, to `tmp/sbom-web.json`                                            | `web_sbom`                       |
+| `wheel_check` | `vite build`, then a CSP check of the output                                                  | `web_build`                      |
+| (none)        | The release zip of the built app                                                              | `web_zip`                        |
+| (none)        | Playwright smoke, accessibility (axe-core) and layout tests in Chromium against the built app | `web_e2e`                        |
 
 `doit format_check`, `lint`, `type_check`, `deadcode`, `audit`, `licenses`, `sbom` and `test` depend
 on their web task, so `doit check` runs them all. `doit check` also lists `web_install`,
@@ -143,13 +143,13 @@ Component tests use Svelte 5 `mount` in jsdom, without `@testing-library/svelte`
 UI: panels build on it. The protocol is described in the
 [core web server docs](https://github.com/endavis/bastproxy/blob/main/docs/web-server.md#client-socket).
 
-| File | Holds |
-| :--- | :--- |
-| `types.ts` | Message types (including `request` and `response`), error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage` |
-| `stores.ts` | `createLineStore` (the newest output lines, with `push`, `append` and `replace`) and `createTopicStore` (the state of each topic) |
-| `connection.ts` | `createConnection`: the socket, reconnects, calls, requests and subscriptions; `socketUrl`, `CallError` and `RequestError` |
-| `session.ts` | `checkSession` (a same-origin fetch of `/data/`: 401 is `expired`, 200 is `valid`, anything else `unknown`) and `loginUrl` (`/login?next=` plus the page's directory) |
-| `index.ts` | The public exports |
+| File            | Holds                                                                                                                                                                 |
+| :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`      | Message types (including `request` and `response`), error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage`                       |
+| `stores.ts`     | `createLineStore` (the newest output lines, with `push`, `append` and `replace`) and `createTopicStore` (the state of each topic)                                     |
+| `connection.ts` | `createConnection`: the socket, reconnects, calls, requests and subscriptions; `socketUrl`, `CallError` and `RequestError`                                            |
+| `session.ts`    | `checkSession` (a same-origin fetch of `/data/`: 401 is `expired`, 200 is `valid`, anything else `unknown`) and `loginUrl` (`/login?next=` plus the page's directory) |
+| `index.ts`      | The public exports                                                                                                                                                    |
 
 After hello the proxy may send `replay` messages: the recent MUD output, oldest first, possibly several in a
 row. The client shows them like `output`. The first replay of each connection replaces the lines, and later
@@ -266,18 +266,18 @@ passes it to `App` as the required `connection` prop; `App` calls `connect()` wh
 `close()` when it unmounts. Tests give it a connection on a fake socket. After a page reload the panel shows
 the proxy's replay of recent output, then live output.
 
-| File (`src/lib/terminal/`) | Holds |
-| :--- | :--- |
-| `OutputPanel.svelte` | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom (kept by a follow-up scroll a frame later and a `ResizeObserver`), a "Jump to newest" button after the reader scrolls up, the character-grid measurement and the clickable links (see Output links below) |
-| `InputLine.svelte` | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only |
-| `focus.ts` | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below) |
-| `../menu/Menu.svelte` | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth |
-| `../menu/AboutDialog.svelte` | A native `<dialog>` opened with `showModal()`: one `<table>` (caption, `Component`/`Version`/`Link` column headers) with a row for the web client, the proxy ("not connected" without a version) and one per loaded plugin package (`packages` prop, from `state.packages`); each row's Link cell holds its repository link (`bastproxy-webclient on GitHub`, `bastproxy on GitHub`) or an https `<name> home page` link, and is empty for a package without a url; a small "dev" tag beside the web client, proxy or package version that `isDevVersion` (`lib/version.ts`) finds to be a `.dev` or `+local` build, and an x close button; Escape and a click on the backdrop close it |
-| `../windows/` | The data windows (see Data windows below) |
-| `StatusBar.svelte` | The connection status, the connection message, the login notice and, on `login-expired`, a "Log in" link (`loginHref`) |
-| `LoginExpiredDialog.svelte` | A native `<dialog>` opened with `showModal()` when the status becomes `login-expired`: a "Log in" link (focused) to `/login?next=<the page's directory>`; x, Escape and the backdrop close it, and the status bar keeps the link |
-| `palette.ts`, `colours.css` | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ |
-| `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize` |
+| File (`src/lib/terminal/`)          | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OutputPanel.svelte`                | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom (kept by a follow-up scroll a frame later and a `ResizeObserver`), a "Jump to newest" button after the reader scrolls up, the character-grid measurement and the clickable links (see Output links below)                                                                                                                                                                                                                                                                                                                                                                                       |
+| `InputLine.svelte`                  | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `focus.ts`                          | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `../menu/Menu.svelte`               | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth                                                                                                                                                                                                                              |
+| `../menu/AboutDialog.svelte`        | A native `<dialog>` opened with `showModal()`: one `<table>` (caption, `Component`/`Version`/`Link` column headers) with a row for the web client, the proxy ("not connected" without a version) and one per loaded plugin package (`packages` prop, from `state.packages`); each row's Link cell holds its repository link (`bastproxy-webclient on GitHub`, `bastproxy on GitHub`) or an https `<name> home page` link, and is empty for a package without a url; a small "dev" tag beside the web client, proxy or package version that `isDevVersion` (`lib/version.ts`) finds to be a `.dev` or `+local` build, and an x close button; Escape and a click on the backdrop close it |
+| `../windows/`                       | The data windows (see Data windows below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `StatusBar.svelte`                  | The connection status, the connection message, the login notice and, on `login-expired`, a "Log in" link (`loginHref`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `LoginExpiredDialog.svelte`         | A native `<dialog>` opened with `showModal()` when the status becomes `login-expired`: a "Log in" link (focused) to `/login?next=<the page's directory>`; x, Escape and the backdrop close it, and the status bar keeps the link                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `palette.ts`, `colours.css`         | The xterm 256-colour palette; `colours.css` is generated from `paletteCss()` and a test fails when they differ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `spans.ts`, `history.ts`, `size.ts` | `spanClass`, `createHistory` and `gridSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 - **Output batching.** `createLineStore().push` collects live lines and publishes them once per
   animation frame (`requestAnimationFrame`, or a 16 ms timeout without one), so a burst of output costs
@@ -300,6 +300,18 @@ the proxy's replay of recent output, then live output.
   `WindowShell.svelte`, so views, hinted fields and raw data), and `--font-interface` (system sans-serif,
   also set on `html, body`) for menus, dialogs, titlebars, tabs and the view tab strip. A window can
   override its own content font and size (see Per-window font); without a choice `--font-content` applies.
+- **Output font.** The menu bar's **View** menu (between Window and Help) holds one **Font** group, built
+  with `fontMenu` from `windows/font.ts`, so it has the same **Type** and **Size** submenus and the same
+  Defaults as a window's. A choice applies to the output panel's `.output` and to `#mud-input` through
+  `applyFont` (CSSOM), then returns the focus to the input. The size is a percentage of 14px: the 14px
+  sits on `.wrap` in `OutputPanel` and `.input-line` in `InputLine`, and the input's notices use `1rem`.
+  The link-result strip keeps its fixed 14px. `OutputPanel` measures the grid again when the font
+  changes and when its box resizes, so a new `cols` message follows a size change. The choice is saved in
+  localStorage under `bastproxy-webclient.output-font` (`lib/terminal/outputFont.ts`, a JSON object with
+  `fontFamily` and `fontSize`; empty removes the key). The key is outside the
+  `bastproxy-webclient.window.` prefix, so `hasSavedWindows` ignores it. Each half is checked with
+  `isFontFamily` and `isFontSize` on load, and an invalid half is dropped. Saved layouts do not include
+  it: a layout holds per-topic window records only. Data windows and the interface font are unaffected.
 - **View only.** `ConnectionState.viewOnly` is set from `hello.view_only` (a required boolean in the
   socket schema) and is also true after any `view_only` error, including one that rejects a call.
   The input is disabled with a notice while it is true.
@@ -364,34 +376,34 @@ knows nothing about what a topic holds: `DataView.svelte` renders any JSON as te
 definition list, an array of objects as a table, other arrays as a list, `null` as `null`), never with
 `{@html}`.
 
-| File (`src/lib/windows/`) | Holds |
-| :--- | :--- |
-| `geometry.ts` | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect` |
-| `storage.ts` | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw; `parseWindowRecord` (an untrusted value to a `WindowRecord` or null, shared with the layouts) and `hasSavedWindows` (any `bastproxy-webclient.window.*` key exists) |
-| `windowStore.ts` | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise`, `lower`, `snapshot()` (every window as a stored record) and `apply(records)` (set those windows, close the open ones that are not in them, save the changes); `toRecord` and `fromRecord` convert a state; the one place that loads and saves per-window state, which `App` uses |
-| `font.ts` | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont` |
-| `autosize.ts` | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size |
-| `tabs.ts` | `WindowTabs` (the content's side of the tab contract) and `pickActive` |
-| `WindowShell.svelte` | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs` |
-| `testing/` | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests |
-| `DataView.svelte` | The recursive renderer |
-| `countdown.ts` | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS` |
-| `clock.ts` | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed |
-| `empty.ts` | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule |
-| `HintedView.svelte` | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView` |
-| `DataWindow.svelte` | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, passes the view's `menu` items to it as `trailing` and its `badge` as `badge`, and renders a view with `ViewRenderer` |
+| File (`src/lib/windows/`) | Holds                                                                                                                                                                                                                                                                                                                                                                                                    |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `geometry.ts`             | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect`                                                                                                                                                                                                                         |
+| `storage.ts`              | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw; `parseWindowRecord` (an untrusted value to a `WindowRecord` or null, shared with the layouts) and `hasSavedWindows` (any `bastproxy-webclient.window.*` key exists)                                                                                                                 |
+| `windowStore.ts`          | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise`, `lower`, `snapshot()` (every window as a stored record) and `apply(records)` (set those windows, close the open ones that are not in them, save the changes); `toRecord` and `fromRecord` convert a state; the one place that loads and saves per-window state, which `App` uses |
+| `font.ts`                 | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont`                                                                                                                                                                                                                                     |
+| `autosize.ts`             | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size                                                                                                                                                                                              |
+| `tabs.ts`                 | `WindowTabs` (the content's side of the tab contract) and `pickActive`                                                                                                                                                                                                                                                                                                                                   |
+| `WindowShell.svelte`      | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs`                                                                                                                                                                      |
+| `testing/`                | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests                                                                                                                                                                                                                          |
+| `DataView.svelte`         | The recursive renderer                                                                                                                                                                                                                                                                                                                                                                                   |
+| `countdown.ts`            | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS`                                                                                                                                                                       |
+| `clock.ts`                | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed                                                                                                                                                                                                                                                             |
+| `empty.ts`                | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule                                                                                                                                                                                                                                                                                               |
+| `HintedView.svelte`       | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView`                                                                                                                                                                                                                                                                                                   |
+| `DataWindow.svelte`       | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, passes the view's `menu` items to it as `trailing` and its `badge` as `badge`, and renders a view with `ViewRenderer`                                                                                                                           |
 
-| File (`src/lib/view/`) | Holds |
-| :--- | :--- |
-| `model.ts` | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `windowTabs` and `applyWidth` |
-| `contrast.ts` | Pure WCAG helpers (`luminance`, `contrastRatio`, `pickText`) and `badgeChip(fg, bg)`, the fill and text colour of a badge chip |
-| `ViewRenderer.svelte` | Header, body and footer, the window tab declaration and the link status line; `runLink(link)` runs a link's call the way a click does, for the window menu's items |
-| `ViewNodes.svelte` | The recursive dispatcher over `text`, `table` and `tabs` nodes |
-| `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text or a link button, either with a countdown when the span has one) |
-| `ViewCountdown.svelte` | A span's countdown: the time left, ticking from the shared `clock`, then the span's text |
-| `ViewTable.svelte` | A table: column headers, optional header row, rows, footer, alignment and widths |
-| `ViewTabs.svelte` | An in-content tab strip (`role="tablist"`; Left, Right, Home, End) |
-| `testing/` | `ViewShell.svelte`, a `WindowShell` around a `ViewRenderer` for the tests |
+| File (`src/lib/view/`)                 | Holds                                                                                                                                                                                                                                                                                                  |
+| :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model.ts`                             | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `windowTabs` and `applyWidth` |
+| `contrast.ts`                          | Pure WCAG helpers (`luminance`, `contrastRatio`, `pickText`) and `badgeChip(fg, bg)`, the fill and text colour of a badge chip                                                                                                                                                                         |
+| `ViewRenderer.svelte`                  | Header, body and footer, the window tab declaration and the link status line; `runLink(link)` runs a link's call the way a click does, for the window menu's items                                                                                                                                     |
+| `ViewNodes.svelte`                     | The recursive dispatcher over `text`, `table` and `tabs` nodes                                                                                                                                                                                                                                         |
+| `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text or a link button, either with a countdown when the span has one)                                                                                                                                                                                           |
+| `ViewCountdown.svelte`                 | A span's countdown: the time left, ticking from the shared `clock`, then the span's text                                                                                                                                                                                                               |
+| `ViewTable.svelte`                     | A table: column headers, optional header row, rows, footer, alignment and widths                                                                                                                                                                                                                       |
+| `ViewTabs.svelte`                      | An in-content tab strip (`role="tablist"`; Left, Right, Home, End)                                                                                                                                                                                                                                     |
+| `testing/`                             | `ViewShell.svelte`, a `WindowShell` around a `ViewRenderer` for the tests                                                                                                                                                                                                                              |
 
 - **Views.** A topic whose value is an object with `type: "view"` and `v: 1` (`isView`) is rendered
   by `ViewRenderer`, whatever the hints say; the hello does not carry the provider kind, because the
@@ -560,11 +572,11 @@ plugin, which stores the layouts and does not read them
 ([core docs](https://github.com/endavis/bastproxy/blob/main/docs/web/layouts.md)); this section is the
 client.
 
-| File | Holds |
-| :--- | :--- |
-| `lib/layouts/layouts.ts` | The payload (`encodeLayout`, `decodeLayout`), one function per request (`listLayouts`, `loadLayout`, `saveLayout`, `renameLayout`, `deleteLayout`, `setDefaultLayout`), `probeLayoutAccess` and `layoutErrorText` |
-| `lib/layouts/menu.ts` | `layoutMenuItems(state, actions)`: the Layouts entry as menu items |
-| `lib/layouts/LayoutDialog.svelte` | The modal dialog for Save, Rename and Delete |
+| File                              | Holds                                                                                                                                                                                                             |
+| :-------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/layouts/layouts.ts`          | The payload (`encodeLayout`, `decodeLayout`), one function per request (`listLayouts`, `loadLayout`, `saveLayout`, `renameLayout`, `deleteLayout`, `setDefaultLayout`), `probeLayoutAccess` and `layoutErrorText` |
+| `lib/layouts/menu.ts`             | `layoutMenuItems(state, actions)`: the Layouts entry as menu items                                                                                                                                                |
+| `lib/layouts/LayoutDialog.svelte` | The modal dialog for Save, Rename and Delete                                                                                                                                                                      |
 
 **Payload.** A layout is `{"version":1,"windows":{"<topic>":WindowRecord}}`: the same record
 `localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer), validated by

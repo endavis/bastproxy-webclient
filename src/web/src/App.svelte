@@ -29,11 +29,12 @@
   import { focusInput } from "./lib/terminal/focus";
   import InputLine from "./lib/terminal/InputLine.svelte";
   import OutputPanel from "./lib/terminal/OutputPanel.svelte";
+  import { loadOutputFont, saveOutputFont } from "./lib/terminal/outputFont";
   import type { GridSize } from "./lib/terminal/size";
   import StatusBar from "./lib/terminal/StatusBar.svelte";
   import DataWindow from "./lib/windows/DataWindow.svelte";
   import { isEmpty } from "./lib/windows/empty";
-  import type { WindowFont } from "./lib/windows/font";
+  import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
   import { browserStorage, hasSavedWindows } from "./lib/windows/storage";
   import { createWindowStore, type WindowState } from "./lib/windows/windowStore";
@@ -61,6 +62,23 @@
     checked?: boolean;
     disabled?: boolean;
   }
+
+  // The font of the output panel and the input line, saved apart from the windows.
+  // svelte-ignore state_referenced_locally
+  let outputFont: WindowFont = $state(loadOutputFont(storage));
+
+  async function chooseOutputFont(change: WindowFont): Promise<void> {
+    outputFont = { ...outputFont, ...change };
+    saveOutputFont(storage, outputFont);
+    await tick();
+    focusInput();
+  }
+
+  const viewItems = $derived([
+    fontMenu(outputFont, (change) => {
+      void chooseOutputFont(change);
+    }),
+  ]);
 
   const windowStore = createWindowStore(() => storage);
   const windows = $derived($windowStore);
@@ -496,11 +514,14 @@
           void refreshLayouts();
         }}
       />
+      <Menu label="View" items={viewItems} />
       <Menu bind:this={help} label="Help" items={helpItems} />
     </nav>
   </header>
   <OutputPanel
     {lines}
+    fontFamily={outputFont.fontFamily}
+    fontSize={outputFont.fontSize}
     call={(command, args) => connection.call(command, args)}
     onsize={(value: GridSize) => {
       size = value;
@@ -508,6 +529,8 @@
   />
   <InputLine
     send={(text: string) => connection.sendInput(text)}
+    fontFamily={outputFont.fontFamily}
+    fontSize={outputFont.fontSize}
     viewOnly={connState?.viewOnly ?? false}
   />
   {#if connState}
