@@ -757,3 +757,60 @@ describe("DataWindow view badge and display-only items", () => {
     expect(target.querySelector('[role="status"]')?.textContent.trim() ?? "").toBe("");
   });
 });
+
+describe("DataWindow view menu item tooltips", () => {
+  const viewWith = (menu: unknown[]): Record<string, unknown> => ({
+    v: 1,
+    type: "view",
+    body: [{ type: "text", lines: [{ spans: [{ text: "hi", fg: null, bg: null, bold: false }] }] }],
+    menu,
+  });
+
+  async function itemFor(menu: unknown[], label: string): Promise<HTMLButtonElement | undefined> {
+    app = mount(DataWindow, {
+      target,
+      props: {
+        topic: "test.alpha",
+        source: { subscribe, unsubscribe },
+        rect,
+        onmove,
+        onclose,
+        onremoved,
+      },
+    });
+    flushSync();
+    store.set({ status: "ready", data: viewWith(menu), unavailable: null });
+    flushSync();
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === label,
+    );
+  }
+
+  it("shows the hint as the title and description, keeping the label as the name", async () => {
+    const item = await itemFor(
+      [{ label: "Greet", command: "demo:greet", args: ["Ann"], hint: "#bp.demo.greet Ann" }],
+      "Greet",
+    );
+    expect(item?.getAttribute("title")).toBe("#bp.demo.greet Ann");
+    expect(item?.getAttribute("aria-description")).toBe("#bp.demo.greet Ann");
+    expect(item?.hasAttribute("aria-label")).toBe(false);
+    expect(item?.hasAttribute("aria-labelledby")).toBe(false);
+  });
+
+  it("falls back to the command and args without a hint", async () => {
+    const item = await itemFor(
+      [{ label: "Greet", command: "demo:greet", args: ["Ann", "Bob"] }],
+      "Greet",
+    );
+    expect(item?.getAttribute("title")).toBe("demo:greet Ann Bob");
+  });
+
+  it("gives a display-only item no tooltip", async () => {
+    const item = await itemFor([{ label: "Info" }], "Info");
+    expect(item?.hasAttribute("title")).toBe(false);
+    expect(item?.hasAttribute("aria-description")).toBe(false);
+  });
+});

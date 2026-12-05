@@ -253,6 +253,8 @@
             role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
             aria-checked={item.checked}
             aria-disabled={item.disabled ? true : undefined}
+            title={item.hint}
+            aria-description={item.hint}
             tabindex="-1"
             onclick={() => {
               activate(item);

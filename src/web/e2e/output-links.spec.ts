@@ -118,3 +118,20 @@ test("the link result clears on the dismiss button", async ({ page }) => {
   await page.getByRole("button", { name: "Dismiss link result" }).click();
   await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
 });
+
+test("an output link shows its hint as a tooltip and a description, named by its text", async ({
+  page,
+}) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello("9.9"));
+    ws.send(linkedOutput("a ", "with hint", { ...link, hint: "#bp.demo.go north" }, " ", "r1"));
+    ws.send(linkedOutput("b ", "no hint", link, " ", "r2"));
+  });
+  await page.goto("/");
+  const hinted = page.getByRole("button", { name: "with hint", exact: true });
+  await expect(hinted).toHaveAttribute("title", "#bp.demo.go north");
+  await expect(hinted).toHaveAttribute("aria-description", "#bp.demo.go north");
+  const bare = page.getByRole("button", { name: "no hint", exact: true });
+  await expect(bare).toHaveAttribute("title", "demo.go north");
+  await expect(bare).toHaveAttribute("aria-description", "demo.go north");
+});

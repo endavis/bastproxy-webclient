@@ -2,7 +2,7 @@
   import { tick, untrack } from "svelte";
 
   import type { OutputLine, Reply } from "../protocol/types";
-  import { callLink, type LinkCall } from "../view/links";
+  import { callLink, linkTitle, type LinkCall } from "../view/links";
   import { parseLink, type ViewLink } from "../view/model";
   import { onInputSent } from "./activity";
   import { focusInput } from "./focus";
@@ -145,9 +145,12 @@
         {#each line.spans as span, index (index)}
           {@const link = parseLink(span.link)}
           {#if link !== undefined}
+            <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
             <button
               type="button"
               class="link {spanClass(span)}"
+              title={linkTitle(link)}
+              aria-description={linkTitle(link)}
               onmousedown={onlinkdown}
               onclick={() => void run(link)}
             >

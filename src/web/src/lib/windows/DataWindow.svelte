@@ -7,6 +7,7 @@
   import type { Reply } from "../protocol/types";
   import type { MenuItem } from "../menu/items";
   import { focusInput } from "../terminal/focus";
+  import { linkTitle } from "../view/links";
   import { parseView } from "../view/model";
   import ViewRenderer from "../view/ViewRenderer.svelte";
   import DataView from "./DataView.svelte";
@@ -130,6 +131,10 @@
       return {
         label: item.label,
         ...(item.checked === undefined ? {} : { checked: item.checked }),
+        hint: linkTitle(
+          item.args === undefined ? { command } : { command, args: item.args },
+          item.hint,
+        ),
         select: () => {
           void renderer?.runLink(
             item.args === undefined ? { command } : { command, args: item.args },

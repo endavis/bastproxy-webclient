@@ -251,7 +251,10 @@ describe("the view renderer", () => {
 
   it("requires only a label on a menu item, and args only with a command", () => {
     expect(viewDef("menuitem")["required"]).toEqual(["label"]);
-    expect(viewDef("menuitem")["dependentRequired"]).toEqual({ args: ["command"] });
+    expect(viewDef("menuitem")["dependentRequired"]).toEqual({
+      args: ["command"],
+      hint: ["command"],
+    });
   });
 
   it("allows as many menu items as the client keeps", () => {

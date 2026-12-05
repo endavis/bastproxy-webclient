@@ -61,6 +61,8 @@ interface Span {
 interface OutputLink {
   command: string;
   args?: string | string[];
+  /** The full command line, for a tooltip; absent from an older proxy. */
+  hint?: string;
 }
 
 /** A span of a proxy output line; it may carry a link. MUD output never does. */
@@ -71,7 +73,7 @@ interface OutputSpan extends Span {
 /** The keys of an output span; schema.test.ts checks them against the schema. */
 export const OUTPUT_SPAN_KEYS = ["text", "fg", "bg", "bold", "link"] as const;
 /** The keys of an output span's link; schema.test.ts checks them against the schema. */
-export const LINK_KEYS = ["command", "args"] as const;
+export const LINK_KEYS = ["command", "args", "hint"] as const;
 
 /** The reply of a command: one list of spans per output line, and the data it set (else null). */
 export interface Reply {

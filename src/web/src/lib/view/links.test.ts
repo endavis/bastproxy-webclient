@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CallError } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
-import { callLink } from "./links";
+import { callLink, linkTitle } from "./links";
 
 const plain = (text: string): Reply["lines"] => [[{ text, fg: null, bg: null, bold: false }]];
 
@@ -33,5 +33,23 @@ describe("callLink", () => {
   it("returns the text of a thrown non-error", async () => {
     const call = vi.fn().mockRejectedValue("oops");
     expect(await callLink(call, { command: "demo.go" })).toEqual(plain("oops"));
+  });
+});
+
+describe("linkTitle", () => {
+  it("prefers the hint", () => {
+    expect(linkTitle({ command: "a", args: ["b"], hint: "#bp.a b" })).toBe("#bp.a b");
+  });
+
+  it("joins the command and a list of args", () => {
+    expect(linkTitle({ command: "a", args: ["b", "c"] })).toBe("a b c");
+  });
+
+  it("joins the command and a string arg", () => {
+    expect(linkTitle({ command: "a", args: "b c" })).toBe("a b c");
+  });
+
+  it("is the command alone without args", () => {
+    expect(linkTitle({ command: "a" })).toBe("a");
   });
 });
