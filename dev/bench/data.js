@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796478903273,
+  "lastUpdate": 1796484476494,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3186,6 +3186,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3322755227112537e-7",
             "extra": "mean: 1.2941386495679077 usec\nrounds: 82878"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5211ae287a1dffd77436a9a4e2e4c753aa1607b3",
+          "message": "fix: return the focus to the input line when the tab is reactivated or a key is typed with text selected (merges PR #117, addresses #110)\n\nfocusInput() gave up whenever text was selected, so a typed key or a\nreturning tab left the focus on the output. It now takes an\nignoreSelection option, used by the keydown handler and by new window\nfocus and visibilitychange listeners. The click handler keeps the\nselection check, overlays and view-only sessions still force nothing,\nand Ctrl/Cmd shortcuts still copy the selection.\n\nAddresses #110\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-05T15:27:21Z",
+          "tree_id": "805dd95773fef03918cacb1fcad10dd3bdbcf381",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/5211ae287a1dffd77436a9a4e2e4c753aa1607b3"
+        },
+        "date": 1796484476085,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12606359.51524774,
+            "unit": "iter/sec",
+            "range": "stddev: 8.726320279541669e-9",
+            "extra": "mean: 79.3250421575295 nsec\nrounds: 132241"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13093392.611927379,
+            "unit": "iter/sec",
+            "range": "stddev: 8.506921131551313e-9",
+            "extra": "mean: 76.37439964101081 nsec\nrounds: 136968"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9644493.78588451,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1369407087293114e-8",
+            "extra": "mean: 103.68610548161483 nsec\nrounds: 99771"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3454542.9242564575,
+            "unit": "iter/sec",
+            "range": "stddev: 4.184496797495177e-8",
+            "extra": "mean: 289.47389623628317 nsec\nrounds: 193125"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 762985.6068561525,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3265703960524568e-7",
+            "extra": "mean: 1.310640713290064 usec\nrounds: 83921"
           }
         ]
       }
