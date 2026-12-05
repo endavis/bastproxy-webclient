@@ -75,3 +75,29 @@ test("a view-only session forces no focus", async ({ page }) => {
   await page.getByRole("log").click({ position: { x: 5, y: 150 } });
   await expect(page.getByLabel("Command")).not.toBeFocused();
 });
+
+test("a typed key with output selected moves the focus to the input", async ({ page }) => {
+  await open(page);
+  await page.getByText("first line of output").dblclick();
+  await expect(page.getByLabel("Command")).not.toBeFocused();
+  await page.keyboard.type("look");
+  await expect(page.getByLabel("Command")).toHaveValue("look");
+});
+
+test("the window regaining focus returns it to the input despite a selection", async ({ page }) => {
+  await open(page);
+  await page.getByText("first line of output").dblclick();
+  await expect(page.getByLabel("Command")).not.toBeFocused();
+  await page.evaluate(
+    'window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus"));',
+  );
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.keyboard.type("n");
+  await expect(page.getByLabel("Command")).toHaveValue("n");
+});
+
+test("a view-only session keeps no focus when the window regains it", async ({ page }) => {
+  await open(page, { viewOnly: true });
+  await page.evaluate('window.dispatchEvent(new Event("focus"))');
+  await expect(page.getByLabel("Command")).not.toBeFocused();
+});
