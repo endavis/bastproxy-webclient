@@ -323,6 +323,11 @@ below the output, present only once a link has run: the reply lines on success; 
 reply lines, else its message. A view-only session is not disabled, so the proxy's own refusal shows
 there. Without a `call` it says "Links need a connection." Afterwards the focus returns to the input.
 
+The result clears on the next activity: when the user sends a command (`InputLine` calls
+`noteInputSent()` from `terminal/activity.ts` after a successful send; a refused send does not
+clear it) and when a different last line arrives in the panel (a re-render with the same last line
+keeps it). A × button (`aria-label` "Dismiss link result") in the status line clears it by hand.
+
 A primary mouse press on a link calls `preventDefault()` and clears the selection, so a drag that
 starts on a link selects no text and the link does not take the focus. CSS `user-select: none` is not
 used: it would drop the link text from a copied range. Replayed lines keep their links, since
@@ -400,7 +405,10 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
     result shows in a `role="status"` line below the footer: the reply lines on success; on a
     `CallError` its reply lines, else its message (for a view-only session, the proxy's own refusal
     text). Without a `call` it says "Links need a connection." Afterwards the focus returns to the
-    input.
+    input. The result clears when the user sends a command (`noteInputSent()` in
+    `terminal/activity.ts`). A view has no live output, so the status line also has a × button
+    (`aria-label` "Dismiss link result"), beside the always-rendered `role="status"` region and only
+    while a result shows.
   - **Badge.** A view's optional `badge` is a list of spans with `text`, `fg`, `bg` and `bold` only,
     shown in the window's title bar between the title and the buttons (`.badge` in `WindowShell`;
     the bar keeps its height, the title keeps its ellipsis and auto-size measures the badge too).
@@ -605,7 +613,7 @@ and that no `pageerror` or console error (including a CSP violation) occurs.
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
 a data window open, a data window with Font and Type open, a hinted data window open and an output link with its result shown.
-`e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal and a replayed link.
+`e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows

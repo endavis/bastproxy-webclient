@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { noteInputSent } from "./activity";
   import { keepFocus } from "./focus";
   import { createHistory } from "./history";
 
@@ -19,6 +20,7 @@
       event.preventDefault();
       if (send(text)) {
         history.add(text);
+        noteInputSent();
         text = "";
         notSent = false;
       } else {

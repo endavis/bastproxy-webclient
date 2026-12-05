@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { PASSWORD, login, openWindow, trackProblems } from "./proxy";
+import { PASSWORD, login, openWindow, runCommand, trackProblems } from "./proxy";
 
 const TITLE = "Integration menu";
 
@@ -34,6 +34,25 @@ test("a view's badge and display-only menu item show, and the item does nothing"
   await expect(info).toHaveAttribute("aria-disabled", "true");
   await expect(info).toHaveAttribute("aria-checked", "true");
   await info.click({ force: true });
+  await expect(region.getByRole("status")).toHaveText("");
+  expect(problems).toEqual([]);
+});
+
+test("a view's link result clears on dismiss and on the next command", async ({ page }) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await openWindow(page, TITLE);
+  const region = page.getByRole("region", { name: "Integration menu" });
+  const greet = async (): Promise<void> => {
+    await page.getByRole("button", { name: "M: Menu for Integration menu" }).click();
+    await page.getByRole("menuitem", { name: "Greet" }).click();
+    await expect(region.getByRole("status")).toContainText("Hello, Ann!");
+  };
+  await greet();
+  await region.getByRole("button", { name: "Dismiss link result" }).click();
+  await expect(region.getByRole("status")).toHaveText("");
+  await greet();
+  await runCommand(page, "#bp.test.cookbook.links");
   await expect(region.getByRole("status")).toHaveText("");
   expect(problems).toEqual([]);
 });

@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CallError } from "../protocol/connection";
 import type { OutputLine, Reply } from "../protocol/types";
+import { noteInputSent } from "./activity";
 import InputLine from "./InputLine.svelte";
 import OutputPanel from "./OutputPanel.svelte";
 import type { GridSize } from "./size";
+import LinesHarness from "./testing/LinesHarness.svelte";
 
 function line(text: string, extra: Partial<OutputLine["spans"][number]> = {}, prompt = false) {
   return {
@@ -407,5 +409,62 @@ describe("OutputPanel links", () => {
     };
     expect(down({ button: 0 }).defaultPrevented).toBe(true);
     expect(down({ button: 2 }).defaultPrevented).toBe(false);
+  });
+
+  describe("clearing the result", () => {
+    const shown = async (): Promise<void> => {
+      const call = vi.fn<Call>().mockResolvedValue(ok);
+      render({ lines: [linked()], call });
+      button()?.click();
+      await vi.waitFor(() => {
+        expect(target.querySelector('[role="status"]')?.textContent).toContain("ran it");
+      });
+    };
+
+    it("clears when the user sends a command", async () => {
+      await shown();
+      noteInputSent();
+      flushSync();
+      expect(target.querySelector('[role="status"]')).toBeNull();
+    });
+
+    it("clears when a new line arrives", async () => {
+      const call = vi.fn<Call>().mockResolvedValue(ok);
+      const first = linked();
+      const controls: { set?: (next: readonly OutputLine[]) => void } = {};
+      app = mount(LinesHarness, { target, props: { lines: [first], call, controls } });
+      flushSync();
+      button()?.click();
+      await vi.waitFor(() => {
+        expect(target.querySelector('[role="status"]')).not.toBeNull();
+      });
+      controls.set?.([first, line("next")]);
+      flushSync();
+      expect(target.querySelector('[role="status"]')).toBeNull();
+    });
+
+    it("keeps the result when the same lines render again", async () => {
+      const call = vi.fn<Call>().mockResolvedValue(ok);
+      const first = linked();
+      const controls: { set?: (next: readonly OutputLine[]) => void } = {};
+      app = mount(LinesHarness, { target, props: { lines: [first], call, controls } });
+      flushSync();
+      button()?.click();
+      await vi.waitFor(() => {
+        expect(target.querySelector('[role="status"]')).not.toBeNull();
+      });
+      controls.set?.([first]);
+      flushSync();
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("ran it");
+    });
+
+    it("clears on the dismiss button", async () => {
+      await shown();
+      const dismiss = target.querySelector<HTMLButtonElement>("button.dismiss");
+      expect(dismiss?.getAttribute("aria-label")).toBe("Dismiss link result");
+      dismiss?.click();
+      flushSync();
+      expect(target.querySelector('[role="status"]')).toBeNull();
+    });
   });
 });
