@@ -260,3 +260,35 @@ describe("snapshot and apply", () => {
     expect(get(store)["a"]?.open).toBe(true);
   });
 });
+
+describe("colors, transparency and patchAll", () => {
+  it("converts colours and transparency to and from a record", () => {
+    const state = {
+      open: true,
+      rect,
+      colors: { background: "#336699" },
+      transparency: 25 as const,
+    };
+    expect(toRecord(state)).toEqual({
+      open: true,
+      ...rect,
+      colors: { background: "#336699" },
+      transparency: 25,
+    });
+    expect(fromRecord(toRecord(state))).toEqual(state);
+  });
+
+  it("patchAll patches and saves every known topic, open or closed", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: true, rect });
+    store.set("b", { open: false, rect, layer: 2 });
+    store.patchAll({ colors: { text: "#ffffff" } });
+    expect(get(store)["a"]).toEqual({ open: true, rect, colors: { text: "#ffffff" } });
+    expect(get(store)["b"]).toEqual({ open: false, rect, layer: 2, colors: { text: "#ffffff" } });
+    expect(loadWindow(storage, "a")?.colors).toEqual({ text: "#ffffff" });
+    expect(loadWindow(storage, "b")?.colors).toEqual({ text: "#ffffff" });
+    store.patchAll({ colors: undefined });
+    expect(loadWindow(storage, "b")?.colors).toBeUndefined();
+  });
+});

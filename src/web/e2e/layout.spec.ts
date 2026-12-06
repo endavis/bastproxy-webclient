@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { hello, output, snapshot } from "./socket";
+import { toggleWindow } from "./windowMenu";
 
 const states: Record<string, (page: Page) => Promise<void>> = {
   connected: async (page) => {
@@ -52,8 +53,7 @@ const states: Record<string, (page: Page) => Promise<void>> = {
     });
     await page.goto("/");
     await expect(page.getByRole("log")).toContainText("line 199");
-    await page.getByRole("button", { name: "Window" }).click();
-    await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+    await toggleWindow(page, "test.alpha");
     const window_ = page.getByRole("region", { name: "test.alpha" });
     await expect(window_).toContainText("hp");
     const box = await window_.boundingBox();

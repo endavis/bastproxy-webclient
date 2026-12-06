@@ -259,3 +259,32 @@ describe("hasSavedWindows", () => {
     expect(hasSavedWindows(refusing)).toBe(false);
   });
 });
+
+describe("colors and transparency", () => {
+  const base = { open: true, x: 1, y: 2, width: 3, height: 4 };
+
+  it("round-trips colours and a transparency", () => {
+    const storage = memory();
+    const extra = {
+      colors: { background: "#336699", links: "#aabbcc" },
+      transparency: 50,
+    } as const;
+    saveWindow(storage, "test.alpha", { ...base, ...extra });
+    expect(loadWindow(storage, "test.alpha")).toEqual({ ...base, ...extra });
+  });
+
+  it("loads old records without them", () => {
+    expect(parseWindowRecord(base)).toEqual(base);
+  });
+
+  it("drops tampered colours per part and an invalid transparency, keeping the record", () => {
+    const parsed = parseWindowRecord({
+      ...base,
+      colors: { background: "#ABCDEF", text: "red", border: 5, nope: "#000000", title: "#12345" },
+      transparency: 60,
+    });
+    expect(parsed).toEqual({ ...base, colors: { background: "#abcdef" } });
+    expect(parseWindowRecord({ ...base, colors: "x", transparency: "50" })).toEqual(base);
+    expect(parseWindowRecord({ ...base, colors: { text: "nope" } })).toEqual(base);
+  });
+});

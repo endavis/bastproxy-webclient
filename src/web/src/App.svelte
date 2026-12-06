@@ -4,6 +4,7 @@
   import type { Connection, ConnectionState } from "./lib/protocol";
   import type { OutputLine } from "./lib/protocol/types";
   import AboutDialog from "./lib/menu/AboutDialog.svelte";
+  import type { MenuItem } from "./lib/menu/items";
   import LoginExpiredDialog from "./lib/terminal/LoginExpiredDialog.svelte";
   import Menu from "./lib/menu/Menu.svelte";
   import { proxyLinks } from "./lib/menu/proxyLinks";
@@ -33,6 +34,7 @@
   import type { GridSize } from "./lib/terminal/size";
   import StatusBar from "./lib/terminal/StatusBar.svelte";
   import DataWindow from "./lib/windows/DataWindow.svelte";
+  import { mergeColors, type ColorChange, type Transparency } from "./lib/windows/colors";
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
@@ -55,13 +57,6 @@
   const loginHref = loginUrl(window.location);
   let help: Menu | undefined = $state();
   let windowMenu: Menu | undefined = $state();
-
-  interface MenuItem {
-    label: string;
-    select: () => void;
-    checked?: boolean;
-    disabled?: boolean;
-  }
 
   // The font of the output panel and the input line, saved apart from the windows.
   // svelte-ignore state_referenced_locally
@@ -105,19 +100,30 @@
   const topicHints = $derived(connState?.topicHints ?? {});
   const titleOf = (topic: string): string => topicHints[topic]?.title ?? topic;
   const openTopics = $derived(topics.filter((topic) => windows[topic]?.open === true));
+  // The menu each open window reports, by topic: what Windows > topic > Options lists.
+  let windowMenus = $state.raw<Record<string, readonly MenuItem[]>>({});
   const topicItems: MenuItem[] = $derived(
     topics.length === 0
       ? [{ label: "No topics", select: () => undefined, disabled: true }]
-      : topics.map((topic) => ({
-          label: titleOf(topic),
-          checked: windows[topic]?.open === true,
-          select: () => {
-            void toggleWindow(topic);
-          },
-        })),
+      : topics.map((topic) => {
+          const menu = windows[topic]?.open === true ? windowMenus[topic] : undefined;
+          return {
+            label: titleOf(topic),
+            items: [
+              {
+                label: "Enable",
+                checked: windows[topic]?.open === true,
+                select: () => {
+                  void toggleWindow(topic);
+                },
+              },
+              { label: "Options", items: menu ?? [], disabled: menu === undefined },
+            ],
+          };
+        }),
   );
   const windowItems = $derived([
-    ...topicItems,
+    { label: "Windows", items: topicItems },
     ...layoutMenuItems(
       { access: layoutAccess, ...layoutList },
       {
@@ -229,6 +235,29 @@
 
   function setFont(topic: string, change: WindowFont): void {
     windowStore.patch(topic, change);
+  }
+
+  function setColors(topic: string, change: ColorChange | null): void {
+    const colors = mergeColors(windows[topic]?.colors, change);
+    windowStore.patch(topic, { colors });
+  }
+
+  function applyColorsToAll(topic: string): void {
+    windowStore.patchAll({ colors: windows[topic]?.colors });
+  }
+
+  function setTransparency(topic: string, transparency: Transparency | undefined): void {
+    windowStore.patch(topic, { transparency });
+  }
+
+  // Every window reports from its own effect, and effects of one flush can read a stale
+  // `windowMenus`, so the reports are collected here and the state is a copy of them.
+  const reportedMenus: Record<string, readonly MenuItem[]> = {};
+
+  function reportMenu(topic: string, items: readonly MenuItem[] | null): void {
+    if (items === null) Reflect.deleteProperty(reportedMenus, topic);
+    else reportedMenus[topic] = items;
+    windowMenus = { ...reportedMenus };
   }
 
   function setAutoWidth(topic: string, on: boolean): void {
@@ -556,6 +585,20 @@
             fontFamily={win.fontFamily}
             fontSize={win.fontSize}
             layer={win.layer}
+            colors={win.colors}
+            transparency={win.transparency}
+            oncolors={(change: ColorChange | null) => {
+              setColors(topic, change);
+            }}
+            onapplycolors={() => {
+              applyColorsToAll(topic);
+            }}
+            ontransparency={(value: Transparency | undefined) => {
+              setTransparency(topic, value);
+            }}
+            onmenu={(items: readonly MenuItem[] | null) => {
+              reportMenu(topic, items);
+            }}
             onraise={() => {
               raiseWindow(topic);
             }}

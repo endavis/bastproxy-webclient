@@ -85,7 +85,11 @@
   td {
     padding: 0.125rem 0.5rem;
     text-align: left;
-    border: 1px solid #3a4560;
+    border: 1px solid var(--window-cell-border, #3a4560);
+  }
+  th {
+    color: var(--window-th-text, inherit);
+    background: var(--window-th-bg, transparent);
   }
   .scalar {
     white-space: pre-wrap;

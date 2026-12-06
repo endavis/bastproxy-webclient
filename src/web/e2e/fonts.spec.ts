@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { hello, output, snapshot } from "./socket";
+import { toggleWindow } from "./windowMenu";
 
 const KEY = "bastproxy-webclient.output-font";
 
@@ -38,8 +39,7 @@ const role = (page: Page, name: "--font-content" | "--font-interface"): Promise<
   }, name);
 
 async function openWindow(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
 }
 
 test("the output panel, the input line and raw data content use the content font", async ({
@@ -90,7 +90,7 @@ test("menus, About, and window titlebars use the interface font", async ({ page 
   expect(await family(title)).toBe(interfaceFont);
 
   await menuButton.click();
-  expect(await family(page.getByRole("menuitemcheckbox", { name: "test.alpha" }))).toBe(
+  expect(await family(page.getByRole("menuitem", { name: "Windows ▸", exact: true }))).toBe(
     interfaceFont,
   );
   await page.keyboard.press("Escape");

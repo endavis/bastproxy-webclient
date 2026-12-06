@@ -1,16 +1,15 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import type { Readable } from "svelte/store";
 
   import type { ProviderHints } from "../protocol/hints";
   import type { TopicState } from "../protocol/stores";
   import type { Reply } from "../protocol/types";
   import type { MenuItem } from "../menu/items";
-  import { focusInput } from "../terminal/focus";
   import { linkTitle } from "../view/links";
   import { parseView } from "../view/model";
   import ViewRenderer from "../view/ViewRenderer.svelte";
   import DataView from "./DataView.svelte";
+  import type { ColorChange, Transparency, WindowColors } from "./colors";
   import type { WindowFont } from "./font";
   import type { Rect } from "./geometry";
   import HintedView from "./HintedView.svelte";
@@ -35,6 +34,8 @@
     fontFamily = undefined,
     fontSize = undefined,
     layer = undefined,
+    colors = undefined,
+    transparency = undefined,
     onmove,
     onclose,
     onremoved,
@@ -42,6 +43,10 @@
     onshade = () => undefined,
     onfont = undefined,
     onautowidth = undefined,
+    oncolors = undefined,
+    onapplycolors = undefined,
+    ontransparency = undefined,
+    onmenu = undefined,
     onraise = undefined,
     onlower = undefined,
     ontab = () => undefined,
@@ -58,6 +63,12 @@
     fontFamily?: string | undefined;
     fontSize?: number | undefined;
     layer?: number | undefined;
+    colors?: WindowColors | undefined;
+    transparency?: Transparency | undefined;
+    oncolors?: ((change: ColorChange | null) => void) | undefined;
+    onapplycolors?: (() => void) | undefined;
+    ontransparency?: ((value: Transparency | undefined) => void) | undefined;
+    onmenu?: ((items: readonly MenuItem[] | null) => void) | undefined;
     onraise?: (() => void) | undefined;
     onlower?: (() => void) | undefined;
     onfont?: ((change: WindowFont) => void) | undefined;
@@ -100,21 +111,7 @@
     if (topicState.status === "removed") onremoved();
   });
 
-  const options = $derived(
-    hints?.open_on_change === true
-      ? [
-          {
-            label: "Auto open/hide",
-            checked: autoOpen,
-            select: () => {
-              void toggleAuto();
-            },
-          },
-        ]
-      : [],
-  );
-
-  // The view's own menu items, after every built-in one. A click runs through the renderer, so it
+  // The view's own menu items, before the built-in groups. A click runs through the renderer, so it
   // shares the link call path: the status line, a view-only refusal and the focus return.
   const trailing = $derived<MenuItem[]>(
     (view?.menu ?? []).map((item): MenuItem => {
@@ -144,13 +141,6 @@
     }),
   );
   const badge = $derived(view?.badge ?? []);
-
-  // The menu is still in the DOM until the next tick; focusInput refuses while it is.
-  async function toggleAuto(): Promise<void> {
-    ontoggleauto();
-    await tick();
-    focusInput();
-  }
 </script>
 
 <WindowShell
@@ -160,6 +150,14 @@
   {shaded}
   {autoWidth}
   {onautowidth}
+  {autoOpen}
+  onautoopen={hints?.open_on_change === true ? ontoggleauto : undefined}
+  {colors}
+  {transparency}
+  {oncolors}
+  {onapplycolors}
+  {ontransparency}
+  {onmenu}
   {activeTab}
   {fontFamily}
   {fontSize}
@@ -167,7 +165,6 @@
   {onfont}
   {onraise}
   {onlower}
-  {options}
   {trailing}
   {badge}
   {onmove}

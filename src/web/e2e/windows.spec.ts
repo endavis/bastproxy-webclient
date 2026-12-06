@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { hello, output, snapshot, topicRemoved, update } from "./socket";
+import { openWindowMenu, toggleWindow } from "./windowMenu";
 
 interface Harness {
   received: Record<string, unknown>[];
@@ -85,10 +86,7 @@ async function start(
 const ofType = (harness: Harness, type: string): Record<string, unknown>[] =>
   harness.received.filter((message) => message["type"] === type);
 
-async function toggle(page: Page, topic: string): Promise<void> {
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: topic }).click();
-}
+const toggle = toggleWindow;
 
 const win = (page: Page, topic: string) => page.getByRole("region", { name: topic });
 
@@ -129,8 +127,13 @@ test("the Window menu works with the keyboard, and unchecking closes the window"
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Window" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitemcheckbox", { name: "test.alpha" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Windows ▸", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menuitem", { name: "test.alpha ▸", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "test.beta ▸", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menuitemcheckbox", { name: "Enable" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(win(page, "test.beta")).toBeVisible();
   await expect(page.getByLabel("Command")).toBeFocused();
@@ -202,10 +205,10 @@ test("a window with auto width grows when a longer row arrives, survives a reloa
   const box = win(page, "test.alpha");
   await expect(box).toContainText("hp");
   const openMenu = async (): Promise<void> => {
-    await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
+    await openWindowMenu(page, "test.alpha", "Auto");
   };
   await openMenu();
-  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
   await expect(page.getByLabel("Command")).toBeFocused();
   const before = await box.boundingBox();
   if (before === null) throw new Error("no box");
@@ -229,8 +232,9 @@ test("a window with auto width grows when a longer row arrives, survives a reloa
   await expect(win(page, "test.alpha")).toContainText("hp");
   await openMenu();
   await expect(
-    page.getByRole("menuitemcheckbox", { name: "✓ Auto-size", exact: true }),
+    page.getByRole("menuitemcheckbox", { name: "✓ Auto size", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
   // A manual resize turns it off, and the width then stays put. After the reload the window is
@@ -244,8 +248,9 @@ test("a window with auto width grows when a longer row arrives, survives a reloa
   await page.mouse.up();
   await openMenu();
   await expect(
-    page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }),
+    page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }),
   ).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const resized = await win(page, "test.alpha").boundingBox();
   if (resized === null) throw new Error("no box");
@@ -263,8 +268,8 @@ test("an auto-sized window grows when rows are added and shrinks when they go", 
   await toggle(page, "test.alpha");
   const box = win(page, "test.alpha");
   await expect(box).toContainText("hp");
-  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await openWindowMenu(page, "test.alpha", "Auto");
+  await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error("no viewport");
   const height = async (): Promise<number> => (await box.boundingBox())?.height ?? 0;
@@ -298,8 +303,8 @@ test("an auto-sized window with a long title and short content keeps its whole t
   const boxBefore = await box.boundingBox();
   if (barBefore === null || boxBefore === null) throw new Error("no title bar");
 
-  await page.getByRole("button", { name: `M: Menu for ${longTitle}` }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await openWindowMenu(page, longTitle, "Auto");
+  await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
   await expect(page.getByLabel("Command")).toBeFocused();
 
   // The title is not cut: the name shows in full.
@@ -449,14 +454,19 @@ test("turning Auto off keeps a closed window closed on an update, also after a r
   harness.route().send(update(QUEST, { target: "t", ends: 1 }));
   await expect(win(page, "Test quest")).toBeVisible();
   const options = page.getByRole("button", { name: "M: Menu for Test quest" });
-  await options.click();
+  const openAuto = async (): Promise<void> => {
+    await options.click();
+    await page.getByRole("menuitem", { name: "Auto ▸", exact: true }).click();
+  };
+  await openAuto();
   const auto = page.getByRole("menuitemcheckbox", { name: "Auto open/hide" });
   await expect(auto).toHaveAttribute("aria-checked", "true");
   await auto.click();
   await expect(auto).toBeHidden();
   await expect(page.getByLabel("Command")).toBeFocused();
-  await options.click();
+  await openAuto();
   await expect(auto).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(options).toBeFocused();
   await page.getByRole("button", { name: "Close Test quest" }).click();
@@ -472,7 +482,7 @@ test("turning Auto off keeps a closed window closed on an update, also after a r
   await page.waitForTimeout(300);
   await expect(win(page, "Test quest")).toBeHidden();
   await toggle(page, "Test quest");
-  await page.getByRole("button", { name: "M: Menu for Test quest" }).click();
+  await openWindowMenu(page, "Test quest", "Auto");
   await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toHaveAttribute(
     "aria-checked",
     "false",
@@ -557,8 +567,11 @@ test("a window shades to its titlebar, stays shaded after a reload and restores 
   await expect(page.getByRole("button", { name: "Restore test.alpha" })).toBeVisible();
   await expect(box.getByText("hp")).toBeHidden();
 
+  // The menu has no Shade or Restore item: the title-bar button restores the window.
   await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await expect(page.getByRole("menuitem", { name: /^(Shade|Restore)$/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Restore test.alpha" }).click();
   await expect(box.getByText("hp")).toBeVisible();
   await expect(page.getByLabel("Command")).toBeFocused();
   const restored = await box.boundingBox();
@@ -618,13 +631,11 @@ test("a window's font is set from its menu, survives a reload and resets", async
     });
   const before = await computed();
 
-  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-  await page.getByRole("menuitem", { name: "Font" }).click();
+  await openWindowMenu(page, "test.alpha", "Appearance", "Font");
   await page.getByRole("menuitem", { name: "Type" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Sans-serif" }).click();
   await expect(page.getByLabel("Command")).toBeFocused();
-  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-  await page.getByRole("menuitem", { name: "Font" }).click();
+  await openWindowMenu(page, "test.alpha", "Appearance", "Font");
   await page.getByRole("menuitem", { name: "Size" }).click();
   await page.getByRole("menuitem", { name: "Larger" }).click();
   const chosen = await computed();
@@ -636,16 +647,14 @@ test("a window's font is set from its menu, survives a reload and resets", async
   await expect(box).toContainText("hp");
   expect(await computed()).toEqual(chosen);
 
-  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-  await page.getByRole("menuitem", { name: "Font" }).click();
+  await openWindowMenu(page, "test.alpha", "Appearance", "Font");
   await page.getByRole("menuitem", { name: "Type" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Sans-serif" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
   await page.getByRole("menuitemcheckbox", { name: "Default" }).click();
-  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-  await page.getByRole("menuitem", { name: "Font" }).click();
+  await openWindowMenu(page, "test.alpha", "Appearance", "Font");
   await page.getByRole("menuitem", { name: "Size" }).click();
   await page.getByRole("menuitem", { name: "Default" }).click();
   expect(await computed()).toEqual(before);
@@ -668,14 +677,13 @@ test.describe("a window's Font submenu", () => {
     await page.mouse.move(5000, 5000, { steps: 5 });
     await page.mouse.up();
 
-    await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-    await page.getByRole("menuitem", { name: "Font" }).click();
+    await openWindowMenu(page, "test.alpha", "Appearance", "Font");
     await page.getByRole("menuitem", { name: "Type" }).click();
     const viewport = page.viewportSize();
     if (viewport === null) throw new Error("no viewport");
     const lists = page.getByRole("menu");
-    await expect(lists).toHaveCount(3);
-    for (const index of [0, 1, 2]) {
+    await expect(lists).toHaveCount(4);
+    for (const index of [0, 1, 2, 3]) {
       const rect = await lists.nth(index).boundingBox();
       if (rect === null) throw new Error("no list");
       expect(rect.x).toBeGreaterThanOrEqual(0);
@@ -695,16 +703,19 @@ test("a window's Font submenu works with the keyboard, Enter and Space alike", a
   await toggle(page, "test.alpha");
   await expect(win(page, "test.alpha")).toContainText("hp");
   const font = (): Locator => page.getByRole("menuitem", { name: "Font" });
+  const appearance = page.getByRole("menuitem", { name: "Appearance ▸", exact: true });
   await page.getByRole("button", { name: "M: Menu for test.alpha" }).focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "Shade" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Layer ▸", exact: true })).toBeFocused();
   for (
     let step = 0;
-    step < 4 && !(await font().evaluate((e) => e === e.ownerDocument.activeElement));
+    step < 4 && !(await appearance.evaluate((e) => e === e.ownerDocument.activeElement));
     step += 1
   ) {
     await page.keyboard.press("ArrowDown");
   }
+  await expect(appearance).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   await expect(font()).toBeFocused();
 
   for (const key of ["Enter", " ", "ArrowRight"]) {
@@ -774,7 +785,7 @@ test("windows are raised on click, sent back from the menu, keep their order aft
     .click({ position: { x: 5, y: 5 } });
   expect(await topAtOverlap()).toBe("test.alpha");
 
-  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
+  await openWindowMenu(page, "test.alpha", "Layer");
   await page.getByRole("menuitem", { name: "Send to back" }).click();
   await expect(page.getByLabel("Command")).toBeFocused();
   expect(await topAtOverlap()).toBe("test.beta");
@@ -786,7 +797,7 @@ test("windows are raised on click, sent back from the menu, keep their order aft
   expect(await topAtOverlap()).toBe("test.beta");
 
   await page.getByRole("button", { name: "Window" }).click();
-  const popup = page.getByRole("menuitemcheckbox", { name: "test.alpha" });
+  const popup = page.getByRole("menuitem", { name: "Windows ▸", exact: true });
   const box = await popup.boundingBox();
   if (box === null) throw new Error("no box");
   const hit = await page
@@ -796,7 +807,7 @@ test("windows are raised on click, sent back from the menu, keep their order aft
         body.ownerDocument.elementFromPoint(x ?? 0, y ?? 0)?.getAttribute("role") ?? "",
       [box.x + box.width / 2, box.y + box.height / 2],
     );
-  expect(hit).toBe("menuitemcheckbox");
+  expect(hit).toBe("menuitem");
   expect(harness.problems).toEqual([]);
 });
 
@@ -880,8 +891,8 @@ test("auto-size measures a centred block without clipping or scrolling it", asyn
   await toggle(page, "test.alpha");
   const window = win(page, "Grid");
   await expect(window).toContainText("a#b");
-  await page.getByRole("button", { name: "M: Menu for Grid" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await openWindowMenu(page, "Grid", "Auto");
+  await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
   await expect
     .poll(async () =>
       window.locator(".body").evaluate((body) => ({
@@ -918,11 +929,15 @@ test("a view's menu items work from the keyboard, show the answer and follow the
   const menu = window.getByRole("button", { name: "M: Menu for Menu view" });
   await menu.focus();
   await page.keyboard.press("Enter");
-  await expect(window.getByRole("menuitem", { name: "Shade" })).toBeFocused();
   const auto = page.getByRole("menuitemcheckbox", { name: "Auto mode" });
+  await expect(auto).toBeFocused();
   await expect(auto).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("menuitem", { name: "Reset" })).toBeVisible();
   await page.keyboard.press("End");
+  await expect(window.getByRole("menuitem", { name: "Appearance" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(auto).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Reset" })).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(auto).toBeFocused();
@@ -990,8 +1005,8 @@ test("a view's badge sits in the title bar, names the window and follows the vie
   expect(bar.height).toBeLessThanOrEqual(closeButton.height + 12);
 
   // Auto-size keeps the badge and the title whole.
-  await window.getByRole("button", { name: "M: Menu for Badge view" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Auto-size", exact: true }).click();
+  await openWindowMenu(page, "Badge view", "Auto");
+  await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
   await expect
     .poll(() => window.locator(".name").evaluate((el) => el.scrollWidth <= el.clientWidth))
     .toBe(true);
@@ -1025,7 +1040,8 @@ test("a display-only menu item is announced, reachable and does nothing", async 
   const info = page.getByRole("menuitemcheckbox", { name: "Greeting is Hello" });
   await expect(info).toHaveAttribute("aria-disabled", "true");
   await expect(info).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("End");
+  await expect(info).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Reset" })).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(info).toBeFocused();
@@ -1034,5 +1050,176 @@ test("a display-only menu item is announced, reachable and does nothing", async 
   await expect(page.getByRole("menu")).toBeVisible();
   expect(ofType(harness, "call")).toHaveLength(0);
   await expect(window.getByRole("status")).toHaveText("");
+  expect(harness.problems).toEqual([]);
+});
+
+const css = (locator: Locator, property: string): Promise<string> =>
+  locator.evaluate(
+    (element, name) =>
+      element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue(name) ?? "",
+    property,
+  );
+
+test("Options is disabled for a closed window and lists the window's own menu for an open one", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitem", { name: "Windows ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "test.alpha ▸", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Options" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  await openWindowMenu(page, "test.alpha");
+  const own = await page
+    .getByRole("menu", { name: "M: Menu for test.alpha" })
+    .locator(":scope > li > button")
+    .allTextContents();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitem", { name: "Windows ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "test.alpha ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Options ▸", exact: true }).click();
+  const options = await page
+    .getByRole("menu", { name: "Options ▸" })
+    .locator(":scope > li > button")
+    .allTextContents();
+  expect(options).toEqual(own);
+  expect(own.map((text) => text.trim())).toEqual(["Layer", "Auto", "Appearance"]);
+  expect(harness.problems).toEqual([]);
+});
+
+test("an item run from Options acts on the window like its own menu", async ({ page }) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitem", { name: "Windows ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "test.alpha ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Options ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Auto ▸", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await openWindowMenu(page, "test.alpha", "Auto");
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: "✓ Auto size", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  expect(harness.problems).toEqual([]);
+});
+
+test("a window's colours are chosen from the Color menu, survive a reload and clear with Default", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  const before = await css(box, "background-color");
+  expect(before).toBe("rgb(26, 26, 26)");
+
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await page
+    .getByRole("menuitem", { name: "Background – Currently: Default ▸", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Choose..." }).click();
+  await page.locator('input[type="color"]').fill("#336699");
+  await expect.poll(() => css(box, "background-color")).toBe("rgb(51, 102, 153)");
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("first line of output");
+  await expect(box).toContainText("hp");
+  expect(await css(box, "background-color")).toBe("rgb(51, 102, 153)");
+
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await page
+    .getByRole("menuitem", { name: "Background – Currently: #336699 ▸", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Default", exact: true }).click();
+  await expect.poll(() => css(box, "background-color")).toBe(before);
+  expect(harness.problems).toEqual([]);
+});
+
+test("Apply to all windows colours a second window and Reset all colours clears one", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await toggle(page, "test.beta");
+  const alpha = win(page, "test.alpha");
+  const beta = win(page, "test.beta");
+  await expect(alpha).toContainText("hp");
+  await expect(beta).toContainText("hp");
+
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await page.getByRole("menuitem", { name: "Text – Currently: Default ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Choose..." }).click();
+  await page.locator('section[data-window="test.alpha"] input[type="color"]').fill("#ffaa00");
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(255, 170, 0)");
+  expect(await css(beta, "color")).toBe("rgb(229, 229, 229)");
+
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await page.getByRole("menuitem", { name: "Apply to all windows" }).click();
+  await expect.poll(() => css(beta, "color")).toBe("rgb(255, 170, 0)");
+
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await page.getByRole("menuitem", { name: "Reset all colours" }).click();
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(229, 229, 229)");
+  expect(await css(beta, "color")).toBe("rgb(255, 170, 0)");
+  expect(harness.problems).toEqual([]);
+});
+
+test("a 50% transparency fades the background and leaves the text colour alone", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const box = win(page, "test.alpha");
+  await expect(box).toContainText("hp");
+  const text = await css(box, "color");
+  await openWindowMenu(page, "test.alpha", "Appearance", "Transparency");
+  await page.getByRole("menuitemcheckbox", { name: "50%" }).click();
+  await expect.poll(() => css(box, "background-color")).toBe("rgba(26, 26, 26, 0.5)");
+  expect(await css(box, "color")).toBe(text);
+
+  await page.reload();
+  await expect(box).toContainText("hp");
+  expect(await css(box, "background-color")).toBe("rgba(26, 26, 26, 0.5)");
+  expect(harness.problems).toEqual([]);
+});
+
+test("the Table header and Cell borders colours show only for a window with a table", async ({
+  page,
+}) => {
+  const full = JSON.parse(
+    readFileSync(join(process.cwd(), "src", "lib", "protocol", "views", "full.json"), "utf8"),
+  ) as unknown;
+  const harness = await start(page, { data: full });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Build service");
+  await expect(window.getByRole("columnheader", { name: "Job" })).toBeVisible();
+  await openWindowMenu(page, "Build service", "Appearance", "Color");
+  await expect(page.getByRole("menuitem", { name: /^Table header/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Cell borders/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  harness.setData({ hp: 1 });
+  await toggle(page, "test.beta");
+  await expect(win(page, "test.beta")).toContainText("hp");
+  await openWindowMenu(page, "test.beta", "Appearance", "Color");
+  await expect(page.getByRole("menuitem", { name: /^Border/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Table header/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /^Cell borders/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /^Links/ })).toHaveCount(0);
   expect(harness.problems).toEqual([]);
 });

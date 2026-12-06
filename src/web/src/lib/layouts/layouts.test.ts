@@ -33,6 +33,20 @@ describe("encodeLayout and decodeLayout", () => {
     expect(decodeLayout(encodeLayout(windows))).toEqual(windows);
   });
 
+  it("keeps valid colours and transparency and drops bad ones", () => {
+    const decoded = decodeLayout({
+      version: 1,
+      windows: {
+        good: { ...record, colors: { text: "#FFFFFF" }, transparency: 75 },
+        bad: { ...record, colors: { text: "white", other: "#000000" }, transparency: 33 },
+      },
+    });
+    expect(decoded).toEqual({
+      good: { ...record, colors: { text: "#ffffff" }, transparency: 75 },
+      bad: record,
+    });
+  });
+
   it("accepts a layout with no windows", () => {
     expect(decodeLayout({ version: 1, windows: {} })).toEqual({});
   });

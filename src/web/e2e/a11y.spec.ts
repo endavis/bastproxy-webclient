@@ -9,6 +9,7 @@ import {
   snapshot,
   viewOnlyError,
 } from "./socket";
+import { openWindowMenu, toggleWindow } from "./windowMenu";
 
 // axe reports text with a 1:1 contrast ratio (black on black) as "incomplete", not as a
 // violation, since such text may be hidden on purpose. Here nothing is hidden on purpose, so an
@@ -114,8 +115,7 @@ test("axe finds nothing with a data window open", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByRole("log")).toContainText("a line of output");
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
   expect(await violations(page)).toEqual([]);
 });
@@ -132,11 +132,10 @@ test("axe finds nothing with a data window's Font and Type submenus open", async
   });
   await page.goto("/");
   await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
-  await page.getByRole("button", { name: "M: Menu for test.alpha" }).click();
-  await page.getByRole("menuitem", { name: "Font" }).click();
+  await dragLeft(page);
+  await openWindowMenu(page, "test.alpha", "Appearance", "Font");
   await page.getByRole("menuitem", { name: "Type" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Sans-serif" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
@@ -167,8 +166,7 @@ test("axe finds nothing with a hinted data window open", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByRole("log")).toContainText("a line of output");
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Test quest" }).click();
+  await toggleWindow(page, "Test quest");
   await expect(page.getByRole("region", { name: "Test quest" })).toContainText("Time left");
   expect(await violations(page)).toEqual([]);
 });
@@ -199,17 +197,16 @@ test("axe finds nothing with a window menu open, closed and with Auto off", asyn
   });
   await page.goto("/");
   await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Test quest" }).click();
+  await toggleWindow(page, "Test quest");
   await expect(page.getByRole("region", { name: "Test quest" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
-  await page.getByRole("button", { name: "M: Menu for Test quest" }).click();
+  await openWindowMenu(page, "Test quest", "Auto");
   await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
   await page.getByRole("menuitemcheckbox", { name: "Auto open/hide" }).click();
-  await page.getByRole("button", { name: "M: Menu for Test quest" }).click();
+  await openWindowMenu(page, "Test quest", "Auto");
   await expect(page.getByRole("menuitemcheckbox", { name: "Auto open/hide" })).toHaveAttribute(
     "aria-checked",
     "false",
@@ -230,8 +227,7 @@ test("axe finds nothing with a shaded data window", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByRole("log")).toContainText("a line of output");
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
   await page.getByRole("button", { name: "Shade test.alpha" }).click();
   await expect(page.getByRole("button", { name: "Restore test.alpha" })).toBeVisible();
@@ -265,8 +261,7 @@ test("axe finds nothing with a centred view open", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await expect(page.getByRole("region", { name: "Grid" })).toContainText("a#b");
   expect(await violations(page)).toEqual([]);
 });
@@ -293,8 +288,7 @@ test("axe finds nothing with a view's items in an open window menu", async ({ pa
   });
   await page.goto("/");
   await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await page.getByRole("button", { name: "M: Menu for Menu view" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Auto mode" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Reset" })).toBeVisible();
@@ -369,8 +363,7 @@ test("axe finds nothing with a badge in the title bar and display-only menu item
   });
   await page.goto("/");
   await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   const window = page.getByRole("region", { name: "Badge view, NOEXP" });
   await expect(window.locator(".badge")).toHaveText("NOEXP");
   expect(await violations(page)).toEqual([]);
@@ -462,8 +455,7 @@ test("axe finds nothing with link tooltips on output, a view and its menu", asyn
     );
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   const viewLink = page.getByRole("button", { name: "view link", exact: true });
   await expect(viewLink).toHaveAttribute("title", "#bp.demo.go");
   await expect(viewLink).toHaveAttribute("aria-description", "#bp.demo.go");
@@ -477,6 +469,70 @@ test("axe finds nothing with link tooltips on output, a view and its menu", asyn
   await expect(run).toHaveAttribute("aria-description", "#bp.demo.run x");
   await expect(page.getByRole("menuitem", { name: "Info", exact: true })).not.toHaveAttribute(
     "title",
+  );
+  expect(await violations(page)).toEqual([]);
+});
+
+/** Drag the window to the left, so the nested menu lists open beside it and not over its text. */
+async function dragLeft(page: Page): Promise<void> {
+  await page.getByRole("group", { name: /test\.alpha window/ }).hover();
+  await page.mouse.down();
+  await page.mouse.move(40, 120, { steps: 5 });
+  await page.mouse.up();
+}
+
+async function dataWindow(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, { hp: 10, items: ["a", "b"] }));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await toggleWindow(page, "test.alpha");
+  await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
+  await dragLeft(page);
+}
+
+test("axe finds nothing with the Windows list and a window's Options open", async ({ page }) => {
+  await dataWindow(page);
+  await page.getByRole("button", { name: "Window" }).click();
+  await page.getByRole("menuitem", { name: "Windows ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "test.alpha ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Options ▸", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Appearance ▸", exact: true })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with Appearance and the Color list, separator included, open", async ({
+  page,
+}) => {
+  await dataWindow(page);
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await expect(page.getByRole("menuitem", { name: "Reset all colours" })).toBeVisible();
+  await expect(page.getByRole("separator")).toHaveCount(1);
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with a window that has a custom colour and a transparency", async ({
+  page,
+}) => {
+  await dataWindow(page);
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await page
+    .getByRole("menuitem", { name: "Background – Currently: Default ▸", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Choose..." }).click();
+  await page.locator('input[type="color"]').fill("#102030");
+  await openWindowMenu(page, "test.alpha", "Appearance", "Transparency");
+  await page.getByRole("menuitemcheckbox", { name: "25%" }).click();
+  await expect(page.getByRole("region", { name: "test.alpha" })).toHaveCSS(
+    "background-color",
+    "rgba(16, 32, 48, 0.75)",
   );
   expect(await violations(page)).toEqual([]);
 });

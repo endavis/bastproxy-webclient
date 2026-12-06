@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { layoutProxy } from "./socket";
+import { toggleWindow } from "./windowMenu";
 
 const rect = { x: 40, y: 60, width: 300, height: 200 };
 
@@ -17,8 +18,7 @@ async function openLayouts(page: Page): Promise<void> {
 test("saves the open windows under a name and loads them back", async ({ page }) => {
   const proxy = await layoutProxy(page);
   await ready(page);
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
 
   await openLayouts(page);
@@ -45,13 +45,38 @@ test("saves the open windows under a name and loads them back", async ({ page })
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
 });
 
+test("a saved layout restores a window's colours and transparency", async ({ page }) => {
+  await layoutProxy(page, {
+    layouts: {
+      Pretty: {
+        version: 1,
+        windows: {
+          "test.alpha": {
+            open: true,
+            ...rect,
+            colors: { background: "#336699", text: "#ffaa00" },
+            transparency: 25,
+          },
+        },
+      },
+    },
+  });
+  await ready(page);
+  await openLayouts(page);
+  await page.getByRole("menuitem", { name: "Load" }).click();
+  await page.getByRole("menuitem", { name: "Pretty" }).click();
+  const box = page.getByRole("region", { name: "test.alpha" });
+  await expect(box).toContainText("hp");
+  await expect(box).toHaveCSS("background-color", "rgba(51, 102, 153, 0.75)");
+  await expect(box).toHaveCSS("color", "rgb(255, 170, 0)");
+});
+
 test("loading a layout closes the windows it does not have", async ({ page }) => {
   await layoutProxy(page, {
     layouts: { Solo: { version: 1, windows: { "test.beta": { open: true, ...rect } } } },
   });
   await ready(page);
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await expect(page.getByRole("region", { name: "test.alpha" })).toBeVisible();
   await openLayouts(page);
   await page.getByRole("menuitem", { name: "Load" }).click();
@@ -154,7 +179,7 @@ test("a proxy without the layouts plugin has no Layouts entry", async ({ page })
   const proxy = await layoutProxy(page, { access: "missing" });
   await ready(page);
   await page.getByRole("button", { name: "Window" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "test.alpha" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Windows ▸", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Layouts" })).toBeHidden();
   expect(proxy.requests.map((request) => request["name"])).toEqual(["web.layouts.list"]);
 });

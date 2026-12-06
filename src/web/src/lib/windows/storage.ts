@@ -1,3 +1,4 @@
+import { isTransparency, parseColors, type Transparency, type WindowColors } from "./colors";
 import { isFontFamily, isFontSize } from "./font";
 import type { Rect } from "./geometry";
 
@@ -17,6 +18,10 @@ export interface WindowRecord extends Rect {
   fontSize?: number;
   /** The stacking position, a positive integer; higher is in front. Absent when never set. */
   layer?: number;
+  /** The colour of each part the user chose; absent when none. */
+  colors?: WindowColors;
+  /** How much of the background shows through, in percent: 10, 25, 50 or 75; absent when opaque. */
+  transparency?: Transparency;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -52,7 +57,9 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
   ) {
     return null;
   }
-  const { autoOpen, shaded, autoWidth, activeTab, fontFamily, fontSize, layer } = record;
+  const { autoOpen, shaded, autoWidth, activeTab, fontFamily, fontSize, layer, transparency } =
+    record;
+  const colors = parseColors(record.colors);
   return {
     open,
     x,
@@ -66,6 +73,8 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
     ...(isFontFamily(fontFamily) ? { fontFamily } : {}),
     ...(isFontSize(fontSize) ? { fontSize } : {}),
     ...(isLayer(layer) ? { layer } : {}),
+    ...(colors === undefined ? {} : { colors }),
+    ...(isTransparency(transparency) ? { transparency } : {}),
   };
 }
 
