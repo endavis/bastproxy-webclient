@@ -536,3 +536,26 @@ test("axe finds nothing with a window that has a custom colour and a transparenc
   );
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with the Appearance dialog open on Global", async ({ page }) => {
+  await dataWindow(page);
+  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Appearance..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Appearance" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Scope")).toHaveValue("global");
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with the Appearance dialog on a window with Use global unticked", async ({
+  page,
+}) => {
+  await dataWindow(page);
+  await openWindowMenu(page, "test.alpha", "Appearance");
+  await page.getByRole("menuitem", { name: "Customize..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Appearance" });
+  await expect(dialog.getByLabel("Scope")).toHaveValue("window:test.alpha");
+  await dialog.getByLabel("Use global Text colour").uncheck();
+  await expect(dialog.getByLabel("Text colour", { exact: true })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});

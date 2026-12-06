@@ -22,10 +22,13 @@ export type WindowColors = Partial<Record<ColorPart, string>>;
 /** A change to a window's colours: a part set to `undefined` goes back to the default. */
 export type ColorChange = Partial<Record<ColorPart, string | undefined>>;
 
-/** How much of the background shows through, in percent; absent when opaque. */
-export type Transparency = 10 | 25 | 50 | 75;
+/**
+ * How much of the background shows through, in percent; absent when not set. `0` is explicitly
+ * opaque, so a window can opt out of a global value.
+ */
+export type Transparency = 0 | 10 | 25 | 50 | 75;
 
-const TRANSPARENCIES: readonly Transparency[] = [10, 25, 50, 75];
+const TRANSPARENCIES: readonly Transparency[] = [0, 10, 25, 50, 75];
 
 /** The window's own background and tab bar, the colours the fade starts from. */
 const BACKGROUND = "#1a1a1a";
@@ -79,15 +82,15 @@ export interface ColorHandlers {
   choose: (part: ColorPart) => void;
   /** Put a part back to its default. */
   clear: (part: ColorPart) => void;
-  /** Copy this window's colours to every window; without it the item is left out. */
-  applyAll?: (() => void) | undefined;
+  /** Make this window's colours the global defaults; without it the item is left out. */
+  makeGlobal?: (() => void) | undefined;
   /** Clear every colour of this window. */
   reset: () => void;
 }
 
 /**
  * The window's Color group: one submenu per part drawn (Choose... and, when a colour is set,
- * Default), then Apply to all windows and Reset all colours after a separator.
+ * Default), then Make these the global defaults and Reset all colours after a separator.
  */
 export function colorMenu(
   colors: WindowColors,
@@ -115,9 +118,9 @@ export function colorMenu(
     return { label: `${part.label} – Currently: ${current ?? "Default"}`, items };
   });
   const tail: MenuAction[] = [];
-  if (handlers.applyAll !== undefined) {
-    const applyAll = handlers.applyAll;
-    tail.push({ label: "Apply to all windows", select: applyAll });
+  if (handlers.makeGlobal !== undefined) {
+    const makeGlobal = handlers.makeGlobal;
+    tail.push({ label: "Make these the global defaults", select: makeGlobal });
   }
   tail.push({ label: "Reset all colours", select: handlers.reset });
   const first = tail[0];
@@ -125,7 +128,7 @@ export function colorMenu(
   return { label: "Color", items: [...parts, ...tail] };
 }
 
-/** The window's Transparency group: Default (opaque) and the steps, the current one checked. */
+/** The window's Transparency group: Default (the global value), Opaque and the steps, the current one checked. */
 export function transparencyMenu(
   current: Transparency | undefined,
   onchange: (value: Transparency | undefined) => void,
@@ -141,7 +144,7 @@ export function transparencyMenu(
         },
       },
       ...TRANSPARENCIES.map((step) => ({
-        label: `${String(step)}%`,
+        label: step === 0 ? "Opaque" : `${String(step)}%`,
         checked: current === step,
         select: () => {
           onchange(step);
@@ -194,15 +197,13 @@ export function applyColors(
 ): void {
   const chosen = colors ?? {};
   const background = chosen.background;
-  if (transparency !== undefined)
-    set(element, "--window-bg", fade(background ?? BACKGROUND, transparency));
+  const faded = transparency !== undefined && transparency > 0;
+  if (faded) set(element, "--window-bg", fade(background ?? BACKGROUND, transparency));
   else set(element, "--window-bg", background);
   set(
     element,
     "--window-tabbar-fade",
-    transparency !== undefined && chosen.tabs === undefined
-      ? fade(TAB_BAR, transparency)
-      : undefined,
+    faded && chosen.tabs === undefined ? fade(TAB_BAR, transparency) : undefined,
   );
   set(element, "--window-text", chosen.text);
   set(element, "--window-border", chosen.border);

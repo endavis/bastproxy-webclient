@@ -16,6 +16,7 @@
     type Transparency,
     type WindowColors,
   } from "./colors";
+  import { effectiveAppearance, type Appearance } from "./appearance";
   import { applyFont, type WindowFont } from "./font";
   import {
     applyRect,
@@ -44,6 +45,7 @@
     autoOpen = true,
     colors = undefined,
     transparency = undefined,
+    defaults = {},
     trailing = [],
     badge = [],
     onmove,
@@ -52,7 +54,8 @@
     onautowidth = undefined,
     onautoopen = undefined,
     oncolors = undefined,
-    onapplycolors = undefined,
+    onglobalcolors = undefined,
+    oncustomize = undefined,
     ontransparency = undefined,
     onmenu = undefined,
     onraise = undefined,
@@ -79,8 +82,10 @@
     autoOpen?: boolean;
     /** The colours chosen for the window's parts; absent for the stylesheet's. */
     colors?: WindowColors | undefined;
-    /** How much of the background shows through, in percent; absent when opaque. */
+    /** How much of the background shows through, in percent; absent for the global value. */
     transparency?: Transparency | undefined;
+    /** The global appearance; what the window shows where it has no value of its own. */
+    defaults?: Appearance;
     /** The plugin's own menu items, listed before the built-in groups; one whose label is a built-in group is dropped. */
     trailing?: readonly MenuItem[];
     /** Spans shown in the title bar after the title; part of the window's accessible name. */
@@ -99,8 +104,10 @@
     onautoopen?: (() => void) | undefined;
     /** Called with the colours the user changed (`null` to clear them all); without it there is no Color item. */
     oncolors?: ((change: ColorChange | null) => void) | undefined;
-    /** Called to copy this window's colours to every window; without it there is no such item. */
-    onapplycolors?: (() => void) | undefined;
+    /** Called to make this window's colours the global defaults; without it there is no such item. */
+    onglobalcolors?: (() => void) | undefined;
+    /** Called to open the Appearance dialog on this window; without it there is no such item. */
+    oncustomize?: (() => void) | undefined;
     /** Called with the chosen transparency; without it there is no Transparency item. */
     ontransparency?: ((value: Transparency | undefined) => void) | undefined;
     /** Called with the window's menu items whenever they change, and with null when the window goes. */
@@ -147,12 +154,17 @@
     if (element) element.style.zIndex = layer === undefined ? "" : String(layer);
   });
 
+  // What the window shows: its own values over the global ones.
+  const eff = $derived(
+    effectiveAppearance(defaults, { fontFamily, fontSize, colors, transparency }),
+  );
+
   $effect(() => {
-    if (body) applyFont(body, fontFamily, fontSize);
+    if (body) applyFont(body, eff.fontFamily, eff.fontSize);
   });
 
   $effect(() => {
-    if (element) applyColors(element, colors, transparency);
+    if (element) applyColors(element, eff.colors, eff.transparency);
   });
 
   // The parts the window draws, which follow what the body holds.
@@ -200,7 +212,7 @@
 
   $effect(() => {
     // Read so a change to any of them re-measures; the font is applied by an earlier effect.
-    void [autoWidth, shaded, fontFamily, fontSize, title, badge, element, body, bar];
+    void [autoWidth, shaded, eff.fontFamily, eff.fontSize, title, badge, element, body, bar];
     untrack(fit);
   });
 
@@ -339,8 +351,8 @@
     focusInput();
   }
 
-  async function applyColorsToAll(): Promise<void> {
-    onapplycolors?.();
+  async function makeGlobalColors(): Promise<void> {
+    onglobalcolors?.();
     await tick();
     focusInput();
   }
@@ -360,7 +372,7 @@
   function chooseColor(part: ColorPart): void {
     if (picker === undefined) return;
     picking = part;
-    picker.value = colors?.[part] ?? defaultColor(part);
+    picker.value = eff.colors?.[part] ?? defaultColor(part);
     try {
       picker.showPicker();
     } catch {
@@ -411,6 +423,7 @@
           ? undefined
           : {
               value: { fontFamily, fontSize },
+              base: defaults.fontSize,
               change: (change) => {
                 void chooseFont(change);
               },
@@ -426,11 +439,11 @@
                 clear: (part) => {
                   void changeColors({ [part]: undefined });
                 },
-                applyAll:
-                  onapplycolors === undefined
+                makeGlobal:
+                  onglobalcolors === undefined
                     ? undefined
                     : () => {
-                        void applyColorsToAll();
+                        void makeGlobalColors();
                       },
                 reset: () => {
                   void changeColors(null);
@@ -446,6 +459,7 @@
                 void chooseTransparency(value);
               },
             },
+      customize: oncustomize,
     }),
   );
 

@@ -1148,7 +1148,7 @@ test("a window's colours are chosen from the Color menu, survive a reload and cl
   expect(harness.problems).toEqual([]);
 });
 
-test("Apply to all windows colours a second window and Reset all colours clears one", async ({
+test("Make these the global defaults colours a second window and Reset all colours returns to the global colour", async ({
   page,
 }) => {
   const harness = await start(page);
@@ -1167,12 +1167,18 @@ test("Apply to all windows colours a second window and Reset all colours clears 
   expect(await css(beta, "color")).toBe("rgb(229, 229, 229)");
 
   await openWindowMenu(page, "test.alpha", "Appearance", "Color");
-  await page.getByRole("menuitem", { name: "Apply to all windows" }).click();
+  await page.getByRole("menuitem", { name: "Make these the global defaults" }).click();
   await expect.poll(() => css(beta, "color")).toBe("rgb(255, 170, 0)");
 
   await openWindowMenu(page, "test.alpha", "Appearance", "Color");
+  await page.getByRole("menuitem", { name: "Text – Currently: Default ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Choose..." }).click();
+  await page.locator('section[data-window="test.alpha"] input[type="color"]').fill("#00ff00");
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(0, 255, 0)");
+
+  await openWindowMenu(page, "test.alpha", "Appearance", "Color");
   await page.getByRole("menuitem", { name: "Reset all colours" }).click();
-  await expect.poll(() => css(alpha, "color")).toBe("rgb(229, 229, 229)");
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(255, 170, 0)");
   expect(await css(beta, "color")).toBe("rgb(255, 170, 0)");
   expect(harness.problems).toEqual([]);
 });
@@ -1221,5 +1227,123 @@ test("the Table header and Cell borders colours show only for a window with a ta
   await expect(page.getByRole("menuitem", { name: /^Table header/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: /^Cell borders/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: /^Links/ })).toHaveCount(0);
+  expect(harness.problems).toEqual([]);
+});
+
+async function openGlobalAppearance(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Appearance..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Appearance" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Scope")).toBeFocused();
+  return dialog;
+}
+
+test("a global Text colour recolours open windows live, a later window and survives a reload", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await toggle(page, "test.beta");
+  const alpha = win(page, "test.alpha");
+  const beta = win(page, "test.beta");
+  await expect(alpha).toContainText("hp");
+  await expect(beta).toContainText("hp");
+
+  const dialog = await openGlobalAppearance(page);
+  await dialog.getByLabel("Text colour", { exact: true }).fill("#ffaa00");
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(255, 170, 0)");
+  await expect.poll(() => css(beta, "color")).toBe("rgb(255, 170, 0)");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  await toggle(page, "test.beta");
+  await expect(beta).toBeHidden();
+  await toggle(page, "test.beta");
+  await expect(beta).toContainText("hp");
+  expect(await css(beta, "color")).toBe("rgb(255, 170, 0)");
+
+  await page.reload();
+  await expect(alpha).toContainText("hp");
+  expect(await css(alpha, "color")).toBe("rgb(255, 170, 0)");
+  expect(harness.problems).toEqual([]);
+});
+
+test("Cancel puts the global colour back", async ({ page }) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const alpha = win(page, "test.alpha");
+  await expect(alpha).toContainText("hp");
+  const dialog = await openGlobalAppearance(page);
+  await dialog.getByLabel("Text colour", { exact: true }).fill("#ffaa00");
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(255, 170, 0)");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(229, 229, 229)");
+  expect(
+    await page.evaluate(() => localStorage.getItem("bastproxy-webclient.appearance")),
+  ).toBeNull();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a window's own Background overrides the global one and Use global goes back", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const alpha = win(page, "test.alpha");
+  await expect(alpha).toContainText("hp");
+  const dialog = await openGlobalAppearance(page);
+  await dialog.getByLabel("Background colour", { exact: true }).fill("#102030");
+  await expect.poll(() => css(alpha, "background-color")).toBe("rgb(16, 32, 48)");
+  await dialog.getByRole("button", { name: "OK" }).click();
+
+  await openWindowMenu(page, "test.alpha", "Appearance");
+  await page.getByRole("menuitem", { name: "Customize..." }).click();
+  const own = page.getByRole("dialog", { name: "Appearance" });
+  await expect(own.getByLabel("Scope")).toHaveValue("window:test.alpha");
+  await own.getByLabel("Use global Background colour").uncheck();
+  await own.getByLabel("Background colour", { exact: true }).fill("#336699");
+  await expect.poll(() => css(alpha, "background-color")).toBe("rgb(51, 102, 153)");
+  await own.getByLabel("Use global Background colour").check();
+  await expect.poll(() => css(alpha, "background-color")).toBe("rgb(16, 32, 48)");
+  await own.getByRole("button", { name: "OK" }).click();
+  expect(harness.problems).toEqual([]);
+});
+
+test("Larger on a window that inherits a global 120% size gives 130%", async ({ page }) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  await expect(win(page, "test.alpha")).toContainText("hp");
+  const dialog = await openGlobalAppearance(page);
+  await dialog.getByLabel("Font size").selectOption("120");
+  await dialog.getByRole("button", { name: "OK" }).click();
+
+  await openWindowMenu(page, "test.alpha", "Appearance", "Font", "Size");
+  await page.getByRole("menuitem", { name: "Larger", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            JSON.parse(localStorage.getItem("bastproxy-webclient.window.test.alpha") ?? "{}") as {
+              fontSize?: number;
+            }
+          ).fontSize,
+      ),
+    )
+    .toBe(130);
+  expect(harness.problems).toEqual([]);
+});
+
+test("Escape closes the Appearance dialog and returns the focus to the command line", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  const dialog = await openGlobalAppearance(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
   expect(harness.problems).toEqual([]);
 });

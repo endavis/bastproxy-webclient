@@ -131,6 +131,65 @@ describe("the requests", () => {
     });
   });
 
+  it("save sends the appearance when it has any", async () => {
+    const { connection, request } = answering({ name: "A", updated: 1 });
+    await saveLayout(connection, "A", { a: record }, { colors: { text: "#ffaa00" } });
+    expect(request).toHaveBeenCalledWith("web.layouts.save", {
+      name: "A",
+      layout: { version: 1, windows: { a: record }, appearance: { colors: { text: "#ffaa00" } } },
+    });
+  });
+
+  it("encode adds the appearance only when it is not empty", () => {
+    expect(encodeLayout({ a: record }, {})).toEqual({ version: 1, windows: { a: record } });
+    expect(encodeLayout({ a: record }, { fontSize: 120 })).toEqual({
+      version: 1,
+      windows: { a: record },
+      appearance: { fontSize: 120 },
+    });
+  });
+
+  it("load returns the appearance, checked field by field", async () => {
+    const { connection } = answering({
+      name: "A",
+      layout: {
+        version: 1,
+        windows: { a: record },
+        appearance: { fontSize: 120, colors: { text: "#FFAA00" }, transparency: 60 },
+      },
+      updated: 1,
+    });
+    await expect(loadLayout(connection, "A")).resolves.toEqual({
+      name: "A",
+      windows: { a: record },
+      appearance: { fontSize: 120, colors: { text: "#ffaa00" } },
+    });
+  });
+
+  it("load leaves the appearance out when it is absent, invalid or empty", async () => {
+    for (const appearance of [undefined, "x", 5, {}, { fontSize: 5 }]) {
+      const { connection } = answering({
+        name: "A",
+        layout: { version: 1, windows: { a: record }, appearance },
+        updated: 1,
+      });
+      const loaded = await loadLayout(connection, "A");
+      expect(loaded).toEqual({ name: "A", windows: { a: record } });
+      expect("appearance" in loaded).toBe(false);
+    }
+  });
+
+  it("load has no appearance when there are no windows", async () => {
+    const none = answering({ name: null, layout: null, updated: null });
+    expect(await loadLayout(none.connection)).toEqual({ name: null, windows: null });
+    const unreadable = answering({
+      name: "x",
+      layout: { windows: [], appearance: { fontSize: 120 } },
+      updated: 1,
+    });
+    expect(await loadLayout(unreadable.connection, "x")).toEqual({ name: "x", windows: null });
+  });
+
   it("rename, delete and default send their fields", async () => {
     const { connection, request } = answering({});
     await renameLayout(connection, "A", "B");

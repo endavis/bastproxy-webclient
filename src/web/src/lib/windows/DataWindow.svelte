@@ -9,6 +9,7 @@
   import { parseView } from "../view/model";
   import ViewRenderer from "../view/ViewRenderer.svelte";
   import DataView from "./DataView.svelte";
+  import type { Appearance } from "./appearance";
   import type { ColorChange, Transparency, WindowColors } from "./colors";
   import type { WindowFont } from "./font";
   import type { Rect } from "./geometry";
@@ -44,7 +45,9 @@
     onfont = undefined,
     onautowidth = undefined,
     oncolors = undefined,
-    onapplycolors = undefined,
+    onglobalcolors = undefined,
+    oncustomize = undefined,
+    defaults = {},
     ontransparency = undefined,
     onmenu = undefined,
     onraise = undefined,
@@ -66,7 +69,9 @@
     colors?: WindowColors | undefined;
     transparency?: Transparency | undefined;
     oncolors?: ((change: ColorChange | null) => void) | undefined;
-    onapplycolors?: (() => void) | undefined;
+    onglobalcolors?: (() => void) | undefined;
+    oncustomize?: (() => void) | undefined;
+    defaults?: Appearance;
     ontransparency?: ((value: Transparency | undefined) => void) | undefined;
     onmenu?: ((items: readonly MenuItem[] | null) => void) | undefined;
     onraise?: (() => void) | undefined;
@@ -155,7 +160,9 @@
   {colors}
   {transparency}
   {oncolors}
-  {onapplycolors}
+  {onglobalcolors}
+  {oncustomize}
+  {defaults}
   {ontransparency}
   {onmenu}
   {activeTab}

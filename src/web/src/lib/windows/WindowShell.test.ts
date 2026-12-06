@@ -1011,29 +1011,29 @@ describe("WindowShell colours and transparency", () => {
     host.remove();
   });
 
-  it("calls oncolors for Default, onapplycolors and Reset", async () => {
+  it("calls oncolors for Default, onglobalcolors and Reset", async () => {
     const oncolors = vi.fn();
-    const onapplycolors = vi.fn();
-    render({ oncolors, onapplycolors, colors: { background: "#336699" } });
+    const onglobalcolors = vi.fn();
+    render({ oncolors, onglobalcolors, colors: { background: "#336699" } });
     await openPath("Appearance", "Color");
     await click("Background – Currently: #336699");
     entry("Default").click();
     await tick();
     expect(oncolors).toHaveBeenLastCalledWith({ background: undefined });
     await openPath("Appearance", "Color");
-    entry("Apply to all windows").click();
+    entry("Make these the global defaults").click();
     await tick();
-    expect(onapplycolors).toHaveBeenCalledTimes(1);
+    expect(onglobalcolors).toHaveBeenCalledTimes(1);
     await openPath("Appearance", "Color");
     entry("Reset all colours").click();
     await tick();
     expect(oncolors).toHaveBeenLastCalledWith(null);
   });
 
-  it("leaves Apply to all windows out without onapplycolors", async () => {
+  it("leaves Make these the global defaults out without onglobalcolors", async () => {
     render({ oncolors: vi.fn() });
     await openPath("Appearance", "Color");
-    expect(menuTexts()).not.toContain("Apply to all windows");
+    expect(menuTexts()).not.toContain("Make these the global defaults");
     expect(menuTexts()).toContain("Reset all colours");
   });
 
@@ -1094,7 +1094,7 @@ describe("WindowShell colours and transparency", () => {
     const ontransparency = vi.fn();
     render({ ontransparency, transparency: 25 });
     await openPath("Appearance", "Transparency");
-    expect(menuTexts().slice(-5)).toEqual(["Default", "10%", "25%", "50%", "75%"]);
+    expect(menuTexts().slice(-6)).toEqual(["Default", "Opaque", "10%", "25%", "50%", "75%"]);
     expect(entry("25%").getAttribute("aria-checked")).toBe("true");
     expect(entry("Default").getAttribute("aria-checked")).toBe("false");
     entry("75%").click();
@@ -1111,5 +1111,91 @@ describe("WindowShell colours and transparency", () => {
     void unmount(app as object);
     app = undefined;
     expect(onmenu).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("WindowShell global appearance", () => {
+  const showPicker = vi.fn();
+
+  beforeEach(() => {
+    showPicker.mockReset();
+    Object.defineProperty(HTMLInputElement.prototype, "showPicker", {
+      configurable: true,
+      value: showPicker,
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLInputElement.prototype, "showPicker");
+  });
+
+  function body(): HTMLElement {
+    const found = target.querySelector<HTMLElement>(".body");
+    if (!found) throw new Error("no body");
+    return found;
+  }
+
+  it("paints the section with the defaults where the window has no value", () => {
+    render({ defaults: { colors: { text: "#112233", border: "#445566" } } });
+    expect(section().style.getPropertyValue("--window-text")).toBe("#112233");
+    expect(section().style.getPropertyValue("--window-border")).toBe("#445566");
+  });
+
+  it("lets the window's own colour win over the default", () => {
+    render({
+      defaults: { colors: { text: "#112233", border: "#445566" } },
+      colors: { text: "#aabbcc" },
+    });
+    expect(section().style.getPropertyValue("--window-text")).toBe("#aabbcc");
+    expect(section().style.getPropertyValue("--window-border")).toBe("#445566");
+  });
+
+  it("applies the global font to the body and prefers the window's own size", () => {
+    render({ defaults: { fontFamily: "courier", fontSize: 120 } });
+    expect(body().style.getPropertyValue("font-family")).toContain("Courier New");
+    expect(body().style.getPropertyValue("font-size")).toBe("120%");
+    if (app) void unmount(app);
+    app = undefined;
+    render({ defaults: { fontFamily: "courier", fontSize: 120 }, fontSize: 80 });
+    expect(body().style.getPropertyValue("font-size")).toBe("80%");
+  });
+
+  it("fades with the global transparency, and an own 0 is solid", () => {
+    render({ defaults: { transparency: 50 } });
+    expect(section().style.getPropertyValue("--window-bg")).toBe("rgba(26, 26, 26, 0.5)");
+    if (app) void unmount(app);
+    app = undefined;
+    render({ defaults: { transparency: 50 }, transparency: 0 });
+    expect(section().style.getPropertyValue("--window-bg")).toBe("");
+    expect(section().style.getPropertyValue("--window-tabbar-fade")).toBe("");
+  });
+
+  it("steps Larger from the global size in the menu", async () => {
+    const onfont = vi.fn();
+    render({ defaults: { fontSize: 120 }, onfont });
+    await openPath("Appearance", "Font", "Size");
+    entry("Larger").click();
+    await tick();
+    expect(onfont).toHaveBeenCalledWith({ fontSize: 130 });
+  });
+
+  it("starts the colour picker on the global colour", async () => {
+    render({ oncolors: vi.fn(), defaults: { colors: { text: "#aabbcc" } } });
+    await openPath("Appearance", "Color");
+    entry("Text – Currently: Default").click();
+    await tick();
+    flushSync();
+    entry("Choose...").click();
+    expect(target.querySelector<HTMLInputElement>('input[type="color"]')?.value).toBe("#aabbcc");
+  });
+
+  it("adds Customize... last in Appearance and calls oncustomize", async () => {
+    const oncustomize = vi.fn();
+    render({ onfont: vi.fn(), oncustomize });
+    await openPath("Appearance");
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Customize..."]);
+    entry("Customize...").click();
+    await tick();
+    expect(oncustomize).toHaveBeenCalledTimes(1);
   });
 });

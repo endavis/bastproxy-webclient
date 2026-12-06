@@ -178,3 +178,28 @@ test("a font size change sends a new cols message", async ({ page }) => {
   await expect.poll(() => cols.length).toBeGreaterThan(first);
   expect(Number(cols.at(-1))).toBeLessThan(Number(cols[0]));
 });
+
+test("the Appearance dialog's Main output scope changes the output font", async ({ page }) => {
+  await open(page, { hp: 10 });
+  const log = page.getByRole("log");
+  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Appearance..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Appearance" });
+  await dialog.getByLabel("Scope").selectOption("output");
+  await expect(dialog.getByRole("group", { name: "Colours" })).toHaveCount(0);
+  await dialog.getByLabel("Font type").selectOption("courier");
+  await expect.poll(() => family(log)).toContain("Courier New");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(
+    JSON.stringify({ fontFamily: "courier" }),
+  );
+
+  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Font" }).click();
+  await page.getByRole("menuitem", { name: "Type" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: /Courier New$/ })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+});

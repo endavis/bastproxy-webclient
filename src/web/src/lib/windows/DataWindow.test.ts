@@ -560,6 +560,19 @@ describe("DataWindow colours", () => {
   });
 });
 
+describe("DataWindow global appearance", () => {
+  it("passes the defaults and oncustomize through to the shell", async () => {
+    const oncustomize = vi.fn();
+    const onmenu = vi.fn();
+    render({ defaults: { colors: { text: "#112233" } }, oncustomize, onmenu });
+    expect(section().style.getPropertyValue("--window-text")).toBe("#112233");
+    await tick();
+    const items = onmenu.mock.calls.at(-1)?.[0] as { label: string; items?: { label: string }[] }[];
+    const appearance = items.find((item) => item.label === "Appearance");
+    expect(appearance?.items?.map((item) => item.label)).toEqual(["Customize..."]);
+  });
+});
+
 type Call = (command: string, args?: string | string[] | null) => Promise<Reply>;
 
 describe("DataWindow view menu items", () => {

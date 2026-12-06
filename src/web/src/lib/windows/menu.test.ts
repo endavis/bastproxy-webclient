@@ -51,6 +51,19 @@ describe("windowMenu", () => {
     expect(inside(menu, "Appearance")).toEqual(["Font", "Color", "Transparency"]);
   });
 
+  it("puts Customize... last in the Appearance group and runs it", () => {
+    const customize = vi.fn();
+    const menu = windowMenu({ ...full, customize });
+    expect(inside(menu, "Appearance")).toEqual(["Font", "Color", "Transparency", "Customize..."]);
+    const group = menu.find((item) => item.label === "Appearance");
+    if (group === undefined || !isGroup(group)) throw new Error("no group");
+    const item = group.items.at(-1);
+    if (item === undefined || isGroup(item)) throw new Error("no item");
+    item.select();
+    expect(customize).toHaveBeenCalledTimes(1);
+    expect(inside(windowMenu({ plugin: [], customize }), "Appearance")).toEqual(["Customize..."]);
+  });
+
   it("has no Shade entry", () => {
     expect(JSON.stringify(labels(windowMenu(full)))).not.toContain("Shade");
   });

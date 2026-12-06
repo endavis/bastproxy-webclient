@@ -1143,7 +1143,7 @@ describe("App data windows", () => {
       expect(stored("test.alpha")["colors"]).toBeUndefined();
     });
 
-    it("copies the colours to every known window with Apply to all windows", async () => {
+    it("makes the colours the global defaults with Make these the global defaults", async () => {
       render(makeConnection());
       helloWith(last(), topics);
       await toggle(0);
@@ -1156,9 +1156,18 @@ describe("App data windows", () => {
         ?.click();
       await settleTwice();
       await sectionMenu("test.alpha", "Appearance", "Color");
-      await pickItem("test.alpha", "Apply to all windows");
-      expect(stored("test.beta")).toMatchObject({ open: false, colors: { border: "#123456" } });
-      expect(stored("test.alpha")).toMatchObject({ colors: { border: "#123456" } });
+      await pickItem("test.alpha", "Make these the global defaults");
+      expect(JSON.parse(localStorage.getItem("bastproxy-webclient.appearance") ?? "{}")).toEqual({
+        colors: { border: "#123456" },
+      });
+      expect(stored("test.beta")).toMatchObject({ open: false });
+      expect(stored("test.beta")["colors"]).toBeUndefined();
+      expect(stored("test.alpha")["colors"]).toBeUndefined();
+      expect(
+        target
+          .querySelector<HTMLElement>('section[data-window="test.alpha"]')
+          ?.style.getPropertyValue("--window-border"),
+      ).toBe("#123456");
     });
 
     it("saves the transparency", async () => {
@@ -1172,6 +1181,316 @@ describe("App data windows", () => {
       await pickItem("test.alpha", "Default");
       expect(stored("test.alpha")["transparency"]).toBeUndefined();
     });
+  });
+});
+
+describe("App appearance dialog", () => {
+  const topics = ["test.alpha", "test.beta"];
+  const APPEARANCE = "bastproxy-webclient.appearance";
+  const OUTPUT_FONT = "bastproxy-webclient.output-font";
+  const key = (topic: string): string => `bastproxy-webclient.window.${topic}`;
+
+  beforeEach(() => {
+    localStorage.clear();
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement): void {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 3; round += 1) {
+      await tick();
+      flushSync();
+    }
+  }
+
+  function hello(): void {
+    last().receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics,
+      view_only: false,
+    });
+  }
+
+  function menuButton(label: string): HTMLButtonElement {
+    const found = [...target.querySelectorAll<HTMLButtonElement>("nav button[aria-haspopup]")].find(
+      (node) => node.textContent.trim() === label,
+    );
+    if (!found) throw new Error(`no ${label} menu`);
+    return found;
+  }
+
+  function item(label: string, root: ParentNode = target): HTMLButtonElement {
+    const found = [...root.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === label,
+    );
+    if (!found) throw new Error(`no menu item ${label}`);
+    return found;
+  }
+
+  async function press(label: string, root: ParentNode = target): Promise<void> {
+    item(label, root).click();
+    await settle();
+  }
+
+  /** Window > Windows > topic > Enable. */
+  async function open(index: number): Promise<void> {
+    menuButton("Window").click();
+    await settle();
+    await press("Windows");
+    const list = target.querySelector('[role="menu"] [role="menu"]');
+    list?.querySelectorAll<HTMLButtonElement>(":scope > li > button")[index]?.click();
+    await settle();
+    await press("Enable");
+  }
+
+  async function viewAppearance(): Promise<void> {
+    menuButton("View").click();
+    await settle();
+    await press("Appearance...");
+  }
+
+  function section(topic: string): HTMLElement {
+    const found = target.querySelector<HTMLElement>(`section[data-window="${topic}"]`);
+    if (!found) throw new Error(`no window ${topic}`);
+    return found;
+  }
+
+  async function customize(topic: string): Promise<void> {
+    const root = section(topic);
+    root.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await settle();
+    await press("Appearance", root);
+    await press("Customize...", root);
+  }
+
+  function dialog(): HTMLDialogElement {
+    const found = target.querySelector("dialog");
+    if (!found) throw new Error("no dialog");
+    return found;
+  }
+
+  function select(label: string): HTMLSelectElement {
+    const found = [...dialog().querySelectorAll<HTMLSelectElement>("select")].find(
+      (node) => node.labels?.[0]?.textContent.trim() === label,
+    );
+    if (!found) throw new Error(`no select ${label}`);
+    return found;
+  }
+
+  async function choose(label: string, value: string): Promise<void> {
+    const node = select(label);
+    node.value = value;
+    node.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+  }
+
+  async function pickColour(part: string, value: string): Promise<void> {
+    const input = dialog().querySelector<HTMLInputElement>(`input[aria-label="${part} colour"]`);
+    if (!input) throw new Error(`no colour input ${part}`);
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+  }
+
+  async function dialogButton(text: string): Promise<void> {
+    const found = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find(
+      (node) => node.textContent.trim() === text,
+    );
+    if (!found) throw new Error(`no button ${text}`);
+    found.click();
+    await settle();
+  }
+
+  const stored = (topic: string): Record<string, unknown> =>
+    JSON.parse(localStorage.getItem(key(topic)) ?? "{}") as Record<string, unknown>;
+  const savedGlobal = (): unknown => JSON.parse(localStorage.getItem(APPEARANCE) ?? "null");
+  const prop = (topic: string, name: string): string => section(topic).style.getPropertyValue(name);
+
+  it("opens on Global from View > Appearance...", async () => {
+    render(makeConnection());
+    hello();
+    await viewAppearance();
+    expect(select("Scope").value).toBe("global");
+    expect([...select("Scope").options].map((node) => node.textContent.trim())).toEqual([
+      "Global",
+      "Main output",
+    ]);
+  });
+
+  it("paints open and later-opened windows with a global colour and keeps it", async () => {
+    render(makeConnection());
+    hello();
+    await open(0);
+    await viewAppearance();
+    await pickColour("Text", "#ffaa00");
+    expect(prop("test.alpha", "--window-text")).toBe("#ffaa00");
+    await dialogButton("OK");
+    expect(target.querySelector("dialog")).toBeNull();
+    expect(savedGlobal()).toEqual({ colors: { text: "#ffaa00" } });
+    await open(1);
+    expect(prop("test.beta", "--window-text")).toBe("#ffaa00");
+    expect(stored("test.beta")["colors"]).toBeUndefined();
+  });
+
+  it("restores the global defaults on mount", async () => {
+    localStorage.setItem(APPEARANCE, JSON.stringify({ colors: { border: "#123456" } }));
+    render(makeConnection());
+    hello();
+    await open(0);
+    expect(prop("test.alpha", "--window-border")).toBe("#123456");
+  });
+
+  it("opens on a window from its menu, listing the open windows in order", async () => {
+    render(makeConnection());
+    hello();
+    await open(0);
+    await open(1);
+    await customize("test.beta");
+    expect(select("Scope").value).toBe("window:test.beta");
+    expect([...select("Scope").options].map((node) => node.textContent.trim())).toEqual([
+      "Global",
+      "Main output",
+      "test.alpha",
+      "test.beta",
+    ]);
+  });
+
+  it("stores only the one part a window scope sets", async () => {
+    render(makeConnection());
+    hello();
+    await open(0);
+    await customize("test.alpha");
+    const box = dialog().querySelector<HTMLInputElement>(
+      'input[aria-label="Use global Text colour"]',
+    );
+    if (!box) throw new Error("no Use global");
+    box.checked = false;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(stored("test.alpha")["colors"]).toEqual({ text: "#e5e5e5" });
+    await pickColour("Text", "#00ff00");
+    expect(stored("test.alpha")["colors"]).toEqual({ text: "#00ff00" });
+  });
+
+  it("Cancel puts back the global defaults, the window and the output font", async () => {
+    localStorage.setItem(OUTPUT_FONT, JSON.stringify({ fontSize: 120 }));
+    localStorage.setItem(APPEARANCE, JSON.stringify({ colors: { text: "#111111" } }));
+    render(makeConnection());
+    hello();
+    await open(0);
+    await viewAppearance();
+    await pickColour("Text", "#ffaa00");
+    await choose("Font size", "150");
+    await choose("Scope", "output");
+    await choose("Font size", "70");
+    await choose("Scope", "window:test.alpha");
+    await choose("Font type", "courier");
+    expect(stored("test.alpha")["fontFamily"]).toBe("courier");
+    await dialogButton("Cancel");
+    expect(target.querySelector("dialog")).toBeNull();
+    expect(savedGlobal()).toEqual({ colors: { text: "#111111" } });
+    expect(JSON.parse(localStorage.getItem(OUTPUT_FONT) ?? "null")).toEqual({ fontSize: 120 });
+    expect(stored("test.alpha")["fontFamily"]).toBeUndefined();
+    expect(prop("test.alpha", "--window-text")).toBe("#111111");
+    expect(target.querySelector<HTMLElement>('[role="log"]')?.style.fontSize).toBe("120%");
+  });
+
+  it("Escape-style native close cancels too", async () => {
+    render(makeConnection());
+    hello();
+    await viewAppearance();
+    await pickColour("Text", "#ffaa00");
+    dialog().dispatchEvent(new Event("close"));
+    await settle();
+    expect(target.querySelector("dialog")).toBeNull();
+    expect(savedGlobal()).toBeNull();
+  });
+
+  it("OK keeps every change", async () => {
+    render(makeConnection());
+    hello();
+    await open(0);
+    await viewAppearance();
+    await choose("Font size", "130");
+    await choose("Scope", "window:test.alpha");
+    await choose("Transparency", "50");
+    await dialogButton("OK");
+    expect(savedGlobal()).toEqual({ fontSize: 130 });
+    expect(stored("test.alpha")["transparency"]).toBe(50);
+  });
+
+  it("Reset clears the four fields of the scope", async () => {
+    render(makeConnection());
+    hello();
+    await open(0);
+    await customize("test.alpha");
+    await choose("Font type", "sans");
+    await choose("Font size", "90");
+    await choose("Transparency", "25");
+    await pickColour("Text", "#00ff00");
+    expect(stored("test.alpha")).toMatchObject({ fontFamily: "sans", fontSize: 90 });
+    await dialogButton("Reset");
+    const after = stored("test.alpha");
+    for (const name of ["fontFamily", "fontSize", "colors", "transparency"])
+      expect(after[name]).toBeUndefined();
+    expect(after["open"]).toBe(true);
+  });
+
+  it("Main output scope changes the output font and View > Font shows it", async () => {
+    render(makeConnection());
+    hello();
+    await viewAppearance();
+    await choose("Scope", "output");
+    expect(dialog().querySelector("fieldset")).toBeNull();
+    await choose("Font type", "courier");
+    expect(target.querySelector<HTMLElement>('[role="log"]')?.style.fontFamily).toContain(
+      "Courier New",
+    );
+    expect(JSON.parse(localStorage.getItem(OUTPUT_FONT) ?? "null")).toEqual({
+      fontFamily: "courier",
+    });
+    await dialogButton("OK");
+    menuButton("View").click();
+    await settle();
+    await press("Font");
+    await press("Type");
+    expect(item("Courier New").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("returns the focus to the input when it closes", async () => {
+    render(makeConnection());
+    hello();
+    await viewAppearance();
+    await dialogButton("OK");
+    expect(document.activeElement).toBe(document.getElementById("mud-input"));
+  });
+
+  it("a window's Larger steps from the global size", async () => {
+    localStorage.setItem(APPEARANCE, JSON.stringify({ fontSize: 120 }));
+    render(makeConnection());
+    hello();
+    await open(0);
+    const root = section("test.alpha");
+    root.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await settle();
+    await press("Appearance", root);
+    await press("Font", root);
+    await press("Size", root);
+    await press("Larger", root);
+    expect(stored("test.alpha")["fontSize"]).toBe(130);
   });
 });
 
@@ -1413,6 +1732,28 @@ describe("App layouts", () => {
       });
     });
 
+    it("includes the global appearance in the saved layout", async () => {
+      localStorage.setItem(
+        "bastproxy-webclient.appearance",
+        JSON.stringify({ colors: { text: "#ffaa00" }, fontSize: 120 }),
+      );
+      localStorage.setItem(key("test.alpha"), JSON.stringify({ open: true, ...rect }));
+      render(makeConnection());
+      await fullAccess([]);
+      await openMenu();
+      await ok("web.layouts.list", list([]));
+      await choose("Layouts", "Save as...");
+      await typeName("Pretty");
+      await submitDialog();
+      expect(pending("web.layouts.save")["data"]).toEqual({
+        name: "Pretty",
+        layout: {
+          ...(layoutOf({ "test.alpha": { open: true, ...rect } }) as object),
+          appearance: { fontSize: 120, colors: { text: "#ffaa00" } },
+        },
+      });
+    });
+
     it("saves the windows under a typed name and closes the dialog", async () => {
       localStorage.setItem(key("test.alpha"), JSON.stringify({ open: true, ...rect }));
       render(makeConnection());
@@ -1500,6 +1841,58 @@ describe("App layouts", () => {
         ...rect,
       });
       expect(target.querySelector(".notice")?.textContent).toContain("Combat");
+    });
+
+    it("replaces the global appearance with the layout's, and clears it when absent", async () => {
+      localStorage.setItem("bastproxy-webclient.appearance", JSON.stringify({ fontSize: 80 }));
+      render(makeConnection());
+      await fullAccess(["Warm", "Plain"]);
+      await openMenu();
+      await ok("web.layouts.list", list(["Warm", "Plain"]));
+      await choose("Layouts", "Load", "Warm");
+      await ok("web.layouts.load", {
+        name: "Warm",
+        layout: {
+          ...(layoutOf({ "test.alpha": { open: true, ...rect } }) as object),
+          appearance: { colors: { text: "#ffaa00" } },
+        },
+        updated: 1,
+      });
+      expect(
+        target
+          .querySelector<HTMLElement>('section[data-window="test.alpha"]')
+          ?.style.getPropertyValue("--window-text"),
+      ).toBe("#ffaa00");
+      expect(JSON.parse(localStorage.getItem("bastproxy-webclient.appearance") ?? "null")).toEqual({
+        colors: { text: "#ffaa00" },
+      });
+      await openMenu();
+      await ok("web.layouts.list", list(["Warm", "Plain"]));
+      await choose("Layouts", "Load", "Plain");
+      await ok("web.layouts.load", {
+        name: "Plain",
+        layout: layoutOf({ "test.alpha": { open: true, ...rect } }),
+        updated: 1,
+      });
+      expect(localStorage.getItem("bastproxy-webclient.appearance")).toBeNull();
+      expect(
+        target
+          .querySelector<HTMLElement>('section[data-window="test.alpha"]')
+          ?.style.getPropertyValue("--window-text"),
+      ).toBe("");
+    });
+
+    it("leaves the global appearance alone when the layout cannot be read", async () => {
+      localStorage.setItem("bastproxy-webclient.appearance", JSON.stringify({ fontSize: 80 }));
+      render(makeConnection());
+      await fullAccess(["Odd"]);
+      await openMenu();
+      await ok("web.layouts.list", list(["Odd"]));
+      await choose("Layouts", "Load", "Odd");
+      await ok("web.layouts.load", { name: "Odd", layout: { version: 9 }, updated: 1 });
+      expect(JSON.parse(localStorage.getItem("bastproxy-webclient.appearance") ?? "null")).toEqual({
+        fontSize: 80,
+      });
     });
 
     it("says so when the layout cannot be read, and changes nothing", async () => {
@@ -1604,6 +1997,27 @@ describe("App layouts", () => {
       await ok("web.layouts.load", stored);
       expect(target.querySelector('section[data-window="test.alpha"]')).not.toBeNull();
       expect(savedKeys()).toEqual([key("test.alpha")]);
+    });
+
+    it("applies the appearance the default layout carries", async () => {
+      render(makeConnection());
+      helloWith();
+      await ok("web.layouts.list", list([]));
+      await ok("web.layouts.load", {
+        ...stored,
+        layout: {
+          ...(stored.layout as object),
+          appearance: { colors: { border: "#123456" } },
+        },
+      });
+      expect(JSON.parse(localStorage.getItem("bastproxy-webclient.appearance") ?? "null")).toEqual({
+        colors: { border: "#123456" },
+      });
+      expect(
+        target
+          .querySelector<HTMLElement>('section[data-window="test.alpha"]')
+          ?.style.getPropertyValue("--window-border"),
+      ).toBe("#123456");
     });
 
     it("keeps the browser's own windows when it has saved ones", async () => {
@@ -1798,7 +2212,7 @@ describe("output font", () => {
     return node;
   };
 
-  it("holds one Font group with Type and Size", async () => {
+  it("holds the Font group with Type and Size and Appearance...", async () => {
     render(makeConnection());
     last().hello();
     viewButton().click();
@@ -1807,7 +2221,7 @@ describe("output font", () => {
     const top = [...target.querySelectorAll('[role^="menuitem"]')].map((node) =>
       node.textContent.trim(),
     );
-    expect(top).toEqual(["Font"]);
+    expect(top).toEqual(["Font", "Appearance..."]);
     await click("Font");
     expect(find("Type")).toBeDefined();
     expect(find("Size")).toBeDefined();

@@ -1,4 +1,5 @@
 import { RequestError, type Connection } from "../protocol/connection";
+import { isEmptyAppearance, parseAppearance, type Appearance } from "../windows/appearance";
 import { parseWindowRecord, type WindowRecord } from "../windows/storage";
 
 /** The version of the layout payload this client writes and reads. */
@@ -38,8 +39,12 @@ function isRecord(value: unknown): value is Json {
 }
 
 /** The payload the proxy stores for the windows. */
-export function encodeLayout(windows: LayoutWindows): Json {
-  return { version: LAYOUT_VERSION, windows };
+export function encodeLayout(windows: LayoutWindows, appearance: Appearance = {}): Json {
+  return {
+    version: LAYOUT_VERSION,
+    windows,
+    ...(isEmptyAppearance(appearance) ? {} : { appearance }),
+  };
 }
 
 /**
@@ -82,6 +87,8 @@ export async function listLayouts(connection: Requester): Promise<LayoutList> {
 export interface LoadedLayout {
   name: string | null;
   windows: LayoutWindows | null;
+  /** The global defaults the layout carries; absent when it has none or has no windows. */
+  appearance?: Appearance;
 }
 
 /** Load a layout by name, or the default one when no name is given. */
@@ -90,9 +97,12 @@ export async function loadLayout(connection: Requester, name?: string): Promise<
   if (!isRecord(data)) throw badAnswer(`${PREFIX}load`);
   const loaded = data["name"];
   const raw = data["layout"];
+  const windows = raw === null || raw === undefined ? null : decodeLayout(raw);
+  const appearance = windows !== null && isRecord(raw) ? parseAppearance(raw["appearance"]) : {};
   return {
     name: typeof loaded === "string" ? loaded : null,
-    windows: raw === null || raw === undefined ? null : decodeLayout(raw),
+    windows,
+    ...(isEmptyAppearance(appearance) ? {} : { appearance }),
   };
 }
 
@@ -101,8 +111,9 @@ export async function saveLayout(
   connection: Requester,
   name: string,
   windows: LayoutWindows,
+  appearance?: Appearance,
 ): Promise<void> {
-  await connection.request(`${PREFIX}save`, { name, layout: encodeLayout(windows) });
+  await connection.request(`${PREFIX}save`, { name, layout: encodeLayout(windows, appearance) });
 }
 
 export async function renameLayout(
