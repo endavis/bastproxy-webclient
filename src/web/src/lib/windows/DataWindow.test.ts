@@ -208,7 +208,17 @@ describe("DataWindow with hints", () => {
     menuButton()?.click();
     await tick();
     flushSync();
-    return target.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]');
+    const group = [...target.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+      (node) => node.textContent.trim() === "Auto",
+    );
+    group?.click();
+    await tick();
+    flushSync();
+    return (
+      [...target.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find(
+        (node) => node.textContent.trim() === "Auto open/hide",
+      ) ?? null
+    );
   }
 
   async function openMenu(): Promise<HTMLButtonElement> {
@@ -359,6 +369,7 @@ describe("DataWindow shading", () => {
       await tick();
       flushSync();
     };
+    await open("Appearance");
     await open("Font");
     await open("Size");
     find("Default")?.click();
@@ -366,19 +377,25 @@ describe("DataWindow shading", () => {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
     await tick();
     flushSync();
+    await open("Appearance");
     await open("Font");
     await open("Type");
     find("Default")?.click();
     expect(onfont).toHaveBeenLastCalledWith({ fontFamily: undefined });
   });
 
-  it("puts the Shade item before the Auto item in the menu", async () => {
+  it("puts Auto open/hide in the Auto group", async () => {
     render({ hints: { title: "T", open_on_change: true } });
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
     await tick();
     flushSync();
-    const items = [...target.querySelectorAll('[role^="menuitem"]')];
-    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto open/hide"]);
+    const labels = (): string[] =>
+      [...target.querySelectorAll('[role^="menuitem"]')].map((node) => node.textContent.trim());
+    expect(labels()).toEqual(["Auto"]);
+    target.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
+    await tick();
+    flushSync();
+    expect(labels()).toEqual(["Auto", "Auto open/hide"]);
   });
 });
 
@@ -494,8 +511,17 @@ describe("DataWindow with a view", () => {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
     await tick();
     flushSync();
-    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
-    items.find((node) => node.textContent.trim() === "Send to back")?.click();
+    const group = (): HTMLButtonElement[] => [
+      ...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]'),
+    ];
+    group()
+      .find((node) => node.textContent.trim() === "Layer")
+      ?.click();
+    await tick();
+    flushSync();
+    group()
+      .find((node) => node.textContent.trim() === "Send to back")
+      ?.click();
     expect(onlower).toHaveBeenCalledTimes(1);
   });
 
@@ -505,12 +531,32 @@ describe("DataWindow with a view", () => {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
     await tick();
     flushSync();
-    const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
-      (node) => node.textContent.trim() === "Auto-size",
-    );
+    const entries = (): HTMLButtonElement[] => [
+      ...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]'),
+    ];
+    entries()
+      .find((node) => node.textContent.trim() === "Auto")
+      ?.click();
+    await tick();
+    flushSync();
+    const item = entries().find((node) => node.textContent.trim() === "Auto size");
     expect(item?.getAttribute("aria-checked")).toBe("true");
     item?.click();
     expect(onautowidth).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("DataWindow colours", () => {
+  it("passes the colours, the transparency and their handlers through to the shell", async () => {
+    const oncolors = vi.fn();
+    const ontransparency = vi.fn();
+    const onmenu = vi.fn();
+    render({ colors: { text: "#abcdef" }, transparency: 25, oncolors, ontransparency, onmenu });
+    expect(section().style.getPropertyValue("--window-text")).toBe("#abcdef");
+    expect(section().style.getPropertyValue("--window-bg")).toBe("rgba(26, 26, 26, 0.75)");
+    await tick();
+    const labels = (onmenu.mock.calls.at(-1)?.[0] as { label: string }[]).map((item) => item.label);
+    expect(labels).toEqual(["Appearance"]);
   });
 });
 
@@ -560,10 +606,10 @@ describe("DataWindow view menu items", () => {
   const names = (list: HTMLButtonElement[]): string[] =>
     list.map((node) => node.textContent.trim());
 
-  it("lists the items after the built-in ones", async () => {
+  it("lists the items before the built-in groups", async () => {
     mountWindow(undefined, { hints: { title: "T", open_on_change: true }, onfont: vi.fn() });
     ready(viewWith([{ label: "Mine", command: "demo:run" }]));
-    expect(names(await items())).toEqual(["Shade", "Auto open/hide", "Font", "Mine"]);
+    expect(names(await items())).toEqual(["Mine", "Auto", "Appearance"]);
   });
 
   it("calls the command with its args when an item is chosen", async () => {
@@ -605,7 +651,7 @@ describe("DataWindow view menu items", () => {
   it("replaces the items when a new view arrives", async () => {
     mountWindow();
     ready(viewWith([{ label: "First", command: "demo:a", checked: false }]));
-    expect(names(await items())).toEqual(["Shade", "First"]);
+    expect(names(await items())).toEqual(["First"]);
     ready(
       viewWith([
         { label: "First", command: "demo:a", checked: true },
@@ -615,20 +661,20 @@ describe("DataWindow view menu items", () => {
     await tick();
     flushSync();
     const list = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
-    expect(names(list)).toEqual(["Shade", "First", "Second"]);
-    expect(list[1]?.getAttribute("aria-checked")).toBe("true");
+    expect(names(list)).toEqual(["First", "Second"]);
+    expect(list[0]?.getAttribute("aria-checked")).toBe("true");
     ready(viewWith([]));
     await tick();
     flushSync();
-    expect(names([...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')])).toEqual([
-      "Shade",
-    ]);
+    expect(names([...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')])).toEqual(
+      [],
+    );
   });
 
   it("leaves the menu as it is for a view without a menu", async () => {
     mountWindow();
     ready(viewWith(undefined));
-    expect(names(await items())).toEqual(["Shade"]);
+    expect(names(await items())).toEqual([]);
   });
 
   it("shows a view-only refusal in the status line", async () => {

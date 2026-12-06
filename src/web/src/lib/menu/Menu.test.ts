@@ -586,3 +586,35 @@ describe("Menu onopen", () => {
     }
   });
 });
+
+describe("Menu separators", () => {
+  it("renders a separator before an entry that asks for one, skipped by the keyboard", async () => {
+    const run = vi.fn();
+    if (app) void unmount(app);
+    app = mount(Menu, {
+      target,
+      props: {
+        label: "Window",
+        items: [
+          { label: "One", select: first },
+          { label: "Two", select: run, separatorBefore: true },
+        ],
+      },
+    });
+    flushSync();
+    await press(button(), "ArrowDown");
+    const separators = target.querySelectorAll('li[role="separator"]');
+    expect(separators).toHaveLength(1);
+    expect(separators[0]?.nextElementSibling?.textContent.trim()).toBe("Two");
+    expect(separators[0]?.querySelector("button")).toBeNull();
+    const list = target.querySelector('[role="menu"]');
+    if (!list) throw new Error("no menu");
+    await press(list, "ArrowDown");
+    expect(document.activeElement?.textContent.trim()).toBe("Two");
+    await press(list, "ArrowUp");
+    expect(document.activeElement?.textContent.trim()).toBe("One");
+    (separators[0] as HTMLElement).click();
+    flushSync();
+    expect(run).not.toHaveBeenCalled();
+  });
+});

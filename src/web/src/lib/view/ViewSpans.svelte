@@ -44,7 +44,7 @@
   }
   .link {
     font: inherit;
-    color: #8fb4ff;
+    color: var(--window-link, #8fb4ff);
     background: transparent;
     border: 0;
     padding: 0;

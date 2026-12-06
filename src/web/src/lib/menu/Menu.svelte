@@ -248,6 +248,9 @@
   >
     {#each entries as item, index (item.label)}
       {@const childId = `${listId}-${String(index)}`}
+      {#if item.separatorBefore}
+        <li role="separator"></li>
+      {/if}
       <li role="none">
         {#if isGroup(item)}
           <button
@@ -335,6 +338,7 @@
     margin: 0;
     padding: 0.125rem 0;
     list-style: none;
+    color: #e5e5e5;
     background: #1a1a1a;
     border: 1px solid #888;
   }
@@ -356,6 +360,10 @@
   }
   li {
     position: relative;
+  }
+  li[role="separator"] {
+    margin: 0.125rem 0;
+    border-top: 1px solid #555;
   }
   ul ul {
     left: 100%;

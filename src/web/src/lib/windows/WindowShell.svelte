@@ -1,13 +1,22 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte";
 
-  import { appendUnique, type MenuItem } from "../menu/items";
+  import type { MenuItem } from "../menu/items";
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
   import { badgeChip } from "../view/contrast";
   import { badgeText, type ViewBadgeSpan } from "../view/model";
   import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
-  import { applyFont, fontMenu, type WindowFont } from "./font";
+  import {
+    applyColors,
+    defaultColor,
+    drawnParts,
+    type ColorChange,
+    type ColorPart,
+    type Transparency,
+    type WindowColors,
+  } from "./colors";
+  import { applyFont, type WindowFont } from "./font";
   import {
     applyRect,
     clampRect,
@@ -19,14 +28,8 @@
     type Rect,
     type Viewport,
   } from "./geometry";
+  import { windowMenu } from "./menu";
   import { pickActive, type WindowTabs } from "./tabs";
-
-  interface Option {
-    label: string;
-    select: () => void;
-    checked?: boolean;
-    disabled?: boolean;
-  }
 
   let {
     title,
@@ -38,13 +41,20 @@
     fontFamily = undefined,
     fontSize = undefined,
     layer = undefined,
-    options = [],
+    autoOpen = true,
+    colors = undefined,
+    transparency = undefined,
     trailing = [],
     badge = [],
     onmove,
     onshade = () => undefined,
     onfont = undefined,
     onautowidth = undefined,
+    onautoopen = undefined,
+    oncolors = undefined,
+    onapplycolors = undefined,
+    ontransparency = undefined,
+    onmenu = undefined,
     onraise = undefined,
     onlower = undefined,
     ontab = () => undefined,
@@ -65,9 +75,13 @@
     fontSize?: number | undefined;
     /** The stacking position; absent for the stylesheet's order. */
     layer?: number | undefined;
-    /** Menu items after the shell's own Shade item. */
-    options?: readonly Option[];
-    /** Menu items after every built-in one; an item whose label is already in the menu is dropped. */
+    /** Whether the window opens when its topic changes. */
+    autoOpen?: boolean;
+    /** The colours chosen for the window's parts; absent for the stylesheet's. */
+    colors?: WindowColors | undefined;
+    /** How much of the background shows through, in percent; absent when opaque. */
+    transparency?: Transparency | undefined;
+    /** The plugin's own menu items, listed before the built-in groups; one whose label is a built-in group is dropped. */
     trailing?: readonly MenuItem[];
     /** Spans shown in the title bar after the title; part of the window's accessible name. */
     badge?: readonly ViewBadgeSpan[];
@@ -81,6 +95,16 @@
     onraise?: (() => void) | undefined;
     /** Called to send the window to the back; without it there is no such menu item. */
     onlower?: (() => void) | undefined;
+    /** Called to turn auto open/hide on or off; without it the menu has no such item. */
+    onautoopen?: (() => void) | undefined;
+    /** Called with the colours the user changed (`null` to clear them all); without it there is no Color item. */
+    oncolors?: ((change: ColorChange | null) => void) | undefined;
+    /** Called to copy this window's colours to every window; without it there is no such item. */
+    onapplycolors?: (() => void) | undefined;
+    /** Called with the chosen transparency; without it there is no Transparency item. */
+    ontransparency?: ((value: Transparency | undefined) => void) | undefined;
+    /** Called with the window's menu items whenever they change, and with null when the window goes. */
+    onmenu?: ((items: readonly MenuItem[] | null) => void) | undefined;
     ontab?: (name: string) => void;
     onclose: () => void;
     children: Snippet<[WindowTabs]>;
@@ -125,6 +149,31 @@
 
   $effect(() => {
     if (body) applyFont(body, fontFamily, fontSize);
+  });
+
+  $effect(() => {
+    if (element) applyColors(element, colors, transparency);
+  });
+
+  // The parts the window draws, which follow what the body holds.
+  let drawn: ReadonlySet<ColorPart> = $state.raw(drawnParts(undefined, false));
+
+  function sameParts(a: ReadonlySet<ColorPart>, b: ReadonlySet<ColorPart>): boolean {
+    return a.size === b.size && [...a].every((part) => b.has(part));
+  }
+
+  $effect(() => {
+    const update = (): void => {
+      const next = drawnParts(body, tabbed);
+      if (!sameParts(next, drawn)) drawn = next;
+    };
+    update();
+    if (body === undefined) return;
+    const observer = new MutationObserver(update);
+    observer.observe(body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+    };
   });
 
   // Size the width and height to the body's content. Measuring touches the DOM, so what it reads that is
@@ -278,54 +327,135 @@
     focusInput();
   }
 
-  const builtin = $derived([
-    {
-      label: shaded ? "Restore" : "Shade",
-      select: () => {
-        void toggleShade();
-      },
-    },
-    ...(onraise === undefined
-      ? []
-      : [
-          {
-            label: "Bring to front",
-            select: () => {
+  async function toggleAutoOpen(): Promise<void> {
+    onautoopen?.();
+    await tick();
+    focusInput();
+  }
+
+  async function changeColors(change: ColorChange | null): Promise<void> {
+    oncolors?.(change);
+    await tick();
+    focusInput();
+  }
+
+  async function applyColorsToAll(): Promise<void> {
+    onapplycolors?.();
+    await tick();
+    focusInput();
+  }
+
+  async function chooseTransparency(value: Transparency | undefined): Promise<void> {
+    ontransparency?.(value);
+    await tick();
+    focusInput();
+  }
+
+  // The colour picker is one hidden input per window; the part it is picking for is kept here.
+  let picker: HTMLInputElement | undefined = $state();
+  let picking: ColorPart | null = null;
+
+  // Runs from the click on a menu item and opens the picker at once: a browser refuses a picker
+  // that is not opened in the click's own turn.
+  function chooseColor(part: ColorPart): void {
+    if (picker === undefined) return;
+    picking = part;
+    picker.value = colors?.[part] ?? defaultColor(part);
+    try {
+      picker.showPicker();
+    } catch {
+      picker.click();
+    }
+  }
+
+  function onpicked(): void {
+    if (picker === undefined || picking === null) return;
+    void changeColors({ [picking]: picker.value });
+  }
+
+  const items = $derived(
+    windowMenu({
+      plugin: trailing,
+      front:
+        onraise === undefined
+          ? undefined
+          : () => {
               void reorder(onraise);
             },
-          },
-        ]),
-    ...(onlower === undefined
-      ? []
-      : [
-          {
-            label: "Send to back",
-            select: () => {
+      back:
+        onlower === undefined
+          ? undefined
+          : () => {
               void reorder(onlower);
             },
-          },
-        ]),
-    ...options,
-    ...(onautowidth === undefined
-      ? []
-      : [
-          {
-            label: "Auto-size",
-            checked: autoWidth,
-            select: () => {
-              void toggleAutoWidth();
+      autoOpen:
+        onautoopen === undefined
+          ? undefined
+          : {
+              on: autoOpen,
+              toggle: () => {
+                void toggleAutoOpen();
+              },
             },
-          },
-        ]),
-    ...(onfont === undefined
-      ? []
-      : [
-          fontMenu({ fontFamily, fontSize }, (change) => {
-            void chooseFont(change);
-          }),
-        ]),
-  ]);
-  const items = $derived(appendUnique(builtin, trailing));
+      autoSize:
+        onautowidth === undefined
+          ? undefined
+          : {
+              on: autoWidth,
+              toggle: () => {
+                void toggleAutoWidth();
+              },
+            },
+      font:
+        onfont === undefined
+          ? undefined
+          : {
+              value: { fontFamily, fontSize },
+              change: (change) => {
+                void chooseFont(change);
+              },
+            },
+      color:
+        oncolors === undefined
+          ? undefined
+          : {
+              colors: colors ?? {},
+              drawn,
+              handlers: {
+                choose: chooseColor,
+                clear: (part) => {
+                  void changeColors({ [part]: undefined });
+                },
+                applyAll:
+                  onapplycolors === undefined
+                    ? undefined
+                    : () => {
+                        void applyColorsToAll();
+                      },
+                reset: () => {
+                  void changeColors(null);
+                },
+              },
+            },
+      transparency:
+        ontransparency === undefined
+          ? undefined
+          : {
+              value: transparency,
+              change: (value) => {
+                void chooseTransparency(value);
+              },
+            },
+    }),
+  );
+
+  $effect(() => {
+    const list = items;
+    untrack(() => onmenu?.(list));
+    return () => {
+      untrack(() => onmenu?.(null));
+    };
+  });
 
   function choose(tab: string): void {
     saved = tab;
@@ -417,6 +547,14 @@
     {/if}
     <span class="buttons">
       <Menu label="M ▾" title="Menu" name="M: Menu for {title}" align="end" {items} />
+      <input
+        bind:this={picker}
+        class="picker"
+        type="color"
+        tabindex="-1"
+        aria-label="Colour for {title}"
+        onchange={onpicked}
+      />
       <button
         type="button"
         aria-label="{shaded ? 'Restore' : 'Shade'} {title}"
@@ -485,19 +623,23 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    color: #e5e5e5;
-    background: #1a1a1a;
-    border: 1px solid #888;
+    color: var(--window-text, #e5e5e5);
+    background: var(--window-bg, #1a1a1a);
+    border: 1px solid var(--window-border, #888);
   }
   .title {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0.125rem 0.25rem 0.125rem 0.5rem;
-    background: #1e2433;
+    background: var(--window-title-bg, #1e2433);
     cursor: move;
     touch-action: none;
     user-select: none;
+  }
+  .name,
+  .badge {
+    color: var(--window-title-text, inherit);
   }
   .name {
     overflow: hidden;
@@ -519,23 +661,41 @@
     line-height: 1.25;
   }
   .buttons {
+    position: relative;
     flex: none;
     display: flex;
     gap: 0.25rem;
   }
+  .buttons :global(.menu > button) {
+    color: var(--window-buttons, var(--window-title-text, inherit));
+  }
   .title button {
     font: inherit;
-    color: inherit;
+    color: var(--window-buttons, var(--window-title-text, inherit));
     background: transparent;
-    border: 1px solid #888;
+    border: 1px solid var(--window-buttons, #888);
     cursor: pointer;
+  }
+  /* Visually hidden but rendered, so the browser opens its colour picker next to the menu button. */
+  .picker {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
   }
   .tabs {
     display: flex;
     gap: 0.125rem;
     padding: 0 0.25rem;
     overflow-x: auto;
-    background: #161b27;
+    color: var(--window-tabs-text, inherit);
+    background: var(--window-tabs-bg, var(--window-tabbar-fade, #161b27));
     border-bottom: 1px solid #3a4560;
   }
   .tabs button {
@@ -548,7 +708,7 @@
     cursor: pointer;
   }
   .tabs button[aria-selected="true"] {
-    border-bottom-color: #8fb4ff;
+    border-bottom-color: var(--window-tabs-text, #8fb4ff);
   }
   .body {
     font-family: var(--font-content);

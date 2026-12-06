@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { hello, output, snapshot } from "./socket";
+import { toggleWindow } from "./windowMenu";
 
 async function start(page: Page): Promise<void> {
   await page.routeWebSocket(/\/ws$/, (ws) => {
@@ -16,8 +17,7 @@ async function start(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByRole("log")).toContainText("first line of output");
   await expect(page.getByLabel("Command")).toBeFocused();
-  await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "test.alpha" }).click();
+  await toggleWindow(page, "test.alpha");
   await expect(page.getByRole("region", { name: "test.alpha" })).toContainText("hp");
 }
 

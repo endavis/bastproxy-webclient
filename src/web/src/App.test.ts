@@ -360,20 +360,47 @@ describe("App data windows", () => {
     return found;
   }
 
-  async function items(): Promise<HTMLButtonElement[]> {
-    windowButton().click();
-    await tick();
-    flushSync();
+  function entries(): HTMLButtonElement[] {
     return [
       ...target.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]'),
     ];
   }
 
+  function entry(label: string): HTMLButtonElement {
+    const found = entries().find((node) => node.textContent.trim() === label);
+    if (!found) throw new Error(`no menu entry ${label}`);
+    return found;
+  }
+
+  async function press(label: string): Promise<void> {
+    entry(label).click();
+    await tick();
+    flushSync();
+  }
+
+  /** The top level of the Window menu, opened. */
+  async function items(): Promise<HTMLButtonElement[]> {
+    windowButton().click();
+    await tick();
+    flushSync();
+    return entries();
+  }
+
+  /** The topic entries of Window > Windows, opened. */
+  async function topicEntries(): Promise<HTMLButtonElement[]> {
+    await items();
+    await press("Windows");
+    const list = target.querySelector('[role="menu"] [role="menu"]');
+    return [...(list?.querySelectorAll<HTMLButtonElement>(":scope > li > button") ?? [])];
+  }
+
+  /** Window > Windows > topic > Enable. */
   async function toggle(index: number): Promise<void> {
-    const list = await items();
+    const list = await topicEntries();
     list[index]?.click();
     await tick();
     flushSync();
+    await press("Enable");
   }
 
   function sentOf(type: string): Record<string, unknown>[] {
@@ -392,27 +419,40 @@ describe("App data windows", () => {
     );
     expect(labels).toEqual(["Window", "View", "Help"]);
     const list = await items();
-    expect(list.map((node) => node.textContent.trim())).toEqual(["No topics"]);
-    expect(list[0]?.getAttribute("aria-disabled")).toBe("true");
+    expect(list.map((node) => node.textContent.trim())).toEqual(["Windows"]);
+    await press("Windows");
+    expect(entries().map((node) => node.textContent.trim())).toEqual(["Windows", "No topics"]);
+    expect(entry("No topics").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("lists the announced topics, opens a window with a subscribe and closes it with an unsubscribe", async () => {
     render(makeConnection());
     helloWith(last(), topics);
-    const list = await items();
+    const list = await topicEntries();
     expect(list.map((node) => node.textContent.trim())).toEqual(topics);
     list[0]?.click();
     await tick();
     flushSync();
+    expect(entries().map((node) => node.textContent.trim())).toEqual([
+      "Windows",
+      "test.alpha",
+      "Enable",
+      "Options",
+      "test.beta",
+    ]);
+    expect(entry("Options").getAttribute("aria-disabled")).toBe("true");
+    await press("Enable");
     expect(sentOf("subscribe")).toEqual([{ v: 1, type: "subscribe", topic: "test.alpha" }]);
     expect(target.querySelector("section")?.getAttribute("aria-label")).toBe("test.alpha");
     last().receive({ type: "snapshot", topic: "test.alpha", data: { hp: 5 } });
     expect(target.querySelector("section")?.textContent).toContain("hp");
-    const reopened = await items();
-    expect(reopened[0]?.getAttribute("aria-checked")).toBe("true");
+    const reopened = await topicEntries();
     reopened[0]?.click();
     await tick();
     flushSync();
+    expect(entry("Enable").getAttribute("aria-checked")).toBe("true");
+    expect(entry("Options").getAttribute("aria-disabled")).toBeNull();
+    await press("Enable");
     expect(sentOf("unsubscribe")).toEqual([{ v: 1, type: "unsubscribe", topic: "test.alpha" }]);
     expect(target.querySelector("section")).toBeNull();
   });
@@ -517,7 +557,7 @@ describe("App data windows", () => {
     it("labels the Window menu item with the hinted title", async () => {
       render(makeConnection());
       helloWith(last(), list, quest);
-      expect((await items()).map((node) => node.textContent.trim())).toEqual([
+      expect((await topicEntries()).map((node) => node.textContent.trim())).toEqual([
         "Test quest",
         "test.plain",
       ]);
@@ -570,7 +610,15 @@ describe("App data windows", () => {
       target.querySelector<HTMLButtonElement>("section button[aria-haspopup]")?.click();
       await tick();
       flushSync();
-      const item = target.querySelector<HTMLButtonElement>("section [role='menuitemcheckbox']");
+      const group = [
+        ...target.querySelectorAll<HTMLButtonElement>("section [role='menuitem']"),
+      ].find((node) => node.textContent.trim() === "Auto");
+      group?.click();
+      await tick();
+      flushSync();
+      const item = [
+        ...target.querySelectorAll<HTMLButtonElement>("section [role='menuitemcheckbox']"),
+      ].find((node) => node.textContent.trim() === "Auto open/hide");
       if (!item) throw new Error("no Auto item");
       return item;
     }
@@ -906,9 +954,15 @@ describe("App data windows", () => {
       await tick();
       await tick();
       flushSync();
-      const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
-        (node) => node.textContent.trim() === "Send to back",
-      );
+      const labelled = (label: string): HTMLButtonElement | undefined =>
+        [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+          (node) => node.textContent.trim() === label,
+        );
+      labelled("Layer")?.click();
+      await tick();
+      await tick();
+      flushSync();
+      const item = labelled("Send to back");
       item?.click();
       await tick();
       flushSync();
@@ -928,15 +982,195 @@ describe("App data windows", () => {
       await tick();
       await tick();
       flushSync();
-      const item = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
-        (node) => node.textContent.trim() === "Auto-size",
-      );
+      const labelled = (label: string): HTMLButtonElement | undefined =>
+        [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+          (node) => node.textContent.trim() === label,
+        );
+      labelled("Auto")?.click();
+      await tick();
+      flushSync();
+      const item = labelled("Auto size");
       item?.click();
       await tick();
       flushSync();
       expect(JSON.parse(localStorage.getItem(key("test.alpha")) ?? "{}")).toMatchObject({
         autoWidth: true,
       });
+    });
+  });
+
+  describe("window menu and appearance", () => {
+    const zOf = (topic: string): string =>
+      target.querySelector<HTMLElement>(`section[data-window="${topic}"]`)?.style.zIndex ?? "";
+
+    function deepestLabels(): string[] {
+      const lists = target.querySelectorAll('[role="menu"]');
+      const last = lists[lists.length - 1];
+      return [...(last?.querySelectorAll(":scope > li > button") ?? [])].map((node) =>
+        node.textContent.trim(),
+      );
+    }
+
+    async function settleTwice(): Promise<void> {
+      await tick();
+      await tick();
+      flushSync();
+    }
+
+    /** Open a window's own menu and then each group in `path`. */
+    async function sectionMenu(topic: string, ...path: string[]): Promise<void> {
+      const root = `section[data-window="${topic}"]`;
+      target.querySelector<HTMLButtonElement>(`${root} button[aria-haspopup]`)?.click();
+      await settleTwice();
+      for (const label of path) {
+        const node = [
+          ...target.querySelectorAll<HTMLButtonElement>(`${root} [role^="menuitem"]`),
+        ].find((item) => item.textContent.trim() === label);
+        if (!node) throw new Error(`no menu entry ${label}`);
+        node.click();
+        await settleTwice();
+      }
+    }
+
+    async function pickItem(topic: string, label: string): Promise<void> {
+      const node = [
+        ...target.querySelectorAll<HTMLButtonElement>(
+          `section[data-window="${topic}"] [role^="menuitem"]`,
+        ),
+      ].find((item) => item.textContent.trim() === label);
+      if (!node) throw new Error(`no menu entry ${label}`);
+      node.click();
+      await settleTwice();
+    }
+
+    function stored(topic: string): Record<string, unknown> {
+      return JSON.parse(localStorage.getItem(key(topic)) ?? "{}") as Record<string, unknown>;
+    }
+
+    const showPicker = vi.fn();
+
+    beforeEach(() => {
+      showPicker.mockReset();
+      Object.defineProperty(HTMLInputElement.prototype, "showPicker", {
+        configurable: true,
+        value: showPicker,
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLInputElement.prototype, "showPicker");
+    });
+
+    async function pickColour(topic: string, part: string, value: string): Promise<void> {
+      await sectionMenu(topic, "Appearance", "Color", part);
+      await pickItem(topic, "Choose...");
+      const input = target.querySelector<HTMLInputElement>(
+        `section[data-window="${topic}"] input[type="color"]`,
+      );
+      if (!input) throw new Error("no colour input");
+      input.value = value;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await settleTwice();
+    }
+
+    it("disables Options for a closed window and lists the window's own menu for an open one", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      const closed = await topicEntries();
+      closed[0]?.click();
+      await tick();
+      flushSync();
+      expect(entry("Options").getAttribute("aria-disabled")).toBe("true");
+      await press("Enable");
+      const own = ["Layer", "Auto", "Appearance"];
+      const topEntries = await topicEntries();
+      topEntries[0]?.click();
+      await tick();
+      flushSync();
+      expect(entry("Options").getAttribute("aria-disabled")).toBeNull();
+      await press("Options");
+      await tick();
+      flushSync();
+      expect(deepestLabels()).toEqual(own);
+      windowButton().click();
+      await sectionMenu("test.alpha");
+      expect(deepestLabels()).toEqual(own);
+    });
+
+    it("runs a window's own item from Options: Layer, Send to back", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await toggle(1);
+      const list = await topicEntries();
+      list[1]?.click();
+      await settleTwice();
+      await press("Options");
+      await settleTwice();
+      await press("Layer");
+      await settleTwice();
+      await press("Send to back");
+      await settleTwice();
+      expect(zOf("test.beta")).toBe("1");
+      expect(stored("test.beta")).toMatchObject({ layer: 1 });
+    });
+
+    it("saves a chosen colour for the window and paints it", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await pickColour("test.alpha", "Background – Currently: Default", "#336699");
+      expect(stored("test.alpha")).toMatchObject({ colors: { background: "#336699" } });
+      expect(
+        target
+          .querySelector<HTMLElement>('section[data-window="test.alpha"]')
+          ?.style.getPropertyValue("--window-bg"),
+      ).toBe("#336699");
+    });
+
+    it("clears a part with Default and every part with Reset all colours", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await pickColour("test.alpha", "Background – Currently: Default", "#336699");
+      await pickColour("test.alpha", "Text – Currently: Default", "#ffeeaa");
+      expect(stored("test.alpha")["colors"]).toEqual({ background: "#336699", text: "#ffeeaa" });
+      await sectionMenu("test.alpha", "Appearance", "Color", "Background – Currently: #336699");
+      await pickItem("test.alpha", "Default");
+      expect(stored("test.alpha")["colors"]).toEqual({ text: "#ffeeaa" });
+      await sectionMenu("test.alpha", "Appearance", "Color");
+      await pickItem("test.alpha", "Reset all colours");
+      expect(stored("test.alpha")["colors"]).toBeUndefined();
+    });
+
+    it("copies the colours to every known window with Apply to all windows", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await toggle(1);
+      await pickColour("test.alpha", "Border – Currently: Default", "#123456");
+      target
+        .querySelector<HTMLButtonElement>(
+          'section[data-window="test.beta"] button[aria-label^="Close"]',
+        )
+        ?.click();
+      await settleTwice();
+      await sectionMenu("test.alpha", "Appearance", "Color");
+      await pickItem("test.alpha", "Apply to all windows");
+      expect(stored("test.beta")).toMatchObject({ open: false, colors: { border: "#123456" } });
+      expect(stored("test.alpha")).toMatchObject({ colors: { border: "#123456" } });
+    });
+
+    it("saves the transparency", async () => {
+      render(makeConnection());
+      helloWith(last(), topics);
+      await toggle(0);
+      await sectionMenu("test.alpha", "Appearance", "Transparency");
+      await pickItem("test.alpha", "50%");
+      expect(stored("test.alpha")).toMatchObject({ transparency: 50 });
+      await sectionMenu("test.alpha", "Appearance", "Transparency");
+      await pickItem("test.alpha", "Default");
+      expect(stored("test.alpha")["transparency"]).toBeUndefined();
     });
   });
 });
@@ -1094,7 +1328,7 @@ describe("App layouts", () => {
       expect(requests("web.layouts.list")).toHaveLength(1);
       expect(requests("web.layouts.save")).toHaveLength(0);
       await openMenu();
-      expect(labelsOfMenu()).toEqual(topics);
+      expect(labelsOfMenu()).toEqual(["Windows"]);
     });
 
     it("shows every entry for full access", async () => {
@@ -1102,9 +1336,9 @@ describe("App layouts", () => {
       await fullAccess(["Combat"]);
       await openMenu();
       await ok("web.layouts.list", list(["Combat"]));
-      expect(labelsOfMenu()).toEqual([...topics, "Layouts"]);
+      expect(labelsOfMenu()).toEqual(["Windows", "Layouts"]);
       await choose("Layouts");
-      expect(labelsOfMenu().slice(2)).toEqual([
+      expect(labelsOfMenu().slice(1)).toEqual([
         "Layouts",
         "Load",
         "Save as...",
@@ -1123,7 +1357,7 @@ describe("App layouts", () => {
       expect(requests("web.layouts.save")).toHaveLength(0);
       await openMenu();
       await choose("Layouts");
-      expect(labelsOfMenu().slice(3)).toEqual(["Load"]);
+      expect(labelsOfMenu().slice(2)).toEqual(["Load"]);
     });
 
     it("keeps Layouts hidden when the plugin is missing", async () => {
@@ -1131,7 +1365,7 @@ describe("App layouts", () => {
       helloWith();
       await refuse("web.layouts.list", "unknown_request");
       await openMenu();
-      expect(labelsOfMenu()).toEqual(topics);
+      expect(labelsOfMenu()).toEqual(["Windows"]);
       expect(requests("web.layouts.list")).toHaveLength(1);
       expect(requests("web.layouts.save")).toHaveLength(0);
       expect(requests("web.layouts.load")).toHaveLength(0);
@@ -1143,7 +1377,7 @@ describe("App layouts", () => {
       vi.advanceTimersByTime(31000);
       await settle();
       await openMenu();
-      expect(labelsOfMenu()).toEqual(topics);
+      expect(labelsOfMenu()).toEqual(["Windows"]);
     });
 
     it("hides Layouts again when the connection drops and asks again after the hello", async () => {
@@ -1152,7 +1386,7 @@ describe("App layouts", () => {
       last().serverClose(1006);
       await settle();
       await openMenu();
-      expect(labelsOfMenu()).toEqual(topics);
+      expect(labelsOfMenu()).toEqual(["Windows"]);
       windowButton().click();
       await settle();
       vi.advanceTimersByTime(60000);
@@ -1163,6 +1397,22 @@ describe("App layouts", () => {
   });
 
   describe("saving", () => {
+    it("includes a window's colours and transparency in the saved layout", async () => {
+      const extras = { colors: { background: "#336699" }, transparency: 25 };
+      localStorage.setItem(key("test.alpha"), JSON.stringify({ open: true, ...rect, ...extras }));
+      render(makeConnection());
+      await fullAccess([]);
+      await openMenu();
+      await ok("web.layouts.list", list([]));
+      await choose("Layouts", "Save as...");
+      await typeName("Pretty");
+      await submitDialog();
+      expect(pending("web.layouts.save")["data"]).toEqual({
+        name: "Pretty",
+        layout: layoutOf({ "test.alpha": { open: true, ...rect, ...extras } }),
+      });
+    });
+
     it("saves the windows under a typed name and closes the dialog", async () => {
       localStorage.setItem(key("test.alpha"), JSON.stringify({ open: true, ...rect }));
       render(makeConnection());

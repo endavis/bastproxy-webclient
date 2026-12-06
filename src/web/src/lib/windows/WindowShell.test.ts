@@ -75,6 +75,33 @@ function shadeButton(): HTMLButtonElement {
   return found;
 }
 
+/** The menu entries in the open lists, in document order. */
+function menuEntries(): HTMLButtonElement[] {
+  return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+}
+
+function menuTexts(): string[] {
+  return menuEntries().map((node) => node.textContent.trim());
+}
+
+/** Open the window menu and then each group in `path`, one level at a time. */
+async function openPath(...path: string[]): Promise<void> {
+  target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+  await tick();
+  flushSync();
+  for (const label of path) {
+    entry(label).click();
+    await tick();
+    flushSync();
+  }
+}
+
+function entry(label: string): HTMLButtonElement {
+  const found = menuEntries().find((node) => node.textContent.trim() === label);
+  if (!found) throw new Error(`no menu entry ${label}`);
+  return found;
+}
+
 beforeEach(() => {
   for (const fn of [onmove, onshade, ontab, onclose]) fn.mockReset();
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
@@ -138,17 +165,11 @@ describe("WindowShell shading", () => {
     expect(onshade).toHaveBeenCalledWith(false);
   });
 
-  it("has a Shade menu item that is a plain menuitem, before the options", async () => {
-    const select = vi.fn();
-    render({ options: [{ label: "Auto", checked: true, select }] });
-    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
-    await tick();
-    flushSync();
-    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
-    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto"]);
-    expect(items[0]?.getAttribute("role")).toBe("menuitem");
-    items[0]?.click();
-    await tick();
+  it("has no Shade menu item; the title-bar button still shades", async () => {
+    render({ onfont: vi.fn() });
+    await openPath();
+    expect(menuTexts()).toEqual(["Appearance"]);
+    shadeButton().click();
     expect(onshade).toHaveBeenCalledWith(true);
   });
 
@@ -168,32 +189,32 @@ describe("WindowShell shading", () => {
     expect(body?.style.getPropertyValue("font-size")).toBe("");
   });
 
-  it("adds the font items after the options only when onfont is given", async () => {
+  it("adds the font items to Appearance only when onfont is given", async () => {
     const onfont = vi.fn();
-    render({ onfont, options: [{ label: "Auto", select: vi.fn() }] });
-    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    render({ onfont });
+    await openPath();
+    expect(menuTexts()).toEqual(["Appearance"]);
+    entry("Appearance").click();
     await tick();
     flushSync();
-    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
-    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto", "Font"]);
-    expect(items[1]?.getAttribute("role")).toBe("menuitem");
-    expect(items[2]?.getAttribute("aria-haspopup")).toBe("menu");
-    items[2]?.click();
+    expect(menuTexts()).toEqual(["Appearance", "Font"]);
+    expect(entry("Font").getAttribute("aria-haspopup")).toBe("menu");
+    entry("Font").click();
     await tick();
     flushSync();
-    const types = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].map(
-      (node) => node.textContent.trim(),
-    );
-    expect(types).toEqual(["Shade", "Auto", "Font", "Type", "Size"]);
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Type", "Size"]);
   });
 
   it("has no Font group without onfont", async () => {
-    render({ options: [{ label: "Auto", select: vi.fn() }] });
-    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
-    await tick();
-    flushSync();
-    const items = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
-    expect(items.map((node) => node.textContent.trim())).toEqual(["Shade", "Auto"]);
+    render({ oncolors: vi.fn() });
+    await openPath("Appearance");
+    expect(menuTexts()).toEqual(["Appearance", "Color"]);
+  });
+
+  it("has an empty menu without any handler", async () => {
+    render();
+    await openPath();
+    expect(menuTexts()).toEqual([]);
   });
 
   it("reports a font choice through onfont and refocuses the input", async () => {
@@ -203,34 +224,14 @@ describe("WindowShell shading", () => {
     flushSync();
     const onfont = vi.fn();
     render({ onfont });
-    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
-    await tick();
-    flushSync();
-    const find = (name: string): HTMLButtonElement | undefined =>
-      [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
-        (node) => node.textContent.trim() === name,
-      );
-    find("Font")?.click();
-    await tick();
-    flushSync();
-    find("Size")?.click();
-    await tick();
-    flushSync();
-    find("Larger")?.click();
+    await openPath("Appearance", "Font", "Size");
+    entry("Larger").click();
     await tick();
     await tick();
     expect(onfont).toHaveBeenCalledWith({ fontSize: 110 });
     expect(document.activeElement).toBe(host.querySelector("input"));
     void unmount(line);
     host.remove();
-  });
-
-  it("labels the menu item Restore when shaded", async () => {
-    render({ shaded: true });
-    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
-    await tick();
-    flushSync();
-    expect(target.querySelector('[role="menuitem"]')?.textContent.trim()).toBe("Restore");
   });
 
   it("ignores Shift+Up and Shift+Down but resizes the width with Shift+Left and Right", () => {
@@ -434,18 +435,19 @@ describe("WindowShell tabs", () => {
       const onraise = vi.fn();
       const onlower = vi.fn();
       render({ onraise, onlower });
-      const items = await menuLabels();
-      expect(items.map((node) => node.textContent.trim())).toEqual([
-        "Shade",
-        "Bring to front",
-        "Send to back",
-      ]);
-      items[2]?.click();
+      await menuLabels();
+      expect(menuTexts()).toEqual(["Layer"]);
+      entry("Layer").click();
+      await tick();
+      flushSync();
+      expect(menuTexts()).toEqual(["Layer", "Send to front", "Send to back"]);
+      entry("Send to back").click();
       await tick();
       await tick();
       expect(onlower).toHaveBeenCalledTimes(1);
       expect(document.activeElement).toBe(host.querySelector("input"));
-      (await menuLabels())[1]?.click();
+      await openPath("Layer");
+      entry("Send to front").click();
       await tick();
       expect(onraise).toHaveBeenCalled();
       void unmount(line);
@@ -455,7 +457,7 @@ describe("WindowShell tabs", () => {
     it("has neither item without handlers", async () => {
       render();
       const items = await menuLabels();
-      expect(items.map((node) => node.textContent.trim())).toEqual(["Shade"]);
+      expect(items.map((node) => node.textContent.trim())).toEqual([]);
     });
   });
 });
@@ -491,26 +493,55 @@ describe("auto width", () => {
   it("has no menu item without onautowidth", async () => {
     render();
     const labels = (await menuItems()).map((node) => node.textContent.trim());
-    expect(labels).toEqual(["Shade"]);
+    expect(labels).toEqual([]);
   });
 
-  it("puts the item after the options and before the font items, as a checkbox", async () => {
+  it("puts the item in the Auto group before Appearance, as a checkbox", async () => {
     render({
       onautowidth: vi.fn(),
+      onautoopen: vi.fn(),
+      autoOpen: true,
       onfont: vi.fn(),
       autoWidth: true,
-      options: [{ label: "Auto", select: vi.fn() }],
     });
-    const items = await menuItems();
-    const labels = items.map((node) => node.textContent.trim());
-    expect(labels.slice(0, 4)).toEqual(["Shade", "Auto", "Auto-size", "Font"]);
-    expect(items[2]?.getAttribute("role")).toBe("menuitemcheckbox");
-    expect(items[2]?.getAttribute("aria-checked")).toBe("true");
+    await menuItems();
+    expect(menuTexts()).toEqual(["Auto", "Appearance"]);
+    entry("Auto").click();
+    await tick();
+    flushSync();
+    expect(menuTexts().slice(0, 4)).toEqual(["Auto", "Auto open/hide", "Auto size", "Appearance"]);
+    expect(entry("Auto size").getAttribute("role")).toBe("menuitemcheckbox");
+    expect(entry("Auto size").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("calls onautoopen from Auto open/hide and refocuses the input", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+    flushSync();
+    const onautoopen = vi.fn();
+    render({ onautoopen, autoOpen: false });
+    await menuItems();
+    entry("Auto").click();
+    await tick();
+    flushSync();
+    expect(entry("Auto open/hide").getAttribute("aria-checked")).toBe("false");
+    entry("Auto open/hide").click();
+    await tick();
+    await tick();
+    expect(onautoopen).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(host.querySelector("input"));
+    void unmount(line);
+    host.remove();
   });
 
   it("is unchecked when off", async () => {
     render({ onautowidth: vi.fn() });
-    expect((await menuItems())[1]?.getAttribute("aria-checked")).toBe("false");
+    await menuItems();
+    entry("Auto").click();
+    await tick();
+    flushSync();
+    expect(entry("Auto size").getAttribute("aria-checked")).toBe("false");
   });
 
   it("turns on through onautowidth and refocuses the input", async () => {
@@ -520,7 +551,11 @@ describe("auto width", () => {
     flushSync();
     const onautowidth = vi.fn();
     render({ onautowidth });
-    (await menuItems())[1]?.click();
+    await menuItems();
+    entry("Auto").click();
+    await tick();
+    flushSync();
+    entry("Auto size").click();
     await tick();
     await tick();
     expect(onautowidth).toHaveBeenCalledWith(true);
@@ -845,24 +880,25 @@ describe("WindowShell trailing menu items", () => {
     );
   }
 
-  it("puts them after every built-in item, the font group included", async () => {
+  it("puts them before the built-in groups", async () => {
     render({
       onfont: vi.fn(),
-      options: [{ label: "Auto", select: vi.fn() }],
+      onautowidth: vi.fn(),
       trailing: [{ label: "Mine", select: vi.fn() }],
     });
-    expect(await labels()).toEqual(["Shade", "Auto", "Font", "Mine"]);
+    expect(await labels()).toEqual(["Mine", "Auto", "Appearance"]);
   });
 
-  it("drops a trailing item whose label a built-in item uses", async () => {
+  it("drops a trailing item whose label a built-in group uses", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     render({
+      onraise: vi.fn(),
       trailing: [
-        { label: "Shade", select: vi.fn() },
+        { label: "Layer", select: vi.fn() },
         { label: "Mine", select: vi.fn() },
       ],
     });
-    expect(await labels()).toEqual(["Shade", "Mine"]);
+    expect(await labels()).toEqual(["Mine", "Layer"]);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
@@ -875,5 +911,205 @@ describe("WindowShell trailing menu items", () => {
     expect(item?.getAttribute("aria-checked")).toBe("true");
     item?.click();
     expect(select).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("WindowShell colours and transparency", () => {
+  const showPicker = vi.fn();
+
+  beforeEach(() => {
+    showPicker.mockReset();
+    Object.defineProperty(HTMLInputElement.prototype, "showPicker", {
+      configurable: true,
+      value: showPicker,
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLInputElement.prototype, "showPicker");
+  });
+
+  function picker(): HTMLInputElement {
+    const found = target.querySelector<HTMLInputElement>('input[type="color"]');
+    if (!found) throw new Error("no colour input");
+    return found;
+  }
+
+  async function click(label: string): Promise<void> {
+    entry(label).click();
+    await tick();
+    flushSync();
+  }
+
+  function colorLabels(): string[] {
+    return menuTexts().filter((text) => text.includes("Currently"));
+  }
+
+  it("has no Color or Transparency entry without their handlers", async () => {
+    render({ onfont: vi.fn() });
+    await openPath("Appearance");
+    expect(menuTexts()).toEqual(["Appearance", "Font"]);
+  });
+
+  it("lists Color and Transparency in Appearance after Font", async () => {
+    render({ onfont: vi.fn(), oncolors: vi.fn(), ontransparency: vi.fn() });
+    await openPath("Appearance");
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Color", "Transparency"]);
+  });
+
+  it("renders the colour input, visually hidden but not display:none", () => {
+    render({ oncolors: vi.fn() });
+    expect(picker().getAttribute("aria-label")).toBe("Colour for Test");
+    expect(picker().closest(".buttons")).not.toBeNull();
+  });
+
+  it("opens the picker from Choose... in the same turn as the click", async () => {
+    render({ oncolors: vi.fn() });
+    await openPath("Appearance", "Color");
+    expect(colorLabels()[0]).toBe("Background – Currently: Default");
+    await click("Background – Currently: Default");
+    entry("Choose...").click();
+    expect(showPicker).toHaveBeenCalledTimes(1);
+    expect(picker().value).toBe("#1a1a1a");
+  });
+
+  it("starts the picker on the part's current colour", async () => {
+    render({ oncolors: vi.fn(), colors: { text: "#aabbcc" } });
+    await openPath("Appearance", "Color");
+    await click("Text – Currently: #aabbcc");
+    entry("Choose...").click();
+    expect(picker().value).toBe("#aabbcc");
+  });
+
+  it("falls back to a click when the browser has no showPicker", async () => {
+    Reflect.deleteProperty(HTMLInputElement.prototype, "showPicker");
+    render({ oncolors: vi.fn() });
+    const clicked = vi.spyOn(picker(), "click");
+    await openPath("Appearance", "Color");
+    await click("Background – Currently: Default");
+    entry("Choose...").click();
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the chosen colour for its part and returns the focus", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const line = mount(InputLine, { target: host, props: { send: () => true, viewOnly: false } });
+    flushSync();
+    const oncolors = vi.fn();
+    render({ oncolors });
+    await openPath("Appearance", "Color");
+    await click("Title bar – Currently: Default");
+    entry("Choose...").click();
+    picker().value = "#336699";
+    picker().dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    await tick();
+    expect(oncolors).toHaveBeenCalledWith({ title: "#336699" });
+    expect(document.activeElement).toBe(host.querySelector("input"));
+    void unmount(line);
+    host.remove();
+  });
+
+  it("calls oncolors for Default, onapplycolors and Reset", async () => {
+    const oncolors = vi.fn();
+    const onapplycolors = vi.fn();
+    render({ oncolors, onapplycolors, colors: { background: "#336699" } });
+    await openPath("Appearance", "Color");
+    await click("Background – Currently: #336699");
+    entry("Default").click();
+    await tick();
+    expect(oncolors).toHaveBeenLastCalledWith({ background: undefined });
+    await openPath("Appearance", "Color");
+    entry("Apply to all windows").click();
+    await tick();
+    expect(onapplycolors).toHaveBeenCalledTimes(1);
+    await openPath("Appearance", "Color");
+    entry("Reset all colours").click();
+    await tick();
+    expect(oncolors).toHaveBeenLastCalledWith(null);
+  });
+
+  it("leaves Apply to all windows out without onapplycolors", async () => {
+    render({ oncolors: vi.fn() });
+    await openPath("Appearance", "Color");
+    expect(menuTexts()).not.toContain("Apply to all windows");
+    expect(menuTexts()).toContain("Reset all colours");
+  });
+
+  it("writes the colours to the section as custom properties", () => {
+    render({ colors: { background: "#336699", title: "#ffffff", links: "#112233" } });
+    const style = section().style;
+    expect(style.getPropertyValue("--window-bg")).toBe("#336699");
+    expect(style.getPropertyValue("--window-title-bg")).toBe("#ffffff");
+    expect(style.getPropertyValue("--window-title-text")).toBe("#000000");
+    expect(style.getPropertyValue("--window-link")).toBe("#112233");
+    expect(style.getPropertyValue("--window-text")).toBe("");
+  });
+
+  it("fades only the background for a transparency", () => {
+    render({ transparency: 50 });
+    const style = section().style;
+    expect(style.getPropertyValue("--window-bg")).toBe("rgba(26, 26, 26, 0.5)");
+    expect(style.getPropertyValue("--window-text")).toBe("");
+    expect(style.getPropertyValue("--window-title-bg")).toBe("");
+  });
+
+  it("offers Tabs for a tabbed window and not Links or Table parts without them", async () => {
+    render({ oncolors: vi.fn() }, ["One", "Two"]);
+    await openPath("Appearance", "Color");
+    expect(colorLabels().map((text) => text.split(" – ")[0])).toEqual([
+      "Background",
+      "Text",
+      "Border",
+      "Title bar",
+      "Title buttons",
+      "Tabs",
+    ]);
+  });
+
+  it("adds Links, Table header and Cell borders when the body gains them", async () => {
+    render({ oncolors: vi.fn() });
+    const body = target.querySelector<HTMLElement>(".body");
+    const link = document.createElement("button");
+    link.className = "link";
+    body?.append(link, document.createElement("table"));
+    await Promise.resolve();
+    await tick();
+    flushSync();
+    await openPath("Appearance", "Color");
+    expect(colorLabels().map((text) => text.split(" – ")[0])).toEqual([
+      "Background",
+      "Text",
+      "Border",
+      "Title bar",
+      "Title buttons",
+      "Links",
+      "Table header",
+      "Cell borders",
+    ]);
+  });
+
+  it("checks the current transparency and reports a choice", async () => {
+    const ontransparency = vi.fn();
+    render({ ontransparency, transparency: 25 });
+    await openPath("Appearance", "Transparency");
+    expect(menuTexts().slice(-5)).toEqual(["Default", "10%", "25%", "50%", "75%"]);
+    expect(entry("25%").getAttribute("aria-checked")).toBe("true");
+    expect(entry("Default").getAttribute("aria-checked")).toBe("false");
+    entry("75%").click();
+    await tick();
+    expect(ontransparency).toHaveBeenCalledWith(75);
+  });
+
+  it("reports its menu through onmenu and null when it goes", async () => {
+    const onmenu = vi.fn();
+    render({ onmenu, onraise: vi.fn() });
+    await tick();
+    const first = onmenu.mock.calls.at(-1)?.[0] as { label: string }[] | null;
+    expect(first?.map((item) => item.label)).toEqual(["Layer"]);
+    void unmount(app as object);
+    app = undefined;
+    expect(onmenu).toHaveBeenLastCalledWith(null);
   });
 });

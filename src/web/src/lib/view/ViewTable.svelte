@@ -83,12 +83,14 @@
   td {
     padding: 0.125rem 0.5rem;
     text-align: left;
-    border: 1px solid #3a4560;
+    border: 1px solid var(--window-cell-border, #3a4560);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   th {
     font-weight: bold;
+    color: var(--window-th-text, inherit);
+    background: var(--window-th-bg, transparent);
   }
   .center {
     text-align: center;

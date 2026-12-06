@@ -271,7 +271,7 @@ the proxy's replay of recent output, then live output.
 | `OutputPanel.svelte`                | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom (kept by a follow-up scroll a frame later and a `ResizeObserver`), a "Jump to newest" button after the reader scrolls up, the character-grid measurement and the clickable links (see Output links below)                                                                                                                                                                                                                                                                                                                                                                                       |
 | `InputLine.svelte`                  | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `focus.ts`                          | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `../menu/Menu.svelte`               | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth                                                                                                                                                                                                                              |
+| `../menu/Menu.svelte`               | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`, with `separatorBefore` to draw a `role="separator"` line above an entry and `prependUnique` to put extra items first); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth                                                                                                        |
 | `../menu/AboutDialog.svelte`        | A native `<dialog>` opened with `showModal()`: one `<table>` (caption, `Component`/`Version`/`Link` column headers) with a row for the web client, the proxy ("not connected" without a version) and one per loaded plugin package (`packages` prop, from `state.packages`); each row's Link cell holds its repository link (`bastproxy-webclient on GitHub`, `bastproxy on GitHub`) or an https `<name> home page` link, and is empty for a package without a url; a small "dev" tag beside the web client, proxy or package version that `isDevVersion` (`lib/version.ts`) finds to be a `.dev` or `+local` build, and an x close button; Escape and a click on the backdrop close it |
 | `../windows/`                       | The data windows (see Data windows below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `StatusBar.svelte`                  | The connection status, the connection message, the login notice and, on `login-expired`, a "Log in" link (`loginHref`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -368,30 +368,34 @@ from Svelte's element types, so `vite-env.d.ts` declares it.
 
 ## Data windows
 
-The **Window** menu, before **Help**, lists `connState.topics` (the topics of the last `hello`) as
-checkable items (`menuitemcheckbox`, `aria-checked`); with no topics it shows one disabled "No topics"
-item. Checking one opens a floating `DataWindow` that calls `connection.subscribe(topic)`; unchecking it
-or the close button calls `connection.unsubscribe(topic)`, and a `topic_removed` closes it. The client
+The **Window** menu, before **Help**, has a **Windows** group that lists `connState.topics` (the topics
+of the last `hello`), one group per topic holding a checkable **Enable** (`menuitemcheckbox`,
+`aria-checked`) and **Options** (see Window menu below); with no topics **Windows** holds one disabled
+"No topics" item. Checking **Enable** opens a floating `DataWindow` that calls
+`connection.subscribe(topic)`; unchecking it or the close button calls `connection.unsubscribe(topic)`,
+and a `topic_removed` closes it. The client
 knows nothing about what a topic holds: `DataView.svelte` renders any JSON as text (an object as a
 definition list, an array of objects as a table, other arrays as a list, `null` as `null`), never with
 `{@html}`.
 
-| File (`src/lib/windows/`) | Holds                                                                                                                                                                                                                                                                                                                                                                                                    |
-| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `geometry.ts`             | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect`                                                                                                                                                                                                                         |
-| `storage.ts`              | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw; `parseWindowRecord` (an untrusted value to a `WindowRecord` or null, shared with the layouts) and `hasSavedWindows` (any `bastproxy-webclient.window.*` key exists)                                                                                                                 |
-| `windowStore.ts`          | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `raise`, `lower`, `snapshot()` (every window as a stored record) and `apply(records)` (set those windows, close the open ones that are not in them, save the changes); `toRecord` and `fromRecord` convert a state; the one place that loads and saves per-window state, which `App` uses |
-| `font.ts`                 | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont`                                                                                                                                                                                                                                     |
-| `autosize.ts`             | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size                                                                                                                                                                                              |
-| `tabs.ts`                 | `WindowTabs` (the content's side of the tab contract) and `pickActive`                                                                                                                                                                                                                                                                                                                                   |
-| `WindowShell.svelte`      | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar and the CSSOM geometry and font. Content goes in its `children` snippet, which receives a `WindowTabs`                                                                                                                                                                      |
-| `testing/`                | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests                                                                                                                                                                                                                          |
-| `DataView.svelte`         | The recursive renderer                                                                                                                                                                                                                                                                                                                                                                                   |
-| `countdown.ts`            | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS`                                                                                                                                                                       |
-| `clock.ts`                | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed                                                                                                                                                                                                                                                             |
-| `empty.ts`                | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule                                                                                                                                                                                                                                                                                               |
-| `HintedView.svelte`       | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView`                                                                                                                                                                                                                                                                                                   |
-| `DataWindow.svelte`       | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it adds the Auto item to the shell's menu, passes the view's `menu` items to it as `trailing` and its `badge` as `badge`, and renders a view with `ViewRenderer`                                                                                                                           |
+| File (`src/lib/windows/`) | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `geometry.ts`             | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect`                                                                                                                                                                                                                                                                        |
+| `storage.ts`              | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw; `parseWindowRecord` (an untrusted value to a `WindowRecord` or null, shared with the layouts) and `hasSavedWindows` (any `bastproxy-webclient.window.*` key exists)                                                                                                                                                                |
+| `windowStore.ts`          | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `patchAll` (patch and save every known topic), `raise`, `lower`, `snapshot()` (every window as a stored record) and `apply(records)` (set those windows, close the open ones that are not in them, save the changes); `toRecord` and `fromRecord` convert a state; the one place that loads and saves per-window state, which `App` uses |
+| `colors.ts`               | `COLOR_PARTS`, `parseColors` and `mergeColors` (validation), `isTransparency`, `colorMenu` (the Color group), `transparencyMenu`, `drawnParts` (which parts a window draws) and `applyColors` (the `--window-*` custom properties through the CSSOM)                                                                                                                                                                                                    |
+| `menu.ts`                 | `windowMenu(input)`: a window's whole menu as items, the plugin's items first and then the Layer, Auto and Appearance groups; `WindowShell` builds its menu with it                                                                                                                                                                                                                                                                                     |
+| `font.ts`                 | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont`                                                                                                                                                                                                                                                                                    |
+| `autosize.ts`             | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size                                                                                                                                                                                                                                             |
+| `tabs.ts`                 | `WindowTabs` (the content's side of the tab contract) and `pickActive`                                                                                                                                                                                                                                                                                                                                                                                  |
+| `WindowShell.svelte`      | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar, the hidden colour input and the CSSOM geometry, font and colours. Content goes in its `children` snippet, which receives a `WindowTabs`                                                                                                                                                                                   |
+| `testing/`                | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests                                                                                                                                                                                                                                                                         |
+| `DataView.svelte`         | The recursive renderer                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `countdown.ts`            | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS`                                                                                                                                                                                                                      |
+| `clock.ts`                | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed                                                                                                                                                                                                                                                                                                            |
+| `empty.ts`                | `isEmpty` (`null`, `undefined`, `[]`, `{}`) and `isRecord`, shared by `HintedView` and the app's hide rule                                                                                                                                                                                                                                                                                                                                              |
+| `HintedView.svelte`       | Renders data by a topic's `fields`, `countdown` and `empty` hints; other data falls back to `DataView`                                                                                                                                                                                                                                                                                                                                                  |
+| `DataWindow.svelte`       | The topic subscription and the pending, ready, unavailable and error bodies, rendered inside a `WindowShell`; it passes `autoOpen` and `onautoopen` (only for a topic with `open_on_change`) to the shell, the view's `menu` items as `trailing` and its `badge` as `badge`, and renders a view with `ViewRenderer`                                                                                                                                     |
 
 | File (`src/lib/view/`)                 | Holds                                                                                                                                                                                                                                                                                                  |
 | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -484,27 +488,32 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   otherwise the focus stays where it was.
 - **Per-window menu.** Every window's title bar has a **M ▾** button (tooltip "Menu", `aria-label`
   "M: Menu for <title>", which starts with the visible "M" so axe label-content-name-mismatch passes; list aligned to its right edge) built from `Menu.svelte` with its `name`,
-  `title` (the tooltip) and `align` props. Its first item is **Shade** (**Restore** when shaded), a plain `menuitem`. After it come
-  **Bring to front** and **Send to back** (plain items, only when the owner passes `onraise` and
-  `onlower`; see Layering), then the checkable **Auto open/hide** (`menuitemcheckbox`), only for a topic with `open_on_change`. The
-  choice is `autoOpen` in the topic's storage record, which `loadWindow` ignores when it is not a
-  boolean. After the options comes the checkable **Auto-size** (`menuitemcheckbox`, checked when on; see Auto-size), only when the owner passes `onautowidth`. After it comes the **Font** group when the owner passes `onfont` (see Per-window
-  font). After every built-in item come the view's own `menu` items (the `trailing` prop of
-  `WindowShell`; no separator, since `Menu.svelte` has none). Labels are the menu's keys, so an item
-  whose label is already in the menu is dropped with a `console.warn` (`appendUnique` in
-  `menu/items.ts`). An item with `checked` is a `menuitemcheckbox` showing the view's state; a click
+  `title` (the tooltip) and `align` props. `windowMenu` (`windows/menu.ts`) builds the list: the view's
+  own `menu` items first (the `trailing` prop of `WindowShell`), then three groups. **Layer** holds
+  **Send to front** and **Send to back** (plain items, only when the owner passes `onraise` and
+  `onlower`; see Layering). **Auto** holds the checkable **Auto open/hide** (`menuitemcheckbox`, only
+  for a topic with `open_on_change`, through the shell's `onautoopen`; the choice is `autoOpen` in the
+  topic's storage record, which `loadWindow` ignores when it is not a boolean) and the checkable
+  **Auto size** (checked when on; see Auto-size; only when the owner passes `onautowidth`).
+  **Appearance** holds **Font** (only with `onfont`; see Per-window font), **Color** (only with
+  `oncolors`; see Per-window colours) and **Transparency** (only with `ontransparency`). An entry
+  shows only when its handler is given, and a group with no entry is left out, so a window with
+  nothing to offer has an empty menu. Shade is not in the menu; the title-bar button shades.
+  Labels are the menu's keys, so a view item whose label is already one of the built-in groups
+  (Layer, Auto or Appearance) is dropped with a `console.warn` (`prependUnique` in `menu/items.ts`):
+  the built-in group wins. An item with `checked` is a `menuitemcheckbox` showing the view's state; a click
   runs its `command` and `args` through `ViewRenderer.runLink`, so it shares the link call path, the
   status line, a view-only session's refusal text and the focus return. An item without a `command`
   is disabled and runs nothing. Picking an item returns the focus to the input once the menu has closed; Escape returns it
-  to the button. Further window options are more entries in the `options` list a `WindowShell` gets.
+  to the button. Each handler in the shell is wrapped to return the focus after the change.
 - **Shading.** A **Shade** button between **Menu** and **Close** (`aria-label` "Shade <title>", "Restore
-  <title>" when shaded; `aria-expanded`, not `aria-pressed`) and the menu item fold the window to its
+  <title>" when shaded; `aria-expanded`, not `aria-pressed`) folds the window to its
   title bar. A shaded window gets the `shaded` class, which hides the tab bar, the body and the resize
   corner (the content stays mounted, so the subscription and the data go on), and `applyRect` removes
   its `height` property, so the saved `rect` keeps the full height for **Restore**. While shaded,
   the arrows still move the window and Shift with Left or Right still changes its width; Shift with
   Up or Down does nothing. Shading is saved as `shaded` and survives close, hide and reopen.
-- **Auto-size.** With **Auto-size** on, the window's width and height follow its content. `measureWidth`
+- **Auto-size.** With **Auto size** (in the **Auto** group) on, the window's width and height follow its content. `measureWidth`
   reads the body's vertical scrollbar and the section's border, sets `width: max-content` on the
   body, takes the ceiling of its bounding width, removes the property again (in a `finally`) and
   returns the sum. `measureTitleWidth` does the same for the `.title` bar (its max-content width plus the section's border), so a title is never cut and the buttons never wrap; the window uses the larger of the two widths. `fitWidth` clamps it to 160 px and the viewport, moving `x` left near the right
@@ -518,7 +527,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   while on), and when the browser window is resized. It does not measure while shaded. A manual
   resize of the width or the height (the corner, or Shift with any arrow) turns it off through
   `onautowidth(false)`, after the new rect is saved; Shift with Up or Down on a shaded window does not.
-- **Per-window font.** The window menu has one **Font** entry, a group (`aria-haspopup="menu"`)
+- **Per-window font.** **Appearance** has a **Font** entry, a group (`aria-haspopup="menu"`)
   with two submenus. **Type** lists **Default**, **Monospace**, **Courier New**, **Consolas**,
   **DejaVu Sans Mono** and **Sans-serif** (checkable `menuitemcheckbox` entries; the current family is
   checked). **Size** lists **Larger** and **Smaller** (10% steps, 50% to 200%, 100% when unset) and
@@ -528,11 +537,53 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   changed part, and the focus returns to the input. The font applies to the window's `.body` only, not
   its title bar or menu. Type **Default** keeps `--font-content`; **Sans-serif** is
   `var(--font-interface)`.
+- **Per-window colours.** **Appearance > Color** lists the parts of the window: **Background**,
+  **Text**, **Border**, **Title bar**, **Title buttons**, **Tabs**, **Links**, **Table header** and
+  **Cell borders**. Each is a group labelled "<Part> – Currently: <#rrggbb or Default>" holding
+  **Choose...** and, when a colour is set, **Default**. After the parts, behind a separator
+  (`separatorBefore`), come **Apply to all windows** (only with `onapplycolors`) and **Reset all
+  colours**. **Choose...** opens the browser's colour picker: each window renders one
+  `<input type="color">` in its title bar's buttons, visually hidden (`opacity: 0`, 1 px, not
+  `display: none`, so the picker opens beside the menu button), and **Choose...** records the part, sets
+  the input to the part's colour and calls `showPicker()` (falling back to `click()`). It must run in
+  the same turn as the click, with no `await` first, or the browser refuses to open the picker. The
+  input's `change` event calls `oncolors({ <part>: "#rrggbb" })` and returns the focus to the input
+  line; **Default** calls `oncolors({ <part>: undefined })` and **Reset all colours** calls
+  `oncolors(null)`. **Apply to all windows** copies this window's whole `colors` object, unset parts
+  included, to every window the store knows, open or closed, through `windowStore.patchAll`;
+  **Reset all colours** clears this window only.
+  `applyColors(section, colors, transparency)` paints them as `--window-*` custom properties
+  (`--window-bg`, `--window-text`, `--window-border`, `--window-title-bg`, `--window-title-text`,
+  `--window-buttons`, `--window-tabs-bg`, `--window-tabs-text`, `--window-link`, `--window-th-bg`,
+  `--window-th-text`, `--window-cell-border`). The component styles read them with today's colours as
+  fallbacks (`var(--window-bg, #1a1a1a)`), and custom properties inherit, so `ViewTable`, `ViewTabs`,
+  `ViewSpans`, `HintedView` and `DataView` pick them up inside a window and keep their colours
+  outside one. **Title bar**, **Tabs** and **Table header** each take one colour, used as the
+  background, and the text colour is `pickText(colour)` from `view/contrast.ts` (black or white,
+  whichever contrasts more), so one choice stays readable. A window offers a part only when it draws
+  it: Background, Text, Border, Title bar and Title buttons always; **Tabs** with window tabs or a
+  `[role="tablist"]` in the body, **Links** with a `.link`, **Table header** and **Cell borders** with a
+  `table`. `drawnParts` recomputes this from a `MutationObserver` on the body that is always on (the
+  auto-size observer is separate). A colour saved for a part that is not drawn is kept, just not listed.
+  Colours are saved as `colors` (an object from part id to `#rrggbb`) on the window's record;
+  `parseColors` keeps only the fixed part ids with a `#rrggbb` value (lower-cased), drops the rest and
+  stores an empty object as absent, in the window record and in a layout alike (`parseWindowRecord`).
+- **Transparency.** **Appearance > Transparency** is **Default** (opaque), **10%**, **25%**, **50%** and
+  **75%** (`menuitemcheckbox`, the current one checked). It fades the background only: the window's
+  `--window-bg` becomes `rgba(<Background colour, or #1a1a1a>, 1 - t)` (so a Background colour fades
+  from itself), and the tab bar fades the same way when it has no colour of its own. The text, the title
+  bar and the borders stay solid. It is saved as `transparency` (10, 25, 50 or 75; anything else is
+  dropped) and travels in layouts with the window.
+- **Window menu and Options.** **Window > Windows > <title> > Options** shows the same item objects as
+  that window's own M menu, so choosing one has the same effect, including the focus return and a view
+  item's call through `ViewRenderer.runLink`. `WindowShell` reports its finished list through `onmenu`
+  (and `null` when it goes); `App` keeps the lists by topic. **Options** is disabled while the window is
+  closed, since a closed window has no shell, subscription or view to build the menu from.
 - **Layering.** Each window has an optional `layer`, a positive integer saved with the rest of its
   record; a higher layer is in front. `windowStore.raise(topic)` and `lower(topic)` rank every known
   topic 1 to N (a window with no layer ranks 0, so lowest), put the topic last or first, and save
   only the topics whose layer changed; they do nothing when the topic is already the sole top or
-  bottom. Opening a window from the Window menu raises it; a window opened by an update is raised
+  bottom. **Send to front** and **Send to back** (the **Layer** group) call the same raise and lower. Opening a window from the Window menu raises it; a window opened by an update is raised
   only when it has no saved layer. A press (a capturing `pointerdown`, which does not stop the drag
   or move the focus) or a focus inside a window raises it. The windows sit in one `.windows`
   wrapper (fixed, `z-index: 5`, `pointer-events: none`, rendered only while a window is open), so
@@ -547,12 +598,12 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   name that is no longer declared falls back to the first tab (`pickActive`). A press on the tab bar
   does not start a drag. A view that is one `tabs` node declares its labels (see Views).
 - **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded`, `autoWidth`, `activeTab`,
-  `fontFamily`, `fontSize` and `layer` once set; `autoWidth` (the name is kept so saved windows keep the setting) is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
+  `fontFamily`, `fontSize`, `layer`, `colors` and `transparency` once set; `autoWidth` (the name is kept so saved windows keep the setting) is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
   field of the wrong type is dropped and the rest of the record is kept, so records saved before
-  those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
+  those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `colors` and `transparency` are validated as described under Per-window colours and Transparency. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
   open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
   Blocked or full storage only means nothing is remembered.
-- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the layer as `element.style.zIndex` in `WindowShell`, the temporary `width: max-content` and `flex: none` of auto-size in `measureWidth`, `measureTitleWidth` and `measureHeight`, and a view
+- **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the colours in `applyColors` (`--window-*` custom properties on the section), the layer as `element.style.zIndex` in `WindowShell`, the temporary `width: max-content` and `flex: none` of auto-size in `measureWidth`, `measureTitleWidth` and `measureHeight`, and a view
   column's width in `applyWidth` (an `{@attach}` on `<col>`, as `NNch`), the only places that write
   styles; view colours reuse the `colours.css` classes and alignment uses classes. The CSSOM is not blocked by a `style-src` without `'unsafe-inline'`, unlike a `style=`
   attribute or a Svelte `style:` directive. The e2e tests run under the preview's CSP and fail on a
@@ -566,7 +617,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 
 ## Layouts
 
-The Window menu has a **Layouts** entry that saves the windows under a name on the proxy and loads
+The Window menu has a **Layouts** entry (next to **Windows**) that saves the windows under a name on the proxy and loads
 them back, so a layout follows the user to every browser. The proxy side is core's `plugins.web.layouts`
 plugin, which stores the layouts and does not read them
 ([core docs](https://github.com/endavis/bastproxy/blob/main/docs/web/layouts.md)); this section is the
@@ -579,7 +630,7 @@ client.
 | `lib/layouts/LayoutDialog.svelte` | The modal dialog for Save, Rename and Delete                                                                                                                                                                      |
 
 **Payload.** A layout is `{"version":1,"windows":{"<topic>":WindowRecord}}`: the same record
-`localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer), validated by
+`localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer, colours, transparency), validated by
 `parseWindowRecord`. A record that cannot be used is left out when a layout loads; a payload of another
 version or shape is refused with a notice. The proxy limits a layout to 32768 bytes and 50 layouts, and a
 name to 64 characters. A layout holds only windows of topics the user opened or moved, since only those
@@ -615,7 +666,7 @@ Tests: `layouts.test.ts`, `menu.test.ts`, `LayoutDialog.test.ts`, the `request` 
 `connection.test.ts` and `types.test.ts`, and the "App layouts" cases in `App.test.ts`.
 `e2e/layouts.spec.ts` drives a mocked proxy (`layoutProxy` in `e2e/socket.ts`, which stores layouts
 the way the plugin does): save then load, loading closes other windows, rename, default and delete, an
-error in the dialog, the startup default and when it is skipped, view-only and a missing plugin.
+error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, and a saved layout restoring a window's colours and transparency.
 `e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
 
 ## Focus
@@ -645,7 +696,7 @@ and that no `pageerror` or console error (including a CSP violation) occurs.
 `e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on these states, with the two Layouts ones listed above added: connected with output and a
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
-a data window open, a data window with Font and Type open, a hinted data window open and an output link with its result shown.
+a data window open, a data window with Font and Type open (the window dragged left so the nested lists open beside it, since axe cannot judge text a menu covers), the Windows list with a window's Options open, Appearance with the Color list and its separator open, a window with a custom colour and a transparency, a hinted data window open and an output link with its result shown.
 `e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
@@ -654,14 +705,14 @@ sideways, that the input line sits inside the window with the status bar below i
 output panel fills the space between the header and the input line, also with the Help menu and the
 About dialog open. `e2e/menu.spec.ts` covers the URL each of Proxy pages and Data index opens, About's contents (the table, its column headers, each link in its component's row, the package rows, the dev tag and a malformed `packages` that still connects), closing it (x, Escape, backdrop) with the
 focus returning to the input, the keyboard-only flow, and the focus rules above. `e2e/socket.ts` holds the mock frame
-builders these tests share. `e2e/session.spec.ts` closes the mocked socket before any hello and answers `/data/` with 401 (the dialog, its link target, axe, focus, Escape, no further sockets) or 200 (the client keeps reconnecting and shows no dialog). `e2e/windows.spec.ts` covers opening, updating and closing a window with the
+builders these tests share, and `e2e/windowMenu.ts` the menu paths (`toggleWindow`: Window, Windows, the topic, Enable; `openWindowMenu`: a window's own menu and a path of groups). `e2e/session.spec.ts` closes the mocked socket before any hello and answers `/data/` with 401 (the dialog, its link target, axe, focus, Escape, no further sockets) or 200 (the client keeps reconnecting and shows no dialog). `e2e/windows.spec.ts` covers opening, updating and closing a window with the
 input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
 move and resize, reload persistence, blocked storage, `topic_removed` and the waiting and unavailable
 states, all asserting no page or console error. It also covers hinted windows: one that opens on an update
 with labelled fields, the input still focused and a countdown (`page.clock`), the empty text, hiding on empty data
 (and staying hidden after a reload), the focus returning to the input when the hidden window held it,
 and Auto off, set in the window menu, surviving a close and a reload. It also grows and shrinks an auto-sized window as rows come and go. It also shades a window (the body
-hides, the arrows still move it, a reload keeps it shaded, **Restore** in the menu brings it back). It also picks a font from the window menu (Font, then Type or Size: the body's computed font changes, a reload keeps it, each **Default** clears its half). It opens the Font submenu in a window dragged to the bottom-right corner of a small viewport and checks every list stays inside it, and drives the Font group with the keyboard (Enter, Space and Right open it and it stays open; Left closes it). It also raises a window on click, sends one to the back from its menu, keeps the order after a reload and checks the menu bar popups stay above the windows.
+hides, the arrows still move it, a reload keeps it shaded, the title-bar **Restore** button brings it back, and the menu has no Shade or Restore item). It also picks a font from the window menu (Appearance, Font, then Type or Size: the body's computed font changes, a reload keeps it, each **Default** clears its half). It opens the Font submenu in a window dragged to the bottom-right corner of a small viewport and checks every list stays inside it, and drives the Font group with the keyboard (Enter, Space and Right open it and it stays open; Left closes it). It also checks that **Options** is disabled for a closed window and lists the window's own menu for an open one, runs an item from it, chooses a colour (Appearance, Color, a part, **Choose...**, then a value set on the colour input) that survives a reload and clears with **Default**, copies colours with **Apply to all windows**, clears one window with **Reset all colours**, fades the background with a 50% transparency while the text colour stays, and shows **Table header** and **Cell borders** only for a window with a table. It also raises a window on click, sends one to the back from its menu (Layer), keeps the order after a reload and checks the menu bar popups stay above the windows.
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
 window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, a shaded window, and a window menu holding a view's items. `windows.spec.ts` also opens that menu from the keyboard, runs an item with Enter, shows the answer and follows a new view's checked state. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints` and `packages`), `snapshot`, `update` and `topic_removed` frames.
 

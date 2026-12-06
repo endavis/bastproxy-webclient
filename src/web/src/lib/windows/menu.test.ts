@@ -1,0 +1,95 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { isGroup, type MenuItem } from "../menu/items";
+
+import type { ColorPart } from "./colors";
+import { windowMenu, type WindowMenuInput } from "./menu";
+
+let warn: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  warn.mockRestore();
+});
+
+const noop = (): void => undefined;
+const toggle = { on: false, toggle: noop };
+
+function labels(items: readonly MenuItem[]): string[] {
+  return items.map((item) => item.label);
+}
+
+function inside(items: readonly MenuItem[], label: string): string[] {
+  const found = items.find((item) => item.label === label);
+  return found !== undefined && isGroup(found) ? labels(found.items) : [];
+}
+
+const full: WindowMenuInput = {
+  plugin: [{ label: "Mine", select: noop }],
+  front: noop,
+  back: noop,
+  autoOpen: toggle,
+  autoSize: toggle,
+  font: { value: {}, change: noop },
+  color: {
+    colors: {},
+    drawn: new Set<ColorPart>(["background"]),
+    handlers: { choose: noop, clear: noop, reset: noop },
+  },
+  transparency: { value: undefined, change: noop },
+};
+
+describe("windowMenu", () => {
+  it("is the plugin items, then Layer, Auto and Appearance", () => {
+    const menu = windowMenu(full);
+    expect(labels(menu)).toEqual(["Mine", "Layer", "Auto", "Appearance"]);
+    expect(inside(menu, "Layer")).toEqual(["Send to front", "Send to back"]);
+    expect(inside(menu, "Auto")).toEqual(["Auto open/hide", "Auto size"]);
+    expect(inside(menu, "Appearance")).toEqual(["Font", "Color", "Transparency"]);
+  });
+
+  it("has no Shade entry", () => {
+    expect(JSON.stringify(labels(windowMenu(full)))).not.toContain("Shade");
+  });
+
+  it("shows an entry only with its handler and drops empty groups", () => {
+    const menu = windowMenu({
+      plugin: [],
+      back: noop,
+      autoSize: toggle,
+      transparency: full.transparency,
+    });
+    expect(labels(menu)).toEqual(["Layer", "Auto", "Appearance"]);
+    expect(inside(menu, "Layer")).toEqual(["Send to back"]);
+    expect(inside(menu, "Auto")).toEqual(["Auto size"]);
+    expect(inside(menu, "Appearance")).toEqual(["Transparency"]);
+    expect(windowMenu({ plugin: [] })).toEqual([]);
+  });
+
+  it("passes the checked state and the toggle through", () => {
+    const flip = vi.fn();
+    const menu = windowMenu({ plugin: [], autoOpen: { on: true, toggle: flip } });
+    const group = menu[0];
+    if (group === undefined || !isGroup(group)) throw new Error("no group");
+    const item = group.items[0];
+    expect(item).toMatchObject({ label: "Auto open/hide", checked: true });
+    if (item !== undefined && !isGroup(item)) item.select();
+    expect(flip).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a plugin item that uses a built-in group's label, with a warning", () => {
+    const menu = windowMenu({
+      ...full,
+      plugin: [
+        { label: "Appearance", select: noop },
+        { label: "Mine", select: noop },
+      ],
+    });
+    expect(labels(menu)).toEqual(["Mine", "Layer", "Auto", "Appearance"]);
+    expect(menu.find((item) => item.label === "Appearance" && isGroup(item))).toBeDefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});

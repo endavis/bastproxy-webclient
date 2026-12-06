@@ -69,6 +69,8 @@
     display: flex;
     gap: 0.125rem;
     overflow-x: auto;
+    color: var(--window-tabs-text, inherit);
+    background: var(--window-tabs-bg, transparent);
     border-bottom: 1px solid #3a4560;
   }
   button {
@@ -82,6 +84,6 @@
     cursor: pointer;
   }
   button[aria-selected="true"] {
-    border-bottom-color: #8fb4ff;
+    border-bottom-color: var(--window-tabs-text, #8fb4ff);
   }
 </style>

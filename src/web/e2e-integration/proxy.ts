@@ -31,10 +31,12 @@ export async function runCommand(page: Page, command: string): Promise<void> {
   await input.press("Enter");
 }
 
-/** Open a data window from the Window menu, which lists the windows by title. */
+/** Open a data window: Window > Windows > <title> > Enable, the menu lists the windows by title. */
 export async function openWindow(page: Page, title: string): Promise<void> {
   await page.getByRole("button", { name: "Window" }).click();
-  await page.getByRole("menuitemcheckbox", { name: title, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Windows ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: `${title} ▸`, exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Enable" }).click();
 }
 
 /** Collect the page's uncaught errors and console errors. */

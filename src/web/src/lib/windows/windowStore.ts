@@ -1,5 +1,6 @@
 import { get, writable, type Readable } from "svelte/store";
 
+import type { Transparency, WindowColors } from "./colors";
 import type { Rect } from "./geometry";
 import { loadWindow, saveWindow, type WindowRecord } from "./storage";
 
@@ -14,6 +15,8 @@ export interface WindowState {
   fontFamily?: string;
   fontSize?: number;
   layer?: number;
+  colors?: WindowColors;
+  transparency?: Transparency;
 }
 
 /** The storable form of a window state. */
@@ -28,6 +31,8 @@ export function toRecord(state: WindowState): WindowRecord {
     ...(state.fontFamily === undefined ? {} : { fontFamily: state.fontFamily }),
     ...(state.fontSize === undefined ? {} : { fontSize: state.fontSize }),
     ...(state.layer === undefined ? {} : { layer: state.layer }),
+    ...(state.colors === undefined ? {} : { colors: state.colors }),
+    ...(state.transparency === undefined ? {} : { transparency: state.transparency }),
   };
 }
 
@@ -43,6 +48,8 @@ export function fromRecord(record: WindowRecord): WindowState {
     ...(record.fontFamily === undefined ? {} : { fontFamily: record.fontFamily }),
     ...(record.fontSize === undefined ? {} : { fontSize: record.fontSize }),
     ...(record.layer === undefined ? {} : { layer: record.layer }),
+    ...(record.colors === undefined ? {} : { colors: record.colors }),
+    ...(record.transparency === undefined ? {} : { transparency: record.transparency }),
   };
 }
 
@@ -53,6 +60,8 @@ export interface WindowStore extends Readable<Record<string, WindowState>> {
   set(topic: string, state: WindowState): void;
   /** Change part of a topic's state and save it; nothing happens for an unknown topic. */
   patch(topic: string, partial: Partial<WindowState>): void;
+  /** Change part of every known topic's state and save each; open or closed. */
+  patchAll(partial: Partial<WindowState>): void;
   /** Put a topic's window in front of every other; nothing happens if it already is. */
   raise(topic: string): void;
   /** Put a topic's window behind every other; nothing happens if it already is. */
@@ -115,6 +124,13 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
       const existing = get(store)[topic];
       if (existing === undefined) return;
       set(topic, { ...existing, ...partial });
+    },
+    patchAll(partial) {
+      const all = get(store);
+      const next: Record<string, WindowState> = {};
+      for (const [topic, state] of Object.entries(all)) next[topic] = { ...state, ...partial };
+      store.set(next);
+      for (const [topic, state] of Object.entries(next)) persist(topic, state);
     },
     raise(topic) {
       reorder(topic, true);
