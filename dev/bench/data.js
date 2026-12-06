@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796510395052,
+  "lastUpdate": 1796596138033,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3540,6 +3540,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.9759602963262966e-7",
             "extra": "mean: 2.155866516164411 usec\nrounds: 48059"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4c6f383f86f5f67de579c1f509438f4baa711b53",
+          "message": "feat: restructure the Window menu and each window's menu into Windows, Layouts, Layer, Auto and Appearance groups (merges PR #126, addresses #125)\n\nThe Window menu now holds a Windows submenu (one submenu per window with\nEnable and Options) and the existing Layouts submenu. A window's menu\nlists the plugin's items, then Layer, Auto and Appearance (Font, Color,\nTransparency). Shade leaves the menu; the title-bar button stays.\nOptions shows the same items as the window's own menu and is disabled\nwhile the window is closed.\n\nColor has nine parts with a picker, current value and Default, plus\nApply to all windows and Reset all colours. Transparency fades the\nwindow background only (10, 25, 50, 75 percent). Both are saved per\nwindow and in layouts.\n\nExisting tests changed only where they find items, plus the approved\nextra changes listed in the PR.\n\nAddresses #125\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-06T22:28:10Z",
+          "tree_id": "7bef0d3f1a271591ff310badb4b17d875782cfec",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/4c6f383f86f5f67de579c1f509438f4baa711b53"
+        },
+        "date": 1796596137348,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8164678.944349273,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3296368862913057e-8",
+            "extra": "mean: 122.47879026426314 nsec\nrounds: 84225"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8361402.846218819,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2177510067110332e-8",
+            "extra": "mean: 119.59715593086374 nsec\nrounds: 87635"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5018589.800678009,
+            "unit": "iter/sec",
+            "range": "stddev: 2.019838102112321e-8",
+            "extra": "mean: 199.25916237762655 nsec\nrounds: 54595"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2122525.804075195,
+            "unit": "iter/sec",
+            "range": "stddev: 7.791478238819868e-8",
+            "extra": "mean: 471.13679281543983 nsec\nrounds: 199641"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 452125.42071167304,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9886458405259296e-7",
+            "extra": "mean: 2.211775658236467 usec\nrounds: 46488"
           }
         ]
       }
