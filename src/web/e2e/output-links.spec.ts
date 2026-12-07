@@ -135,3 +135,59 @@ test("an output link shows its hint as a tooltip and a description, named by its
   await expect(bare).toHaveAttribute("title", "demo.go north");
   await expect(bare).toHaveAttribute("aria-description", "demo.go north");
 });
+
+test("a click on an output link with a menu open closes the menu and keeps typing in the input", async ({
+  page,
+}) => {
+  // Plain lines before the link push it below the menu, which opens over the top of the log.
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as Record<string, unknown>;
+      if (message["type"] === "call") ws.send(callResult(message["id"], "went north"));
+    });
+    ws.send(hello());
+    for (let i = 0; i < 12; i++) ws.send(output(`filler ${i}`, { record: `f${i}` }));
+    ws.send(linkedOutput("exits: ", "go north", link, " end", "r1"));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("go north");
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await page.getByRole("button", { name: "go north" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.keyboard.type("abc");
+  await expect(page.getByLabel("Command")).toHaveValue("abc");
+});
+
+test("a press on an output link keeps the caret in the input so typing continues", async ({
+  page,
+}) => {
+  await open(page);
+  const input = page.getByLabel("Command");
+  await input.focus();
+  await page.keyboard.type("ab");
+  const box = await page.getByRole("button", { name: "go north" }).boundingBox();
+  if (box === null) throw new Error("the link has no box");
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  // Between the press and the release the caret must still be in the input, as the user left it.
+  await expect(input).toBeFocused();
+  const caret = await input.evaluate(
+    (el: {
+      selectionStart: number | null;
+      selectionEnd: number | null;
+      ownerDocument: { getSelection(): { rangeCount: number } | null };
+    }) => ({
+      ranges: el.ownerDocument.getSelection()?.rangeCount,
+      start: el.selectionStart,
+      end: el.selectionEnd,
+    }),
+  );
+  expect(caret).toEqual({ ranges: 1, start: 2, end: 2 });
+  await page.keyboard.type("cd");
+  await page.mouse.up();
+  await expect(input).toBeFocused();
+  await page.keyboard.type("ef");
+  await expect(input).toHaveValue("abcdef");
+});

@@ -41,3 +41,51 @@ test("an output link shows the proxy's full command line as its tooltip", async 
   await expect(ann).toHaveAttribute("aria-description", "#bp.test.cookbook.greet Ann");
   expect(problems).toEqual([]);
 });
+
+test("a click on a link with a menu open closes the menu and keeps typing in the input", async ({
+  page,
+}) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  // Run it a few times so the newest link sits below the menu, which opens over the log's top.
+  for (let i = 0; i < 4; i++) await runCommand(page, "#bp.test.cookbook.links");
+  await expect(page.getByRole("log")).toContainText("Click to greet Ann");
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await page.getByRole("log").getByRole("button", { name: "Ann" }).last().click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.keyboard.type("abc");
+  await expect(page.getByLabel("Command")).toHaveValue("abc");
+  expect(problems).toEqual([]);
+});
+
+test("a click on a link keeps the caret in the input so typing continues", async ({ page }) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await runCommand(page, "#bp.test.cookbook.links");
+  const input = page.getByLabel("Command");
+  await input.focus();
+  await page.keyboard.type("ab");
+  const box = await page
+    .getByRole("log")
+    .getByRole("button", { name: "Ann" })
+    .first()
+    .boundingBox();
+  if (box === null) throw new Error("the link has no box");
+  await page.mouse.move(box.x + 3, box.y + 3);
+  await page.mouse.down();
+  // Between the press and the release the input must still have its caret.
+  const caret = await input.evaluate(
+    (el: {
+      selectionStart: number | null;
+      ownerDocument: { getSelection(): { rangeCount: number } | null };
+    }) => ({ ranges: el.ownerDocument.getSelection()?.rangeCount, start: el.selectionStart }),
+  );
+  expect(caret).toEqual({ ranges: 1, start: 2 });
+  await page.mouse.up();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("Hello, Ann!");
+  await page.keyboard.type("cd");
+  await expect(input).toHaveValue("abcd");
+  expect(problems).toEqual([]);
+});

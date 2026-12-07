@@ -466,6 +466,62 @@ describe("OutputPanel links", () => {
     expect(down({ button: 2 }).defaultPrevented).toBe(false);
   });
 
+  describe("a press on a link with a menu open", () => {
+    const press = (): void => {
+      button()?.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    };
+
+    it("blurs a focused menu item so the menu can close", () => {
+      render({ lines: [linked()] });
+      const menu = document.createElement("div");
+      menu.setAttribute("role", "menu");
+      const item = document.createElement("button");
+      item.setAttribute("role", "menuitem");
+      menu.append(item);
+      document.body.append(menu);
+      item.focus();
+      expect(document.activeElement).toBe(item);
+      press();
+      expect(document.activeElement).not.toBe(item);
+      menu.remove();
+    });
+
+    it("keeps the caret of the focused input when it clears the selection", () => {
+      render({ lines: [linked()] });
+      const input = document.createElement("input");
+      input.value = "abcd";
+      document.body.append(input);
+      input.focus();
+      input.setSelectionRange(1, 3, "backward");
+      // A browser drops the field's caret on removeAllRanges; jsdom does not, so mimic it.
+      const clear = vi.spyOn(window.getSelection() as Selection, "removeAllRanges");
+      clear.mockImplementation(() => {
+        input.setSelectionRange(4, 4);
+      });
+      press();
+      expect(clear).toHaveBeenCalled();
+      expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+        1,
+        3,
+        "backward",
+      ]);
+      clear.mockRestore();
+      input.remove();
+    });
+
+    it("leaves the input's focus alone", () => {
+      render({ lines: [linked()] });
+      const input = document.createElement("input");
+      document.body.append(input);
+      input.focus();
+      press();
+      expect(document.activeElement).toBe(input);
+      input.remove();
+    });
+  });
+
   describe("clearing the result", () => {
     const shown = async (): Promise<void> => {
       const call = vi.fn<Call>().mockResolvedValue(ok);
