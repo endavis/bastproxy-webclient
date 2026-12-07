@@ -59,3 +59,33 @@ test("a click on a link with a menu open closes the menu and keeps typing in the
   await expect(page.getByLabel("Command")).toHaveValue("abc");
   expect(problems).toEqual([]);
 });
+
+test("a click on a link keeps the caret in the input so typing continues", async ({ page }) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await runCommand(page, "#bp.test.cookbook.links");
+  const input = page.getByLabel("Command");
+  await input.focus();
+  await page.keyboard.type("ab");
+  const box = await page
+    .getByRole("log")
+    .getByRole("button", { name: "Ann" })
+    .first()
+    .boundingBox();
+  if (box === null) throw new Error("the link has no box");
+  await page.mouse.move(box.x + 3, box.y + 3);
+  await page.mouse.down();
+  // Between the press and the release the input must still have its caret.
+  const caret = await input.evaluate(
+    (el: {
+      selectionStart: number | null;
+      ownerDocument: { getSelection(): { rangeCount: number } | null };
+    }) => ({ ranges: el.ownerDocument.getSelection()?.rangeCount, start: el.selectionStart }),
+  );
+  expect(caret).toEqual({ ranges: 1, start: 2 });
+  await page.mouse.up();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("Hello, Ann!");
+  await page.keyboard.type("cd");
+  await expect(input).toHaveValue("abcd");
+  expect(problems).toEqual([]);
+});

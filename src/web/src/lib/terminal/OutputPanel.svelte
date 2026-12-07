@@ -57,7 +57,26 @@
   function onlinkdown(event: MouseEvent): void {
     if (event.button !== 0) return;
     event.preventDefault();
+    // Clearing the page selection also drops the caret of a focused text control, after which
+    // typing inserts nothing; put the caret back where it was.
+    const field = document.activeElement;
+    const caret =
+      (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+      field.selectionStart !== null &&
+      field.selectionEnd !== null
+        ? {
+            start: field.selectionStart,
+            end: field.selectionEnd,
+            direction: field.selectionDirection,
+          }
+        : null;
     window.getSelection()?.removeAllRanges();
+    if (
+      caret !== null &&
+      (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)
+    ) {
+      field.setSelectionRange(caret.start, caret.end, caret.direction ?? undefined);
+    }
     // preventDefault keeps focus where it was; an open menu closes on focusout, so let go of it.
     const active = document.activeElement;
     if (

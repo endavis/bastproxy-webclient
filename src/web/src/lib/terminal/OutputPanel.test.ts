@@ -488,6 +488,29 @@ describe("OutputPanel links", () => {
       menu.remove();
     });
 
+    it("keeps the caret of the focused input when it clears the selection", () => {
+      render({ lines: [linked()] });
+      const input = document.createElement("input");
+      input.value = "abcd";
+      document.body.append(input);
+      input.focus();
+      input.setSelectionRange(1, 3, "backward");
+      // A browser drops the field's caret on removeAllRanges; jsdom does not, so mimic it.
+      const clear = vi.spyOn(window.getSelection() as Selection, "removeAllRanges");
+      clear.mockImplementation(() => {
+        input.setSelectionRange(4, 4);
+      });
+      press();
+      expect(clear).toHaveBeenCalled();
+      expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([
+        1,
+        3,
+        "backward",
+      ]);
+      clear.mockRestore();
+      input.remove();
+    });
+
     it("leaves the input's focus alone", () => {
       render({ lines: [linked()] });
       const input = document.createElement("input");
