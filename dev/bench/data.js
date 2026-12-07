@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796635886044,
+  "lastUpdate": 1796648467869,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3658,6 +3658,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.542781163388458e-7",
             "extra": "mean: 2.1974662088152206 usec\nrounds: 47104"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4f8fedbcc15a7d6271ce0e5547ac596819b04466",
+          "message": "fix: keep typing in the input bar after clicking a link in the main output (merges PR #135, addresses #134)\n\n* fix: close an open menu when a link in the main output is clicked so typing returns to the input\n\nAn output link calls preventDefault on mousedown so focus stays put. With a menu open the\nfocus sat on a menu item, so the menu never got its focusout and stayed open. focusInput()\nthen returned early because a [role=\"menu\"] was in the document, and typed keys went to the\nmenu item. The link now blurs a focused menu item or expanded menu button on mousedown, so\nthe menu closes and the input takes the focus.\n\nAddresses #134\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* fix: keep the input's caret when a link in the main output is pressed\n\nonlinkdown cleared the page selection with removeAllRanges() so a press on a link leaves no\nselection. While the command input was focused that also removed its caret: the input stayed\nthe active element and keydown still fired, but no beforeinput or input followed, so nothing\ncould be typed until the input was clicked, though Enter still sent the empty value. The\nhandler now saves the focused text control's selection and restores it after clearing.\n\nAddresses #134\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T13:00:26Z",
+          "tree_id": "bb4afc019f5c33b1f422d3efb1fec5d052a5c48a",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/4f8fedbcc15a7d6271ce0e5547ac596819b04466"
+        },
+        "date": 1796648466193,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10127884.439511025,
+            "unit": "iter/sec",
+            "range": "stddev: 1.015238872013897e-8",
+            "extra": "mean: 98.73730352794982 nsec\nrounds: 103157"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10290197.906005105,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0149210621232934e-8",
+            "extra": "mean: 97.17986078930754 nsec\nrounds: 104015"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7959822.8617873015,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2446500603691954e-8",
+            "extra": "mean: 125.63093643712816 nsec\nrounds: 81447"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2956429.6723172213,
+            "unit": "iter/sec",
+            "range": "stddev: 4.2848658005940387e-8",
+            "extra": "mean: 338.2458271757939 nsec\nrounds: 193125"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 596503.5649945466,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2265313608794184e-7",
+            "extra": "mean: 1.6764359153648014 usec\nrounds: 62213"
           }
         ]
       }
