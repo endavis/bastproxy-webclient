@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796648467869,
+  "lastUpdate": 1796657272807,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3717,6 +3717,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2265313608794184e-7",
             "extra": "mean: 1.6764359153648014 usec\nrounds: 62213"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "25ed74b7fc16f6104b11229155c8baa19d1a9573",
+          "message": "chore: synchronize with pyproject-template cff4fcb (merges PR #137, addresses #136)\n\nSyncs the following template improvements:\n- endavis/pyproject-template#1372 (rename every doit task to <target>_<action>, ADR-9033)\n- endavis/pyproject-template#1374 (doc task-name fixes, tests/test_doc_doit_commands.py)\n- endavis/pyproject-template#1371 (doit repo_actions_policy)\n- endavis/pyproject-template#1368 (document the Actions event policy)\n- endavis/pyproject-template#1364 (distinct dependabot catch-all group names)\n- endavis/pyproject-template#1360 (type-check shipped tests where tests/ is a package)\n- endavis/pyproject-template#1359 (StructuredFileFormatter tests)\n- endavis/pyproject-template#1353 (one issue listing surviving mutants)\n- endavis/pyproject-template#1355, endavis/pyproject-template#1366,\n  endavis/pyproject-template#1365 (dependency and setup-uv bumps)\n\nProject-specific follow-through:\n- Add \"web\" to NAMING_TARGETS so the web_* tasks keep their names;\n  recorded in ADR-0001.\n- Rename task references in the web tasks, their tests, web-client.md\n  and ADR-0001; keep the web_* task_deps in the renamed tasks.\n- Name the npm dependabot catch-all group npm-minor-and-patch.\n- Pin the integration job's setup-uv to v10.4.2 like the other jobs.\n- Restore the __PACKAGE_NAME__ placeholder in ai-sync-checklist.md.\n- Record template sync point cff4fcba9394015b8f92593537a60a5c918b05b1.\n\nAddresses #136\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1seot4uYTuBp3wPtsqM\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T15:27:14Z",
+          "tree_id": "8d85ebce5b871e98c4137687499ef6882ed42a9b",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/25ed74b7fc16f6104b11229155c8baa19d1a9573"
+        },
+        "date": 1796657272334,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8241958.928937212,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2865437681976218e-8",
+            "extra": "mean: 121.33037893322147 nsec\nrounds: 87245"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8292954.819705231,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2084635559788914e-8",
+            "extra": "mean: 120.58428168737383 nsec\nrounds: 85165"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5460164.268949426,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3800301990663348e-8",
+            "extra": "mean: 183.14467308002935 nsec\nrounds: 55916"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2039948.6819526202,
+            "unit": "iter/sec",
+            "range": "stddev: 7.03970322291914e-8",
+            "extra": "mean: 490.20841006784997 nsec\nrounds: 197668"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 445240.85465776955,
+            "unit": "iter/sec",
+            "range": "stddev: 2.0887714048317062e-7",
+            "extra": "mean: 2.2459753850949755 usec\nrounds: 47195"
           }
         ]
       }
