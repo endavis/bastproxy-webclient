@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796596138033,
+  "lastUpdate": 1796635886044,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3599,6 +3599,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.9886458405259296e-7",
             "extra": "mean: 2.211775658236467 usec\nrounds: 46488"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "427edf08900fd10ee1dca97c4a142513e281b672",
+          "message": "feat: add an Appearance dialog for global and per-window font, colours and transparency (merges PR #128, addresses #127)\n\n* feat: add an Appearance dialog for global and per-window font, colours and transparency\n\nView > Appearance... opens a modal on Global; a window's menu > Appearance >\nCustomize... opens it on that window. Scopes are Global, Main output and each\nopen window. Global defaults (font, colours, transparency) apply to every\nwindow that does not override them, persist in browser storage, and travel in\nsaved layouts (loading a layout replaces them). Changes preview live; Cancel,\nEscape and the close button restore the snapshot taken on open. Transparency\ngains an Opaque step so a window can opt out of a global value. \"Apply to all\nwindows\" becomes \"Make these the global defaults\".\n\nAddresses #127\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: label the window reset \"Use global for this window\" and add Clear all window overrides\n\nIn the Appearance dialog a window scope's bottom button now reads \"Use global\nfor this window\" (same behaviour). The Global scope gains \"Clear all window\noverrides\": after an in-app confirmation it clears every stored window's own\nfont, colours and transparency, closed windows included, and resets the Main\noutput font. Cancelling the dialog afterwards restores everything.\n\nAddresses #127\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-07T09:30:44Z",
+          "tree_id": "8bf1d79643212dbb9d8111793759e84fdc21989e",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/427edf08900fd10ee1dca97c4a142513e281b672"
+        },
+        "date": 1796635885456,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 7498333.277472401,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2062517118174325e-8",
+            "extra": "mean: 133.36297054231338 nsec\nrounds: 81948"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8014188.231754404,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1396891210268069e-8",
+            "extra": "mean: 124.7787013583892 nsec\nrounds: 84804"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5197915.491908821,
+            "unit": "iter/sec",
+            "range": "stddev: 1.569479006470613e-8",
+            "extra": "mean: 192.38481301910736 nsec\nrounds: 54043"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 1867422.1705570451,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4817973445214193e-7",
+            "extra": "mean: 535.4975515267143 nsec\nrounds: 193163"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 455069.5687553517,
+            "unit": "iter/sec",
+            "range": "stddev: 2.542781163388458e-7",
+            "extra": "mean: 2.1974662088152206 usec\nrounds: 47104"
           }
         ]
       }
