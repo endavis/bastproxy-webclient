@@ -1,4 +1,4 @@
-"""Tests for tools/doit/build.py's `wheel_check` task (issue #837).
+"""Tests for tools/doit/build.py's `package_wheel_check` task (issue #837).
 
 `_check_wheel` installs the exact wheel that will ship into a throwaway venv,
 imports it, and runs every console script with `--help` — catching a
@@ -34,9 +34,9 @@ from tools.doit.build import (
     _snapshot_source_tree,
     _venv_python,
     _venv_script,
-    task_build,
-    task_publish,
-    task_wheel_check,
+    task_package_build,
+    task_package_publish,
+    task_package_wheel_check,
 )
 
 
@@ -463,7 +463,7 @@ class TestVenvPaths:
 
 
 class TestPublish:
-    """``task_publish`` passes the token via ``UV_PUBLISH_TOKEN`` (issue #1297)."""
+    """``task_package_publish`` passes the token via ``UV_PUBLISH_TOKEN`` (issue #1297)."""
 
     def _run(
         self, monkeypatch: pytest.MonkeyPatch, returncode: int = 0
@@ -475,7 +475,7 @@ class TestPublish:
             return subprocess.CompletedProcess(argv, returncode)
 
         monkeypatch.setattr(build_mod.subprocess, "run", fake_run)
-        action = build_mod.task_publish()["actions"][1]
+        action = build_mod.task_package_publish()["actions"][1]
         assert callable(action)
         return action(), calls
 
@@ -494,7 +494,7 @@ class TestPublish:
         _, calls = self._run(monkeypatch)
         assert "pypi-secret-value" not in " ".join(calls[0]["argv"])
         assert "--token" not in calls[0]["argv"]
-        actions = build_mod.task_publish()["actions"]
+        actions = build_mod.task_package_publish()["actions"]
         assert all("pypi-secret-value" not in str(a) for a in actions)
         assert all("{token}" not in str(a) for a in actions)
 
@@ -505,7 +505,7 @@ class TestPublish:
 
     def test_task_definition_does_not_need_token(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("PYPI_TOKEN", raising=False)
-        assert build_mod.task_publish()["actions"]
+        assert build_mod.task_package_publish()["actions"]
 
     def test_parent_environment_is_kept(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("PYPI_TOKEN", "pypi-secret-value")
@@ -531,7 +531,7 @@ _FORCED = {
 
 
 class TestForceInclude:
-    """The web bundle is a build-hook `force-include` that `wheel_check` verifies (#8)."""
+    """The web bundle is a build-hook `force-include` that `package_wheel_check` verifies (#8)."""
 
     def test_reads_the_hook_table_with_normalized_paths(self) -> None:
         assert _force_include(_FORCED) == {"src/web/dist": "foo_pkg/web"}
@@ -573,7 +573,9 @@ class TestForceInclude:
 
         assert any("foo_pkg/web" in failure for failure in failures)
 
-    @pytest.mark.parametrize("task", [task_build, task_publish, task_wheel_check])
+    @pytest.mark.parametrize(
+        "task", [task_package_build, task_package_publish, task_package_wheel_check]
+    )
     def test_tasks_that_build_a_wheel_build_the_web_app_first(
         self, task: Callable[[], dict[str, Any]]
     ) -> None:

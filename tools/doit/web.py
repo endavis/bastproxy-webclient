@@ -456,8 +456,9 @@ def task_web_build() -> dict[str, Any]:
 def task_web_browsers() -> dict[str, Any]:
     """Install the Chromium the browser smoke test (``web_e2e``) runs in.
 
-    Manual and not part of ``check``, so nothing downloads silently. It installs into Playwright's
-    user cache, without ``--with-deps``: system libraries are the user's to install (CI does it).
+    Manual and not part of ``code_check``, so nothing downloads silently. It installs into
+    Playwright's user cache, without ``--with-deps``: system libraries are the user's to install
+    (CI does it).
     """
     return _web_task("browsers")
 

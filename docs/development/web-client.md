@@ -25,7 +25,7 @@ records the layout.
   directory to the wheel and fails the build, naming `doit web_build`, when it is missing. The
   sdist lists `src/web/dist/` under `artifacts`, because `uv build` builds the wheel from the sdist
   and Node cannot run there. The hook skips editable installs, so `uv sync` and `uv run` work in a
-  checkout with no build. `doit build`, `publish` and `wheel_check` run `web_build` first.
+  checkout with no build. `doit package_build`, `package_publish` and `package_wheel_check` run `web_build` first.
   `bastproxy_webclient.assets_dir()` returns the installed directory.
 - **The release zip** `dist/bastproxy-webclient-<version>.zip` comes from `doit web_zip`, which
   runs `web_build` first. Everything sits under one `bastproxy-webclient/` folder. The release
@@ -54,9 +54,9 @@ Every `web_*` task runs npm with that Node's `bin` directory first on `PATH`, fo
 npm scripts and their child processes use it too. A system Node is never used and nothing system-wide
 changes. A failed download, a missing checksum line or a checksum mismatch fails the task and never
 falls back to a system Node: the web checks never skip quietly, because a skipped check would let
-`doit check` pass without checking the app. `.nvmrc` must hold an exact version such as `22.23.5`.
+`doit code_check` pass without checking the app. `.nvmrc` must hold an exact version such as `22.23.5`.
 
-The cache is kept by `doit cleanup`, to avoid downloading about 30 MB again. Delete `.cache/node/`
+The cache is kept by `doit code_cleanup`, to avoid downloading about 30 MB again. Delete `.cache/node/`
 to remove it. CI still sets up Node from `.nvmrc` with `actions/setup-node` for its npm cache; the
 web tasks use the downloaded Node there too, so CI and local runs use the same version.
 
@@ -75,12 +75,12 @@ Each web check is the counterpart of a Python one, and runs inside the matching 
 | pip-audit     | `npm audit --audit-level=moderate`                                                            | `web_audit`                      |
 | pip-licenses  | `scripts/check-licenses.mjs` with an allowlist                                                | `web_licenses`                   |
 | cyclonedx-bom | `@cyclonedx/cyclonedx-npm`, to `tmp/sbom-web.json`                                            | `web_sbom`                       |
-| `wheel_check` | `vite build`, then a CSP check of the output                                                  | `web_build`                      |
+| `package_wheel_check` | `vite build`, then a CSP check of the output                                                  | `web_build`                      |
 | (none)        | The release zip of the built app                                                              | `web_zip`                        |
 | (none)        | Playwright smoke, accessibility (axe-core) and layout tests in Chromium against the built app | `web_e2e`                        |
 
-`doit format_check`, `lint`, `type_check`, `deadcode`, `audit`, `licenses`, `sbom` and `test` depend
-on their web task, so `doit check` runs them all. `doit check` also lists `web_install`,
+`doit code_format_check`, `code_lint`, `code_type_check`, `code_deadcode`, `deps_audit`, `deps_licenses`, `deps_sbom` and `code_test` depend
+on their web task, so `doit code_check` runs them all. `doit code_check` also lists `web_install`,
 `web_build` and `web_e2e`, which no Python task covers. The tool commands live in the `scripts` of
 `src/web/package.json`; each task is `npm --prefix "src/web" run <script>`. See the
 [Doit Tasks Reference](doit-tasks-reference.md#web-tasks).
@@ -125,7 +125,7 @@ scan root for the Python tools. `pyproject.toml` excludes `src/web` from ruff (a
 `force-exclude`, for pre-commit), mypy, bandit, vulture, codespell and pyright. Coverage measures
 only `bastproxy_webclient` and `tools`, mutmut mutates only the package, and the wheel packages
 only `src/bastproxy_webclient`, plus the built output the build hook adds as `web/`.
-`doit wheel_check` fails when the wheel holds web app sources or no built output.
+`doit package_wheel_check` fails when the wheel holds web app sources or no built output.
 `tests/test_python_tool_excludes.py` runs each tool and confirms it skips the app.
 
 ## Tests
@@ -221,7 +221,7 @@ Prettier skips the copy (`.prettierignore`), because reformatting it would break
 Core has no release tags yet, so the copy is pinned to a commit; vendor from a tag once it has them.
 
 `schema.test.ts` checks the copy's sha256 against the source file, and checks every constant and
-the `MESSAGE_FIELDS` table in `types.ts` against the schema, so a drift fails `doit check`. With
+the `MESSAGE_FIELDS` table in `types.ts` against the schema, so a drift fails `doit code_check`. With
 `BASTPROXY_CORE_DIR` set to a core checkout it also checks the copy against core's file:
 
 ```bash
@@ -253,7 +253,7 @@ repository, path, full commit and sha256. `.prettierignore` skips the schema and
 the `.source.json` files. `schema.test.ts` checks each file's sha256 and, with `BASTPROXY_CORE_DIR`
 set, its bytes against core. It also checks the renderer's constants in `view/model.ts`
 (`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`) against the schema, so a new node type, span
-key, badge span key or menu item key in core fails `doit check` until the renderer knows it. To re-vendor, copy each file from the new
+key, badge span key or menu item key in core fails `doit code_check` until the renderer knows it. To re-vendor, copy each file from the new
 core commit, update `commit` and `sha256` in its source file, then fix `view/model.ts` until the tests
 pass. The example views are also the renderer's test inputs.
 
@@ -773,13 +773,13 @@ panel never shows "Jump to newest" and ends at the bottom. It also checks that a
 PageUp unpin, that the jump button re-pins, and that resizing the viewport while pinned keeps the newest
 line in view.
 
-`web_e2e` is part of `doit check` and runs `web_build` first. Chromium is installed once with
+`web_e2e` is part of `doit code_check` and runs `web_build` first. Chromium is installed once with
 `uv run doit web_browsers`, which installs the browser into Playwright's user cache and not the system
 libraries it needs (on Linux, install those with your package manager, or in CI use
-`npx --no playwright install --with-deps chromium`). `web_browsers` is not part of `check`, so nothing
+`npx --no playwright install --with-deps chromium`). `web_browsers` is not part of `code_check`, so nothing
 downloads silently. Without Chromium `web_e2e` fails with a message naming `uv run doit web_browsers`
 (`e2e/global-setup.ts`); it never skips. Playwright's output goes to `src/web/test-results/`, which
-`doit cleanup` removes.
+`doit code_cleanup` removes.
 
 ## Integration test against a real proxy
 
@@ -806,7 +806,7 @@ it is unset or holds no `src/bastproxy`. The task builds the app, then:
 The task never changes the core checkout: its `.venv` is not synced, its lock file is not updated
 and no bytecode is written there (`tests/test_web_integration_task.py` checks the environment of
 both `uv` commands). It is POSIX only, because it stops the proxy by killing its process group, and it is not part of
-`check`: it needs a bastproxy checkout and Chromium (`uv run doit web_browsers`). Use `127.0.0.1`,
+`code_check`: it needs a bastproxy checkout and Chromium (`uv run doit web_browsers`). Use `127.0.0.1`,
 not `localhost`: the proxy checks the `Origin` of a login.
 
 The specs log in through the real login form (`e2e-integration/proxy.ts`) and cover:
@@ -830,5 +830,5 @@ what you expect it to say.
 CI runs it in the `integration` job against `main` of `endavis/bastproxy`, not a pinned release:
 the point is to catch a proxy change that breaks this client before the next release does. A red
 job on a change that did not touch the client means `main` of the proxy changed; fix the client or
-the proxy, whichever is wrong. The mocked suite stays as it is: it is fast, runs in `check`, and
+the proxy, whichever is wrong. The mocked suite stays as it is: it is fast, runs in `code_check`, and
 covers states a real proxy cannot be made to show on demand.

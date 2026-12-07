@@ -20,7 +20,7 @@ from typing import cast
 import pytest
 
 from tools.doit import web_integration as wi
-from tools.doit.quality import task_check
+from tools.doit.quality import task_code_check
 from tools.doit.web_integration import ProxyProcess
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +37,7 @@ class TestWiring:
         assert wi.task_web_integration()["task_dep"] == ["web_install", "web_build"]
 
     def test_is_not_part_of_check(self) -> None:
-        assert "web_integration" not in task_check()["task_dep"]
+        assert "web_integration" not in task_code_check()["task_dep"]
 
     def test_the_npm_script_exists(self) -> None:
         scripts = json.loads((WEB_ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]
