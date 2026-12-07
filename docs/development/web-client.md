@@ -311,7 +311,9 @@ the proxy's replay of recent output, then live output.
   `fontFamily` and `fontSize`; empty removes the key). The key is outside the
   `bastproxy-webclient.window.` prefix, so `hasSavedWindows` ignores it. Each half is checked with
   `isFontFamily` and `isFontSize` on load, and an invalid half is dropped. Saved layouts do not include
-  it: a layout holds per-topic window records only. Data windows and the interface font are unaffected.
+  it: the output font is its own scope in the Appearance dialog (see Appearance dialog) and never
+  inherits the global defaults. Data windows and the interface font are unaffected. **View** also holds
+  **Appearance...**, after Font, which opens that dialog on Global.
 - **View only.** `ConnectionState.viewOnly` is set from `hello.view_only` (a required boolean in the
   socket schema) and is also true after any `view_only` error, including one that rejects a call.
   The input is disabled with a notice while it is true.
@@ -383,6 +385,8 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `geometry.ts`             | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect`                                                                                                                                                                                                                                                                        |
 | `storage.ts`              | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw; `parseWindowRecord` (an untrusted value to a `WindowRecord` or null, shared with the layouts) and `hasSavedWindows` (any `bastproxy-webclient.window.*` key exists)                                                                                                                                                                |
 | `windowStore.ts`          | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `patchAll` (patch and save every known topic), `raise`, `lower`, `snapshot()` (every window as a stored record) and `apply(records)` (set those windows, close the open ones that are not in them, save the changes); `toRecord` and `fromRecord` convert a state; the one place that loads and saves per-window state, which `App` uses |
+| `appearance.ts`           | `Appearance` (font type and size, colours, transparency, all optional), `parseAppearance`, `isEmptyAppearance`, `loadAppearance` and `saveAppearance` (the global defaults, never throw, an empty value removes the key), `effectiveAppearance(defaults, own)` (a window's own value over the global one), `ownAppearance` and `appearancePatch` |
+| `AppearanceDialog.svelte` | The Appearance modal: a scope select, font type and size, colours, transparency, Reset, Cancel and OK. It is controlled: every edit calls `onchange(scopeId, next)` and `App` applies it at once |
 | `colors.ts`               | `COLOR_PARTS`, `parseColors` and `mergeColors` (validation), `isTransparency`, `colorMenu` (the Color group), `transparencyMenu`, `drawnParts` (which parts a window draws) and `applyColors` (the `--window-*` custom properties through the CSSOM)                                                                                                                                                                                                    |
 | `menu.ts`                 | `windowMenu(input)`: a window's whole menu as items, the plugin's items first and then the Layer, Auto and Appearance groups; `WindowShell` builds its menu with it                                                                                                                                                                                                                                                                                     |
 | `font.ts`                 | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont`                                                                                                                                                                                                                                                                                    |
@@ -533,7 +537,8 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   checked). **Size** lists **Larger** and **Smaller** (10% steps, 50% to 200%, 100% when unset) and
   **Default**. Items that do not apply are left out: Larger at 200%, Smaller at 50%, Size **Default**
   when no size is set. Each **Default** clears only its own half: Type's clears the family, Size's the
-  size. The group appears only when `WindowShell` gets `onfont`. A choice calls `onfont` with the
+  size. **Default** means "use the global value" (see Appearance dialog); **Larger** and **Smaller**
+  step from the window's effective size, so a window inheriting a global 120% goes to 130%. The group appears only when `WindowShell` gets `onfont`. A choice calls `onfont` with the
   changed part, and the focus returns to the input. The font applies to the window's `.body` only, not
   its title bar or menu. Type **Default** keeps `--font-content`; **Sans-serif** is
   `var(--font-interface)`.
@@ -541,17 +546,21 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   **Text**, **Border**, **Title bar**, **Title buttons**, **Tabs**, **Links**, **Table header** and
   **Cell borders**. Each is a group labelled "<Part> – Currently: <#rrggbb or Default>" holding
   **Choose...** and, when a colour is set, **Default**. After the parts, behind a separator
-  (`separatorBefore`), come **Apply to all windows** (only with `onapplycolors`) and **Reset all
-  colours**. **Choose...** opens the browser's colour picker: each window renders one
+  (`separatorBefore`), come **Make these the global defaults** (only with `onglobalcolors`) and
+  **Reset all colours**. **Choose...** opens the browser's colour picker: each window renders one
   `<input type="color">` in its title bar's buttons, visually hidden (`opacity: 0`, 1 px, not
   `display: none`, so the picker opens beside the menu button), and **Choose...** records the part, sets
   the input to the part's colour and calls `showPicker()` (falling back to `click()`). It must run in
   the same turn as the click, with no `await` first, or the browser refuses to open the picker. The
   input's `change` event calls `oncolors({ <part>: "#rrggbb" })` and returns the focus to the input
   line; **Default** calls `oncolors({ <part>: undefined })` and **Reset all colours** calls
-  `oncolors(null)`. **Apply to all windows** copies this window's whole `colors` object, unset parts
-  included, to every window the store knows, open or closed, through `windowStore.patchAll`;
-  **Reset all colours** clears this window only.
+  `oncolors(null)`. **Make these the global defaults** makes this window's effective colours (the
+  global ones with its own on top) the global colours, saved under
+  `bastproxy-webclient.appearance`, and clears the colour overrides of every window the store
+  knows, open or closed, through `windowStore.patchAll`, this window's included, so each shows the
+  new global colours. **Reset all colours** clears this window only, which then shows the global
+  colours. A part with no own colour shows the global one; the window's menu labels
+  ("Currently: Default") and **Choose...** start from it.
   `applyColors(section, colors, transparency)` paints them as `--window-*` custom properties
   (`--window-bg`, `--window-text`, `--window-border`, `--window-title-bg`, `--window-title-text`,
   `--window-buttons`, `--window-tabs-bg`, `--window-tabs-text`, `--window-link`, `--window-th-bg`,
@@ -568,12 +577,47 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   Colours are saved as `colors` (an object from part id to `#rrggbb`) on the window's record;
   `parseColors` keeps only the fixed part ids with a `#rrggbb` value (lower-cased), drops the rest and
   stores an empty object as absent, in the window record and in a layout alike (`parseWindowRecord`).
-- **Transparency.** **Appearance > Transparency** is **Default** (opaque), **10%**, **25%**, **50%** and
-  **75%** (`menuitemcheckbox`, the current one checked). It fades the background only: the window's
+- **Transparency.** **Appearance > Transparency** is **Default** (the global value), **Opaque**,
+  **10%**, **25%**, **50%** and **75%** (`menuitemcheckbox`, the current one checked). **Opaque**
+  stores `0`, so a window can opt out of a global transparency; `applyColors` treats `0` as
+  opaque. It fades the background only: the window's
   `--window-bg` becomes `rgba(<Background colour, or #1a1a1a>, 1 - t)` (so a Background colour fades
   from itself), and the tab bar fades the same way when it has no colour of its own. The text, the title
-  bar and the borders stay solid. It is saved as `transparency` (10, 25, 50 or 75; anything else is
-  dropped) and travels in layouts with the window.
+  bar and the borders stay solid. It is saved as `transparency` (0, 10, 25, 50 or 75; anything else is
+  dropped) and travels in layouts with the window. The global default holds 10, 25, 50 or 75, or
+  nothing for opaque; a stored 0 there is dropped.
+- **Appearance dialog.** One modal holds the global defaults and the per-window values (`AppearanceDialog.svelte`).
+  It opens from **View > Appearance...** (on **Global**) and from a window's **Appearance >
+  Customize...** (on that window; the last entry of the group, with no separator). The **Scope**
+  select, focused on open, lists **Global**, **Main output**, then the open windows in topic order,
+  named by their title (ids `global`, `output`, `window:<topic>`). Global edits the font type and
+  size, every colour part and the transparency. **Main output** edits only the font, the same
+  `outputFont` as **View > Font**, saved under `bastproxy-webclient.output-font`, and does not
+  inherit Global. A window shows only the colour parts it draws, a **Use global** option on the
+  font type, size and transparency and a **Use global** checkbox per part: unchecking it stores
+  the colour now shown as the window's own, and a pick clears it. A part with no own colour shows
+  the global one, marked "(global)" (or "(default)" when Global sets none). Global parts have a
+  **Reset <Part>** button, disabled while unset. A window with no own value shows the global one
+  (`effectiveAppearance`); the window menu's own items still edit only its own values.
+  The global defaults are saved as JSON under `bastproxy-webclient.appearance` (`appearance.ts`,
+  outside the `bastproxy-webclient.window.` prefix, so `hasSavedWindows` ignores it; validated field
+  by field, an empty value removes the key) and travel in a layout (see Layouts).
+  Every edit applies at once, to the real state and to storage (a live preview): `App` takes a
+  snapshot of every scope's appearance when the dialog opens: the global defaults, the output font
+  and every window the store holds, closed ones too. **OK** keeps the changes;
+  **Cancel**, the × button, **Escape** and a click on the backdrop restore the snapshot. The
+  bottom button clears the current scope: **Use global for this window** in a window scope
+  (its four fields), **Reset** in Global and Main output (the scope's own fields, two for Main
+  output). In **Global** only, **Clear all window overrides** asks for confirmation in an inline
+  `role="alertdialog"` row inside the dialog (focus moves to **Keep overrides**; **Escape** or
+  **Keep overrides** dismisses just the confirmation and returns the focus to the button). **Clear
+  overrides** calls `onclear`: `App` runs `windowStore.patchAll` with the four fields `undefined`
+  (so closed stored windows lose theirs too) and resets the output font to its defaults, leaving the
+  global defaults alone; **Cancel** afterwards restores everything from the snapshot. The dialog is a native
+  `<dialog>` shown with `showModal()`, so the page behind it is inert and **Escape** closes it; on
+  close the focus goes to the command line, or to the View button in a view-only session (which has
+  no input). Tests: `appearance.test.ts`, `AppearanceDialog.test.ts` and the "App appearance dialog"
+  cases in `App.test.ts`; `e2e/windows.spec.ts`, `e2e/fonts.spec.ts` and `e2e/a11y.spec.ts` drive it.
 - **Window menu and Options.** **Window > Windows > <title> > Options** shows the same item objects as
   that window's own M menu, so choosing one has the same effect, including the focus return and a view
   item's call through `ViewRenderer.runLink`. `WindowShell` reports its finished list through `onmenu`
@@ -629,12 +673,13 @@ client.
 | `lib/layouts/menu.ts`             | `layoutMenuItems(state, actions)`: the Layouts entry as menu items                                                                                                                                                |
 | `lib/layouts/LayoutDialog.svelte` | The modal dialog for Save, Rename and Delete                                                                                                                                                                      |
 
-**Payload.** A layout is `{"version":1,"windows":{"<topic>":WindowRecord}}`: the same record
+**Payload.** A layout is `{"version":1,"windows":{"<topic>":WindowRecord}}`, plus an optional `"appearance"` key (the global defaults: font type and size, colours, transparency) written only when
+they are not empty. The windows are the same record
 `localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer, colours, transparency), validated by
 `parseWindowRecord`. A record that cannot be used is left out when a layout loads; a payload of another
 version or shape is refused with a notice. The proxy limits a layout to 32768 bytes and 50 layouts, and a
 name to 64 characters. A layout holds only windows of topics the user opened or moved, since only those
-have a record.
+have a record. The Main output font is not in a layout.
 
 **Menu.** Layouts holds **Load**, **Save as...**, **Rename**, **Delete** and **Set as default**, and
 **Clear default** while a default is set. Load, Rename, Delete and Set as default open a submenu of layout
@@ -655,7 +700,9 @@ A `view_only` refusal of a later write also switches the session to view-only ac
 
 **Loading.** `windowStore.apply` sets every window in the layout, closes (keeping its rect) the open
 windows that are not in it, saves each change to `localStorage` and clears the "held open" marks of
-windows opened by hand. Loading therefore replaces what the browser has stored.
+windows opened by hand. Loading therefore replaces what the browser has stored. It also replaces the
+global defaults with the layout's `appearance`; a layout without the key clears them. A payload that
+cannot be read changes nothing.
 
 **Startup default.** When the page opens with no `bastproxy-webclient.window.*` key (or with storage the
 browser refuses), the first probe that finds the plugin is followed by `web.layouts.load` with no name,
@@ -666,7 +713,7 @@ Tests: `layouts.test.ts`, `menu.test.ts`, `LayoutDialog.test.ts`, the `request` 
 `connection.test.ts` and `types.test.ts`, and the "App layouts" cases in `App.test.ts`.
 `e2e/layouts.spec.ts` drives a mocked proxy (`layoutProxy` in `e2e/socket.ts`, which stores layouts
 the way the plugin does): save then load, loading closes other windows, rename, default and delete, an
-error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, and a saved layout restoring a window's colours and transparency.
+error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, a saved layout restoring a window's colours and transparency, and a layout's global appearance recolouring windows and a layout without one clearing it.
 `e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
 
 ## Focus
@@ -696,7 +743,7 @@ and that no `pageerror` or console error (including a CSP violation) occurs.
 `e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on these states, with the two Layouts ones listed above added: connected with output and a
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
-a data window open, a data window with Font and Type open (the window dragged left so the nested lists open beside it, since axe cannot judge text a menu covers), the Windows list with a window's Options open, Appearance with the Color list and its separator open, a window with a custom colour and a transparency, a hinted data window open and an output link with its result shown.
+a data window open, a data window with Font and Type open (the window dragged left so the nested lists open beside it, since axe cannot judge text a menu covers), the Windows list with a window's Options open, Appearance with the Color list and its separator open, a window with a custom colour and a transparency, the Appearance dialog open on Global and on a window with **Use global** unticked, a hinted data window open and an output link with its result shown.
 `e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
@@ -712,7 +759,7 @@ states, all asserting no page or console error. It also covers hinted windows: o
 with labelled fields, the input still focused and a countdown (`page.clock`), the empty text, hiding on empty data
 (and staying hidden after a reload), the focus returning to the input when the hidden window held it,
 and Auto off, set in the window menu, surviving a close and a reload. It also grows and shrinks an auto-sized window as rows come and go. It also shades a window (the body
-hides, the arrows still move it, a reload keeps it shaded, the title-bar **Restore** button brings it back, and the menu has no Shade or Restore item). It also picks a font from the window menu (Appearance, Font, then Type or Size: the body's computed font changes, a reload keeps it, each **Default** clears its half). It opens the Font submenu in a window dragged to the bottom-right corner of a small viewport and checks every list stays inside it, and drives the Font group with the keyboard (Enter, Space and Right open it and it stays open; Left closes it). It also checks that **Options** is disabled for a closed window and lists the window's own menu for an open one, runs an item from it, chooses a colour (Appearance, Color, a part, **Choose...**, then a value set on the colour input) that survives a reload and clears with **Default**, copies colours with **Apply to all windows**, clears one window with **Reset all colours**, fades the background with a 50% transparency while the text colour stays, and shows **Table header** and **Cell borders** only for a window with a table. It also raises a window on click, sends one to the back from its menu (Layer), keeps the order after a reload and checks the menu bar popups stay above the windows.
+hides, the arrows still move it, a reload keeps it shaded, the title-bar **Restore** button brings it back, and the menu has no Shade or Restore item). It also picks a font from the window menu (Appearance, Font, then Type or Size: the body's computed font changes, a reload keeps it, each **Default** clears its half). It opens the Font submenu in a window dragged to the bottom-right corner of a small viewport and checks every list stays inside it, and drives the Font group with the keyboard (Enter, Space and Right open it and it stays open; Left closes it). It also checks that **Options** is disabled for a closed window and lists the window's own menu for an open one, runs an item from it, chooses a colour (Appearance, Color, a part, **Choose...**, then a value set on the colour input) that survives a reload and clears with **Default**, makes colours the global defaults with **Make these the global defaults**, clears one window with **Reset all colours**, drives the Appearance dialog (a global Text colour recolouring open and later windows live and after a reload, Cancel restoring it, a window's own Background overriding Global and **Use global** going back, **Larger** stepping from a global size, Escape returning the focus to the command line), fades the background with a 50% transparency while the text colour stays, and shows **Table header** and **Cell borders** only for a window with a table. It also raises a window on click, sends one to the back from its menu (Layer), keeps the order after a reload and checks the menu bar popups stay above the windows.
 `a11y.spec.ts` and `layout.spec.ts` each add a state with a
 window open; `a11y.spec.ts` also checks the window menu open, closed and with Auto off, a shaded window, and a window menu holding a view's items. `windows.spec.ts` also opens that menu from the keyboard, runs an item with Enter, shows the answer and follows a new view's checked state. `e2e/socket.ts` builds the `hello` (with topics and optional `topic_hints` and `packages`), `snapshot`, `update` and `topic_removed` frames.
 

@@ -54,10 +54,9 @@ describe("isHexColor and isTransparency", () => {
       expect(isHexColor(value)).toBe(false);
   });
 
-  it("accepts only 10, 25, 50 and 75", () => {
-    for (const value of [10, 25, 50, 75]) expect(isTransparency(value)).toBe(true);
-    for (const value of [0, 100, 30, "50", null, undefined])
-      expect(isTransparency(value)).toBe(false);
+  it("accepts only 0, 10, 25, 50 and 75", () => {
+    for (const value of [0, 10, 25, 50, 75]) expect(isTransparency(value)).toBe(true);
+    for (const value of [100, 30, "50", null, undefined]) expect(isTransparency(value)).toBe(false);
   });
 });
 
@@ -108,17 +107,17 @@ describe("colorMenu", () => {
     ]);
   });
 
-  it("puts a separator before the first of Apply to all windows and Reset all colours", () => {
-    const withAll = colorMenu({}, everything, handlers({ applyAll: vi.fn() }));
+  it("puts a separator before the first of Make these the global defaults and Reset all colours", () => {
+    const withAll = colorMenu({}, everything, handlers({ makeGlobal: vi.fn() }));
     const tail = withAll.items.slice(-2);
-    expect(labels(tail)).toEqual(["Apply to all windows", "Reset all colours"]);
+    expect(labels(tail)).toEqual(["Make these the global defaults", "Reset all colours"]);
     expect(tail.map((item) => item.separatorBefore)).toEqual([true, undefined]);
     const without = colorMenu({}, everything, handlers());
     expect(without.items.at(-1)?.separatorBefore).toBe(true);
   });
 
   it("calls the handlers", () => {
-    const set = handlers({ applyAll: vi.fn() });
+    const set = handlers({ makeGlobal: vi.fn() });
     const menu = colorMenu({ text: "#ffffff" }, everything, set);
     const text = menu.items[1];
     if (text === undefined || !isGroup(text)) throw new Error("no group");
@@ -126,7 +125,7 @@ describe("colorMenu", () => {
     expect(set.choose).toHaveBeenCalledWith("text");
     expect(set.clear).toHaveBeenCalledWith("text");
     for (const item of menu.items.slice(-2)) if (!isGroup(item)) item.select();
-    expect(set.applyAll).toHaveBeenCalledTimes(1);
+    expect(set.makeGlobal).toHaveBeenCalledTimes(1);
     expect(set.reset).toHaveBeenCalledTimes(1);
   });
 });
@@ -135,8 +134,9 @@ describe("transparencyMenu", () => {
   it("lists Default and the four steps with the current one checked", () => {
     const menu = transparencyMenu(25, vi.fn());
     expect(menu.label).toBe("Transparency");
-    expect(labels(menu.items)).toEqual(["Default", "10%", "25%", "50%", "75%"]);
+    expect(labels(menu.items)).toEqual(["Default", "Opaque", "10%", "25%", "50%", "75%"]);
     expect(menu.items.map((item) => !isGroup(item) && item.checked)).toEqual([
+      false,
       false,
       false,
       true,
@@ -150,7 +150,20 @@ describe("transparencyMenu", () => {
     const onchange = vi.fn();
     const menu = transparencyMenu(undefined, onchange);
     for (const item of menu.items) if (!isGroup(item)) item.select();
-    expect(onchange.mock.calls).toEqual([[undefined], [10], [25], [50], [75]]);
+    expect(onchange.mock.calls).toEqual([[undefined], [0], [10], [25], [50], [75]]);
+  });
+});
+
+describe("transparencyMenu Opaque", () => {
+  it("checks Opaque at 0 and reports 0 when chosen", () => {
+    const onchange = vi.fn();
+    const menu = transparencyMenu(0, onchange);
+    const opaque = menu.items.find((item) => item.label === "Opaque");
+    if (opaque === undefined || isGroup(opaque)) throw new Error("no Opaque item");
+    expect(opaque.checked).toBe(true);
+    expect(menu.items[0]).toMatchObject({ label: "Default", checked: false });
+    opaque.select();
+    expect(onchange).toHaveBeenCalledWith(0);
   });
 });
 
@@ -230,6 +243,16 @@ describe("applyColors", () => {
     expect(read(element, "--window-bg")).toBe("rgba(26, 26, 26, 0.75)");
     expect(read(element, "--window-tabbar-fade")).toBe("rgba(22, 27, 39, 0.75)");
     applyColors(element, { tabs: "#112233" }, 25);
+    expect(read(element, "--window-tabbar-fade")).toBe("");
+  });
+
+  it("treats transparency 0 as opaque: a solid background and no tab bar fade", () => {
+    const element = document.createElement("section");
+    applyColors(element, { background: "#ff0000" }, 0);
+    expect(read(element, "--window-bg")).toBe("#ff0000");
+    expect(read(element, "--window-tabbar-fade")).toBe("");
+    applyColors(element, undefined, 0);
+    expect(read(element, "--window-bg")).toBe("");
     expect(read(element, "--window-tabbar-fade")).toBe("");
   });
 });

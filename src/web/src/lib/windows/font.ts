@@ -11,7 +11,7 @@ interface FontFamily {
 }
 
 /** The families a window can use. Storage holds the id, never the CSS. */
-const FONT_FAMILIES: readonly FontFamily[] = [
+export const FONT_CHOICES: readonly FontFamily[] = [
   { id: "monospace", label: "Monospace", css: "monospace" },
   { id: "courier", label: "Courier New", css: '"Courier New", Courier, monospace' },
   { id: "consolas", label: "Consolas", css: "Consolas, monospace" },
@@ -22,12 +22,18 @@ const FONT_FAMILIES: readonly FontFamily[] = [
 const MIN_SIZE = 50;
 const MAX_SIZE = 200;
 const SIZE_STEP = 10;
+
+/** The sizes the Appearance dialog offers, in percent. */
+export const FONT_SIZES: readonly number[] = Array.from(
+  { length: (MAX_SIZE - MIN_SIZE) / SIZE_STEP + 1 },
+  (_unused, index) => MIN_SIZE + index * SIZE_STEP,
+);
 const DEFAULT_SIZE = 100;
 
 import type { MenuAction, MenuGroup } from "../menu/items";
 
 export function isFontFamily(value: unknown): value is string {
-  return typeof value === "string" && FONT_FAMILIES.some((family) => family.id === value);
+  return typeof value === "string" && FONT_CHOICES.some((family) => family.id === value);
 }
 
 /** An integer percentage from 50 to 200. */
@@ -40,10 +46,15 @@ export function isFontSize(value: unknown): value is number {
 /**
  * The window's Font group, with Type and Size submenus. Entries that do not apply are left out:
  * Larger at the maximum, Smaller at the minimum, Size Default when no size is set. Each Default
- * clears only its own half.
+ * clears only its own half. Larger and Smaller step from the window's size, else from `base`
+ * (the global size).
  */
-export function fontMenu(font: WindowFont, onfont: (change: WindowFont) => void): MenuGroup {
-  const size = font.fontSize ?? DEFAULT_SIZE;
+export function fontMenu(
+  font: WindowFont,
+  onfont: (change: WindowFont) => void,
+  base: number = DEFAULT_SIZE,
+): MenuGroup {
+  const size = font.fontSize ?? base;
   const types: MenuAction[] = [
     {
       label: "Default",
@@ -52,7 +63,7 @@ export function fontMenu(font: WindowFont, onfont: (change: WindowFont) => void)
         onfont({ fontFamily: undefined });
       },
     },
-    ...FONT_FAMILIES.map((family) => ({
+    ...FONT_CHOICES.map((family) => ({
       label: family.label,
       checked: font.fontFamily === family.id,
       select: () => {
@@ -99,7 +110,7 @@ export function fontMenu(font: WindowFont, onfont: (change: WindowFont) => void)
  * allows. Without a family or size the element keeps the stylesheet's.
  */
 export function applyFont(element: HTMLElement, family?: string, size?: number): void {
-  const css = FONT_FAMILIES.find((entry) => entry.id === family)?.css;
+  const css = FONT_CHOICES.find((entry) => entry.id === family)?.css;
   if (css === undefined) element.style.removeProperty("font-family");
   else element.style.setProperty("font-family", css);
   if (size === undefined) element.style.removeProperty("font-size");

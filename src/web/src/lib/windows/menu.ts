@@ -23,12 +23,16 @@ export interface WindowMenuInput {
   back?: (() => void) | undefined;
   autoOpen?: Toggle | undefined;
   autoSize?: Toggle | undefined;
-  font?: { value: WindowFont; change: (change: WindowFont) => void } | undefined;
+  font?:
+    | { value: WindowFont; change: (change: WindowFont) => void; base?: number | undefined }
+    | undefined;
   color?:
     { colors: WindowColors; drawn: ReadonlySet<ColorPart>; handlers: ColorHandlers } | undefined;
   transparency?:
     | { value: Transparency | undefined; change: (value: Transparency | undefined) => void }
     | undefined;
+  /** Open the Appearance dialog on this window; the last entry of the Appearance group. */
+  customize?: (() => void) | undefined;
 }
 
 function group(label: string, items: readonly MenuItem[]): MenuGroup[] {
@@ -59,13 +63,16 @@ export function windowMenu(input: WindowMenuInput): readonly MenuItem[] {
       ...check("Auto size", input.autoSize),
     ]),
     ...group("Appearance", [
-      ...(input.font === undefined ? [] : [fontMenu(input.font.value, input.font.change)]),
+      ...(input.font === undefined
+        ? []
+        : [fontMenu(input.font.value, input.font.change, input.font.base)]),
       ...(input.color === undefined
         ? []
         : [colorMenu(input.color.colors, input.color.drawn, input.color.handlers)]),
       ...(input.transparency === undefined
         ? []
         : [transparencyMenu(input.transparency.value, input.transparency.change)]),
+      ...action("Customize...", input.customize),
     ]),
   ];
   return prependUnique(input.plugin, builtin);

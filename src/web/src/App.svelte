@@ -22,6 +22,7 @@
     setDefaultLayout,
     type LayoutAccess,
     type LayoutList,
+    type LoadedLayout,
     type LayoutWindows,
   } from "./lib/layouts/layouts";
   import { layoutMenuItems } from "./lib/layouts/menu";
@@ -34,7 +35,23 @@
   import type { GridSize } from "./lib/terminal/size";
   import StatusBar from "./lib/terminal/StatusBar.svelte";
   import DataWindow from "./lib/windows/DataWindow.svelte";
-  import { mergeColors, type ColorChange, type Transparency } from "./lib/windows/colors";
+  import AppearanceDialog from "./lib/windows/AppearanceDialog.svelte";
+  import {
+    appearancePatch,
+    loadAppearance,
+    ownAppearance,
+    parseAppearance,
+    saveAppearance,
+    type Appearance,
+  } from "./lib/windows/appearance";
+  import {
+    drawnParts,
+    mergeColors,
+    parseColors,
+    type ColorChange,
+    type ColorPart,
+    type Transparency,
+  } from "./lib/windows/colors";
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
@@ -57,6 +74,7 @@
   const loginHref = loginUrl(window.location);
   let help: Menu | undefined = $state();
   let windowMenu: Menu | undefined = $state();
+  let viewMenu: Menu | undefined = $state();
 
   // The font of the output panel and the input line, saved apart from the windows.
   // svelte-ignore state_referenced_locally
@@ -69,10 +87,42 @@
     focusInput();
   }
 
+  // The global appearance: what every window shows where it has no value of its own.
+  // svelte-ignore state_referenced_locally
+  let appearance: Appearance = $state(loadAppearance(storage));
+
+  function setAppearance(next: Appearance): void {
+    appearance = next;
+    saveAppearance(storage, next);
+  }
+
+  interface AppearanceSession {
+    scope: string;
+    scopes: {
+      id: string;
+      label: string;
+      kind: "global" | "output" | "window";
+      drawn?: ReadonlySet<ColorPart>;
+    }[];
+  }
+  let appearanceDialog: AppearanceSession | null = $state(null);
+  // What every scope held when the dialog opened, to put back on Cancel.
+  let appearanceSnapshot: {
+    appearance: Appearance;
+    outputFont: WindowFont;
+    windows: Record<string, Appearance>;
+  } | null = null;
+
   const viewItems = $derived([
     fontMenu(outputFont, (change) => {
       void chooseOutputFont(change);
     }),
+    {
+      label: "Appearance...",
+      select: () => {
+        openAppearance("global");
+      },
+    },
   ]);
 
   const windowStore = createWindowStore(() => storage);
@@ -242,8 +292,86 @@
     windowStore.patch(topic, { colors });
   }
 
-  function applyColorsToAll(topic: string): void {
-    windowStore.patchAll({ colors: windows[topic]?.colors });
+  // The window's effective colours become the global ones, and no window keeps its own.
+  function makeGlobalColors(topic: string): void {
+    const colors = parseColors({ ...appearance.colors, ...windows[topic]?.colors });
+    const next: Appearance = { ...appearance };
+    delete next.colors;
+    setAppearance(colors === undefined ? next : { ...next, colors });
+    windowStore.patchAll({ colors: undefined });
+  }
+
+  function openAppearance(scope: string): void {
+    const drawnOf = (topic: string): ReadonlySet<ColorPart> => {
+      const section = [...document.querySelectorAll<HTMLElement>("[data-window]")].find(
+        (node) => node.dataset["window"] === topic,
+      );
+      return drawnParts(section, false);
+    };
+    appearanceSnapshot = {
+      appearance,
+      outputFont,
+      windows: Object.fromEntries(
+        Object.entries(windows).map(([topic, state]) => [topic, ownAppearance(state)]),
+      ),
+    };
+    appearanceDialog = {
+      scope,
+      scopes: [
+        { id: "global", label: "Global", kind: "global" },
+        { id: "output", label: "Main output", kind: "output" },
+        ...openTopics.map((topic) => ({
+          id: `window:${topic}`,
+          label: titleOf(topic),
+          kind: "window" as const,
+          drawn: drawnOf(topic),
+        })),
+      ],
+    };
+  }
+
+  function onAppearanceChange(id: string, next: Appearance): void {
+    if (id === "global") {
+      setAppearance(parseAppearance(next));
+    } else if (id === "output") {
+      outputFont = {
+        ...(next.fontFamily === undefined ? {} : { fontFamily: next.fontFamily }),
+        ...(next.fontSize === undefined ? {} : { fontSize: next.fontSize }),
+      };
+      saveOutputFont(storage, outputFont);
+    } else if (id.startsWith("window:")) {
+      windowStore.patch(id.slice("window:".length), appearancePatch(next));
+    }
+  }
+
+  // Every stored window (open or closed) loses its own look and the main output goes back to
+  // its defaults; the global defaults stay. Cancel restores it all from the snapshot.
+  function clearWindowOverrides(): void {
+    windowStore.patchAll({
+      fontFamily: undefined,
+      fontSize: undefined,
+      colors: undefined,
+      transparency: undefined,
+    });
+    outputFont = {};
+    saveOutputFont(storage, outputFont);
+  }
+
+  function closeAppearance(kept: boolean): void {
+    const snapshot = appearanceSnapshot;
+    if (!kept && snapshot !== null) {
+      setAppearance(snapshot.appearance);
+      outputFont = snapshot.outputFont;
+      saveOutputFont(storage, outputFont);
+      for (const [topic, own] of Object.entries(snapshot.windows)) {
+        windowStore.patch(topic, appearancePatch(own));
+      }
+    }
+    appearanceSnapshot = null;
+    appearanceDialog = null;
+    focusInput();
+    // A view-only session has no input to focus: the View button is where the user was.
+    if (document.activeElement !== document.getElementById("mud-input")) viewMenu?.focusButton();
   }
 
   function setTransparency(topic: string, transparency: Transparency | undefined): void {
@@ -285,10 +413,11 @@
     }, 8000);
   }
 
-  function applyLayout(windowsToApply: LayoutWindows): void {
+  function applyLayout(loaded: LoadedLayout & { windows: LayoutWindows }): void {
     for (const topic of Object.keys(heldUntilChange))
       Reflect.deleteProperty(heldUntilChange, topic);
-    windowStore.apply(windowsToApply);
+    windowStore.apply(loaded.windows);
+    setAppearance(loaded.appearance ?? {});
   }
 
   async function refreshLayouts(): Promise<void> {
@@ -317,7 +446,7 @@
       try {
         const loaded = await loadLayout(connection);
         if (run !== layoutRun) return;
-        if (loaded.windows !== null) applyLayout(loaded.windows);
+        if (loaded.windows !== null) applyLayout({ ...loaded, windows: loaded.windows });
       } catch {
         // No default to load: the browser keeps what it has.
       }
@@ -336,7 +465,7 @@
         showNotice(`The layout "${name}" could not be read.`, true);
         return;
       }
-      applyLayout(loaded.windows);
+      applyLayout({ ...loaded, windows: loaded.windows });
       showNotice(`Loaded the layout "${name}".`, false);
     } catch (error) {
       showNotice(layoutErrorText(error), true);
@@ -383,7 +512,7 @@
     dialogError = null;
     try {
       if (dialog.kind === "save") {
-        await saveLayout(connection, typed, windowStore.snapshot());
+        await saveLayout(connection, typed, windowStore.snapshot(), appearance);
         showNotice(`Saved the layout "${typed}".`, false);
       } else if (dialog.kind === "rename") {
         await renameLayout(connection, dialog.name, typed);
@@ -543,7 +672,7 @@
           void refreshLayouts();
         }}
       />
-      <Menu label="View" items={viewItems} />
+      <Menu bind:this={viewMenu} label="View" items={viewItems} />
       <Menu bind:this={help} label="Help" items={helpItems} />
     </nav>
   </header>
@@ -587,11 +716,15 @@
             layer={win.layer}
             colors={win.colors}
             transparency={win.transparency}
+            defaults={appearance}
+            oncustomize={() => {
+              openAppearance(`window:${topic}`);
+            }}
             oncolors={(change: ColorChange | null) => {
               setColors(topic, change);
             }}
-            onapplycolors={() => {
-              applyColorsToAll(topic);
+            onglobalcolors={() => {
+              makeGlobalColors(topic);
             }}
             ontransparency={(value: Transparency | undefined) => {
               setTransparency(topic, value);
@@ -655,6 +788,20 @@
       onclose={() => {
         loginExpiredOpen = false;
       }}
+    />
+  {/if}
+  {#if appearanceDialog}
+    <AppearanceDialog
+      scopes={appearanceDialog.scopes}
+      scope={appearanceDialog.scope}
+      defaults={appearance}
+      {outputFont}
+      windows={Object.fromEntries(
+        Object.entries(windows).map(([topic, state]) => [topic, ownAppearance(state)]),
+      )}
+      onchange={onAppearanceChange}
+      onclear={clearWindowOverrides}
+      onclose={closeAppearance}
     />
   {/if}
   {#if aboutOpen}

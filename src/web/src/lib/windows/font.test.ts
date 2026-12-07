@@ -2,7 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 
 import { isGroup, type MenuItem } from "../menu/items";
 
-import { applyFont, fontMenu, isFontFamily, isFontSize, type WindowFont } from "./font";
+import {
+  applyFont,
+  FONT_CHOICES,
+  FONT_SIZES,
+  fontMenu,
+  isFontFamily,
+  isFontSize,
+  type WindowFont,
+} from "./font";
 
 function child(group: MenuItem | undefined, label: string): MenuItem | undefined {
   return group !== undefined && isGroup(group)
@@ -99,6 +107,51 @@ describe("fontMenu", () => {
     expect(pick({ fontFamily: "sans", fontSize: 120 }, "Size", "Default")).toHaveBeenCalledWith({
       fontSize: undefined,
     });
+  });
+});
+
+describe("fontMenu with a base size", () => {
+  function sizeItems(font: WindowFont, base: number): readonly MenuItem[] {
+    const group = child(
+      fontMenu(font, () => undefined, base),
+      "Size",
+    );
+    return group !== undefined && isGroup(group) ? group.items : [];
+  }
+
+  function run(font: WindowFont, base: number, label: string): ReturnType<typeof vi.fn> {
+    const onfont = vi.fn();
+    const group = child(fontMenu(font, onfont, base), "Size");
+    const item =
+      group !== undefined && isGroup(group)
+        ? group.items.find((i) => i.label === label)
+        : undefined;
+    if (item === undefined || isGroup(item)) throw new Error(`no ${label}`);
+    item.select();
+    return onfont;
+  }
+
+  it("steps from the base size when the window has none", () => {
+    expect(run({}, 120, "Larger")).toHaveBeenCalledWith({ fontSize: 130 });
+    expect(run({}, 120, "Smaller")).toHaveBeenCalledWith({ fontSize: 110 });
+  });
+
+  it("prefers the window's own size over the base", () => {
+    expect(run({ fontSize: 80 }, 120, "Larger")).toHaveBeenCalledWith({ fontSize: 90 });
+  });
+
+  it("has no Larger when the base is the maximum", () => {
+    expect(sizeItems({}, 200).map((item) => item.label)).toEqual(["Smaller"]);
+  });
+});
+
+describe("FONT_CHOICES and FONT_SIZES", () => {
+  it("export the families and the sizes 50 to 200 in steps of ten", () => {
+    expect(FONT_CHOICES.map((family) => family.id)).toContain("courier");
+    expect(FONT_SIZES[0]).toBe(50);
+    expect(FONT_SIZES.at(-1)).toBe(200);
+    expect(FONT_SIZES).toHaveLength(16);
+    expect(FONT_SIZES.every((size) => isFontSize(size))).toBe(true);
   });
 });
 

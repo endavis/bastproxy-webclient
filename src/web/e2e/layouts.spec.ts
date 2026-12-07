@@ -198,3 +198,30 @@ test("every row of the Layouts menu stays on one line", async ({ page }) => {
   expect(heights.length).toBeGreaterThan(3);
   expect(new Set(heights).size).toBe(1);
 });
+
+test("a layout's global appearance recolours windows, and a layout without one clears it", async ({
+  page,
+}) => {
+  await layoutProxy(page, {
+    layouts: {
+      Warm: {
+        version: 1,
+        windows: { "test.alpha": { open: true, ...rect } },
+        appearance: { colors: { text: "#ffaa00" } },
+      },
+      Plain: { version: 1, windows: { "test.alpha": { open: true, ...rect } } },
+    },
+  });
+  await ready(page);
+  await openLayouts(page);
+  await page.getByRole("menuitem", { name: "Load" }).click();
+  await page.getByRole("menuitem", { name: "Warm" }).click();
+  const box = page.getByRole("region", { name: "test.alpha" });
+  await expect(box).toContainText("hp");
+  await expect(box).toHaveCSS("color", "rgb(255, 170, 0)");
+
+  await openLayouts(page);
+  await page.getByRole("menuitem", { name: "Load" }).click();
+  await page.getByRole("menuitem", { name: "Plain" }).click();
+  await expect(box).toHaveCSS("color", "rgb(229, 229, 229)");
+});
