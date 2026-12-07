@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { Attachment } from "svelte/attachments";
 
   import { ownAppearance, type Appearance } from "./appearance";
@@ -28,6 +29,7 @@
     outputFont,
     windows,
     onchange,
+    onclear,
     onclose,
   }: {
     scopes: readonly AppearanceScope[];
@@ -41,6 +43,8 @@
     windows: Readonly<Record<string, Appearance>>;
     /** A scope's whole appearance changed; every edit applies at once (the live preview). */
     onchange: (scopeId: string, next: Appearance) => void;
+    /** Every window's own appearance and the main output's font were cleared (Global only). */
+    onclear: () => void;
     /** The dialog closed; `kept` is true only for OK. */
     onclose: (kept: boolean) => void;
   } = $props();
@@ -56,6 +60,12 @@
   // svelte-ignore state_referenced_locally
   let selected = $state(initial);
   let kept = false;
+  // The inline "clear all window overrides" confirmation is showing.
+  let confirming = $state(false);
+  let clearButton: HTMLButtonElement | undefined = $state();
+  let cancelClear: HTMLButtonElement | undefined = $state();
+  const confirmTitleId = `appearance-confirm-title-${id}`;
+  const confirmTextId = `appearance-confirm-text-${id}`;
 
   const current = $derived(scopes.find((entry) => entry.id === selected) ?? scopes[0]);
   const kind = $derived(current?.kind ?? "global");
@@ -119,6 +129,23 @@
     };
   };
 
+  async function askClear(): Promise<void> {
+    confirming = true;
+    await tick();
+    cancelClear?.focus();
+  }
+
+  async function dismissClear(): Promise<void> {
+    confirming = false;
+    await tick();
+    clearButton?.focus();
+  }
+
+  async function confirmClear(): Promise<void> {
+    onclear();
+    await dismissClear();
+  }
+
   function close(event: Event & { currentTarget: HTMLElement }): void {
     event.currentTarget.closest("dialog")?.close();
   }
@@ -128,6 +155,13 @@
   data-owns-focus
   aria-labelledby={titleId}
   {@attach modal}
+  oncancel={(event) => {
+    // Escape while the confirmation shows dismisses only the confirmation.
+    if (confirming) {
+      event.preventDefault();
+      void dismissClear();
+    }
+  }}
   onclose={() => {
     onclose(kept);
   }}
@@ -252,34 +286,81 @@
       </select>
     {/if}
 
-    <div class="actions">
-      <button
-        type="button"
-        onclick={() => {
-          if (current !== undefined) onchange(current.id, {});
-        }}
+    {#if confirming}
+      <div
+        class="confirm"
+        role="alertdialog"
+        aria-labelledby={confirmTitleId}
+        aria-describedby={confirmTextId}
       >
-        Reset
-      </button>
-      <button
-        type="button"
-        onclick={(event) => {
-          kept = false;
-          close(event);
-        }}
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        onclick={(event) => {
-          kept = true;
-          close(event);
-        }}
-      >
-        OK
-      </button>
-    </div>
+        <span>
+          <strong id={confirmTitleId}>Clear all window overrides?</strong>
+          <span id={confirmTextId}>
+            Every window loses its own look and Main output its font. Global stays.
+          </span>
+        </span>
+        <span class="buttons">
+          <button
+            type="button"
+            bind:this={cancelClear}
+            onclick={() => {
+              void dismissClear();
+            }}
+          >
+            Keep overrides
+          </button>
+          <button
+            type="button"
+            onclick={() => {
+              void confirmClear();
+            }}
+          >
+            Clear overrides
+          </button>
+        </span>
+      </div>
+    {:else}
+      <div class="actions">
+        {#if kind === "global"}
+          <button
+            type="button"
+            class="clear"
+            bind:this={clearButton}
+            onclick={() => {
+              void askClear();
+            }}
+          >
+            Clear all window overrides
+          </button>
+        {/if}
+        <button
+          type="button"
+          onclick={() => {
+            if (current !== undefined) onchange(current.id, {});
+          }}
+        >
+          {isWindow ? "Use global for this window" : "Reset"}
+        </button>
+        <button
+          type="button"
+          onclick={(event) => {
+            kept = false;
+            close(event);
+          }}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onclick={(event) => {
+            kept = true;
+            close(event);
+          }}
+        >
+          OK
+        </button>
+      </div>
+    {/if}
   </div>
 </dialog>
 
@@ -299,7 +380,7 @@
   .body {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.35rem;
     padding: 0.5rem 1rem 1rem;
     min-width: 20rem;
     max-height: 90vh;
@@ -340,7 +421,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    margin: 0.25rem 0;
+    margin: 0.1rem 0;
   }
   .name {
     min-width: 7rem;
@@ -348,6 +429,22 @@
   .hex {
     color: #c9c9c9;
     font-family: var(--font-interface, monospace);
+  }
+  .clear {
+    margin-right: auto;
+  }
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #c9a227;
+  }
+  .buttons {
+    display: flex;
+    gap: 0.5rem;
   }
   .actions {
     display: flex;

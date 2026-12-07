@@ -48,9 +48,11 @@ interface Options {
 function render(options: Options = {}): {
   dialog: HTMLDialogElement;
   onchange: ReturnType<typeof vi.fn>;
+  onclear: ReturnType<typeof vi.fn>;
   onclose: ReturnType<typeof vi.fn>;
 } {
   const onchange = vi.fn();
+  const onclear = vi.fn();
   const onclose = vi.fn();
   app = mount(AppearanceDialog, {
     target,
@@ -61,13 +63,14 @@ function render(options: Options = {}): {
       outputFont: options.outputFont ?? {},
       windows: options.windows ?? {},
       onchange,
+      onclear,
       onclose,
     },
   });
   flushSync();
   const dialog = target.querySelector("dialog");
   if (!dialog) throw new Error("no dialog");
-  return { dialog, onchange, onclose };
+  return { dialog, onchange, onclear, onclose };
 }
 
 function select(label: string): HTMLSelectElement {
@@ -282,9 +285,9 @@ describe("AppearanceDialog window scope", () => {
 });
 
 describe("AppearanceDialog closing", () => {
-  it("Reset reports an empty appearance for the scope", () => {
+  it("Use global for this window reports an empty appearance for the scope", () => {
     const { onchange, onclose } = render({ scope: "window:a", windows: { a: { fontSize: 90 } } });
-    button("Reset").click();
+    button("Use global for this window").click();
     expect(onchange).toHaveBeenCalledWith("window:a", {});
     expect(onclose).not.toHaveBeenCalled();
   });
@@ -323,5 +326,93 @@ describe("AppearanceDialog closing", () => {
     const { onclose } = render();
     target.querySelector("h2")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(onclose).not.toHaveBeenCalled();
+  });
+});
+
+function maybeButton(text: string): HTMLButtonElement | undefined {
+  return [...target.querySelectorAll<HTMLButtonElement>("button")].find(
+    (node) => node.textContent.trim() === text,
+  );
+}
+
+async function settle(): Promise<void> {
+  for (let round = 0; round < 3; round += 1) {
+    await tick();
+    flushSync();
+  }
+}
+
+describe("AppearanceDialog window overrides", () => {
+  it("labels the bottom button per scope", async () => {
+    render({ scope: "window:a" });
+    expect(maybeButton("Use global for this window")).toBeDefined();
+    expect(maybeButton("Reset")).toBeUndefined();
+    await choose(select("Scope"), "output");
+    expect(maybeButton("Reset")).toBeDefined();
+    expect(maybeButton("Use global for this window")).toBeUndefined();
+    await choose(select("Scope"), "global");
+    expect(maybeButton("Reset")).toBeDefined();
+  });
+
+  it("shows Clear all window overrides in the Global scope only", async () => {
+    render();
+    expect(maybeButton("Clear all window overrides")).toBeDefined();
+    await choose(select("Scope"), "output");
+    expect(maybeButton("Clear all window overrides")).toBeUndefined();
+    await choose(select("Scope"), "window:a");
+    expect(maybeButton("Clear all window overrides")).toBeUndefined();
+  });
+
+  it("asks first, moves focus into the confirmation and does not clear yet", async () => {
+    const { onclear } = render();
+    button("Clear all window overrides").click();
+    await settle();
+    const alert = target.querySelector('[role="alertdialog"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.getAttribute("aria-labelledby")).not.toBeNull();
+    expect(alert?.getAttribute("aria-describedby")).not.toBeNull();
+    expect(document.activeElement).toBe(button("Keep overrides"));
+    expect(onclear).not.toHaveBeenCalled();
+  });
+
+  it("confirming clears, closes only the confirmation and returns focus", async () => {
+    const { onclear, onclose } = render();
+    button("Clear all window overrides").click();
+    await settle();
+    button("Clear overrides").click();
+    await settle();
+    expect(onclear).toHaveBeenCalledOnce();
+    expect(target.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(onclose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button("Clear all window overrides"));
+  });
+
+  it("Keep overrides dismisses the confirmation without clearing", async () => {
+    const { onclear, onclose } = render();
+    button("Clear all window overrides").click();
+    await settle();
+    button("Keep overrides").click();
+    await settle();
+    expect(onclear).not.toHaveBeenCalled();
+    expect(onclose).not.toHaveBeenCalled();
+    expect(target.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.activeElement).toBe(button("Clear all window overrides"));
+  });
+
+  it("Escape while confirming dismisses only the confirmation", async () => {
+    const { dialog, onclear, onclose } = render();
+    button("Clear all window overrides").click();
+    await settle();
+    const escape = new Event("cancel", { cancelable: true });
+    dialog.dispatchEvent(escape);
+    await settle();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(target.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(onclear).not.toHaveBeenCalled();
+    expect(onclose).not.toHaveBeenCalled();
+
+    const second = new Event("cancel", { cancelable: true });
+    dialog.dispatchEvent(second);
+    expect(second.defaultPrevented).toBe(false);
   });
 });

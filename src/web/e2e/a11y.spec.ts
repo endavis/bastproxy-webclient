@@ -547,6 +547,18 @@ test("axe finds nothing with the Appearance dialog open on Global", async ({ pag
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing with the Clear all window overrides confirmation showing", async ({
+  page,
+}) => {
+  await dataWindow(page);
+  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Appearance..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Appearance" });
+  await dialog.getByRole("button", { name: "Clear all window overrides" }).click();
+  await expect(dialog.getByRole("alertdialog")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with the Appearance dialog on a window with Use global unticked", async ({
   page,
 }) => {

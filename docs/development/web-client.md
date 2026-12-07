@@ -603,9 +603,17 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   outside the `bastproxy-webclient.window.` prefix, so `hasSavedWindows` ignores it; validated field
   by field, an empty value removes the key) and travel in a layout (see Layouts).
   Every edit applies at once, to the real state and to storage (a live preview): `App` takes a
-  snapshot of every scope's appearance when the dialog opens. **OK** keeps the changes;
-  **Cancel**, the × button, **Escape** and a click on the backdrop restore the snapshot. **Reset**
-  clears the current scope's four fields (and for Main output its two). The dialog is a native
+  snapshot of every scope's appearance when the dialog opens: the global defaults, the output font
+  and every window the store holds, closed ones too. **OK** keeps the changes;
+  **Cancel**, the × button, **Escape** and a click on the backdrop restore the snapshot. The
+  bottom button clears the current scope: **Use global for this window** in a window scope
+  (its four fields), **Reset** in Global and Main output (the scope's own fields, two for Main
+  output). In **Global** only, **Clear all window overrides** asks for confirmation in an inline
+  `role="alertdialog"` row inside the dialog (focus moves to **Keep overrides**; **Escape** or
+  **Keep overrides** dismisses just the confirmation and returns the focus to the button). **Clear
+  overrides** calls `onclear`: `App` runs `windowStore.patchAll` with the four fields `undefined`
+  (so closed stored windows lose theirs too) and resets the output font to its defaults, leaving the
+  global defaults alone; **Cancel** afterwards restores everything from the snapshot. The dialog is a native
   `<dialog>` shown with `showModal()`, so the page behind it is inert and **Escape** closes it; on
   close the focus goes to the command line, or to the View button in a view-only session (which has
   no input). Tests: `appearance.test.ts`, `AppearanceDialog.test.ts` and the "App appearance dialog"

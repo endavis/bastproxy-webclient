@@ -1408,6 +1408,77 @@ describe("App appearance dialog", () => {
     expect(target.querySelector<HTMLElement>('[role="log"]')?.style.fontSize).toBe("120%");
   });
 
+  /** Two windows with their own looks, the second one closed again, and a global look. */
+  async function ownLooks(): Promise<void> {
+    localStorage.setItem(OUTPUT_FONT, JSON.stringify({ fontSize: 120 }));
+    localStorage.setItem(APPEARANCE, JSON.stringify({ colors: { text: "#111111" } }));
+    render(makeConnection());
+    hello();
+    await open(0);
+    await open(1);
+    for (const topic of ["test.alpha", "test.beta"]) {
+      await customize(topic);
+      await choose("Font type", "sans");
+      await choose("Font size", "90");
+      await choose("Transparency", "25");
+      await pickColour("Text", "#00ff00");
+      await dialogButton("OK");
+    }
+    section("test.beta").querySelector<HTMLButtonElement>('button[aria-label^="Close"]')?.click();
+    await settle();
+    expect(stored("test.beta")["open"]).toBe(false);
+  }
+
+  async function clearAllOverrides(): Promise<void> {
+    await viewAppearance();
+    await dialogButton("Clear all window overrides");
+    await dialogButton("Clear overrides");
+  }
+
+  const looks = ["fontFamily", "fontSize", "colors", "transparency"];
+
+  it("Clear all window overrides wipes open and closed windows and the output font", async () => {
+    await ownLooks();
+    await clearAllOverrides();
+    for (const topic of ["test.alpha", "test.beta"])
+      for (const name of looks) expect(stored(topic)[name]).toBeUndefined();
+    expect(stored("test.beta")["open"]).toBe(false);
+    expect(localStorage.getItem(OUTPUT_FONT)).toBeNull();
+    expect(savedGlobal()).toEqual({ colors: { text: "#111111" } });
+    expect(prop("test.alpha", "--window-text")).toBe("#111111");
+    expect(dialog().open).toBe(true);
+  });
+
+  it("Cancel after clearing restores every window, the output font and the globals", async () => {
+    await ownLooks();
+    const before = { alpha: stored("test.alpha"), beta: stored("test.beta") };
+    await clearAllOverrides();
+    await dialogButton("Cancel");
+    expect(stored("test.alpha")).toEqual(before.alpha);
+    expect(stored("test.beta")).toEqual(before.beta);
+    expect(JSON.parse(localStorage.getItem(OUTPUT_FONT) ?? "null")).toEqual({ fontSize: 120 });
+    expect(savedGlobal()).toEqual({ colors: { text: "#111111" } });
+  });
+
+  it("OK after clearing keeps the cleared windows", async () => {
+    await ownLooks();
+    await clearAllOverrides();
+    await dialogButton("OK");
+    for (const topic of ["test.alpha", "test.beta"])
+      for (const name of looks) expect(stored(topic)[name]).toBeUndefined();
+    expect(localStorage.getItem(OUTPUT_FONT)).toBeNull();
+  });
+
+  it("Keep overrides in the confirmation changes nothing", async () => {
+    await ownLooks();
+    const before = stored("test.alpha");
+    await viewAppearance();
+    await dialogButton("Clear all window overrides");
+    await dialogButton("Keep overrides");
+    expect(stored("test.alpha")).toEqual(before);
+    expect(JSON.parse(localStorage.getItem(OUTPUT_FONT) ?? "null")).toEqual({ fontSize: 120 });
+  });
+
   it("Escape-style native close cancels too", async () => {
     render(makeConnection());
     hello();
@@ -1432,7 +1503,7 @@ describe("App appearance dialog", () => {
     expect(stored("test.alpha")["transparency"]).toBe(50);
   });
 
-  it("Reset clears the four fields of the scope", async () => {
+  it("Use global for this window clears the four fields of the scope", async () => {
     render(makeConnection());
     hello();
     await open(0);
@@ -1442,7 +1513,7 @@ describe("App appearance dialog", () => {
     await choose("Transparency", "25");
     await pickColour("Text", "#00ff00");
     expect(stored("test.alpha")).toMatchObject({ fontFamily: "sans", fontSize: 90 });
-    await dialogButton("Reset");
+    await dialogButton("Use global for this window");
     const after = stored("test.alpha");
     for (const name of ["fontFamily", "fontSize", "colors", "transparency"])
       expect(after[name]).toBeUndefined();

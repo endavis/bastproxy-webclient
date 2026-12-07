@@ -1347,3 +1347,46 @@ test("Escape closes the Appearance dialog and returns the focus to the command l
   await expect(page.getByLabel("Command")).toBeFocused();
   expect(harness.problems).toEqual([]);
 });
+
+test("Clear all window overrides asks first, Escape dismisses only the confirmation, confirming clears and Cancel restores", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  await toggle(page, "test.alpha");
+  const alpha = win(page, "test.alpha");
+  await expect(alpha).toContainText("hp");
+
+  await openWindowMenu(page, "test.alpha", "Appearance");
+  await page.getByRole("menuitem", { name: "Customize..." }).click();
+  const own = page.getByRole("dialog", { name: "Appearance" });
+  await expect(own.getByRole("button", { name: "Use global for this window" })).toBeVisible();
+  await expect(own.getByRole("button", { name: "Clear all window overrides" })).toHaveCount(0);
+  await own.getByLabel("Use global Text colour").uncheck();
+  await own.getByLabel("Text colour", { exact: true }).fill("#00ff00");
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(0, 255, 0)");
+  await own.getByRole("button", { name: "OK" }).click();
+  await expect(own).toBeHidden();
+
+  const dialog = await openGlobalAppearance(page);
+  const clear = dialog.getByRole("button", { name: "Clear all window overrides" });
+  await clear.click();
+  const confirm = dialog.getByRole("alertdialog");
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByRole("button", { name: "Keep overrides" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(clear).toBeFocused();
+  expect(await css(alpha, "color")).toBe("rgb(0, 255, 0)");
+
+  await clear.click();
+  await confirm.getByRole("button", { name: "Clear overrides" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(229, 229, 229)");
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => css(alpha, "color")).toBe("rgb(0, 255, 0)");
+  expect(harness.problems).toEqual([]);
+});

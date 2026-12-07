@@ -344,6 +344,19 @@
     }
   }
 
+  // Every stored window (open or closed) loses its own look and the main output goes back to
+  // its defaults; the global defaults stay. Cancel restores it all from the snapshot.
+  function clearWindowOverrides(): void {
+    windowStore.patchAll({
+      fontFamily: undefined,
+      fontSize: undefined,
+      colors: undefined,
+      transparency: undefined,
+    });
+    outputFont = {};
+    saveOutputFont(storage, outputFont);
+  }
+
   function closeAppearance(kept: boolean): void {
     const snapshot = appearanceSnapshot;
     if (!kept && snapshot !== null) {
@@ -787,6 +800,7 @@
         Object.entries(windows).map(([topic, state]) => [topic, ownAppearance(state)]),
       )}
       onchange={onAppearanceChange}
+      onclear={clearWindowOverrides}
       onclose={closeAppearance}
     />
   {/if}
