@@ -22,17 +22,17 @@ from doit.action import CmdAction
 
 from tools.doit import web
 from tools.doit.build import _unexpected_app_members
-from tools.doit.maintenance import task_cleanup
+from tools.doit.maintenance import task_code_cleanup
 from tools.doit.quality import (
-    task_check,
-    task_deadcode,
-    task_format,
-    task_format_check,
-    task_lint,
-    task_type_check,
+    task_code_check,
+    task_code_deadcode,
+    task_code_format,
+    task_code_format_check,
+    task_code_lint,
+    task_code_type_check,
 )
-from tools.doit.security import task_audit, task_licenses, task_sbom
-from tools.doit.testing import task_test
+from tools.doit.security import task_deps_audit, task_deps_licenses, task_deps_sbom
+from tools.doit.testing import task_code_test
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEB_ROOT = REPO_ROOT / "src" / "web"
@@ -73,15 +73,15 @@ class TestWiring:
     @pytest.mark.parametrize(
         ("task", "counterpart"),
         [
-            (task_lint, "web_lint"),
-            (task_format, "web_format"),
-            (task_format_check, "web_format_check"),
-            (task_type_check, "web_typecheck"),
-            (task_deadcode, "web_deadcode"),
-            (task_audit, "web_audit"),
-            (task_licenses, "web_licenses"),
-            (task_sbom, "web_sbom"),
-            (task_test, "web_test"),
+            (task_code_lint, "web_lint"),
+            (task_code_format, "web_format"),
+            (task_code_format_check, "web_format_check"),
+            (task_code_type_check, "web_typecheck"),
+            (task_code_deadcode, "web_deadcode"),
+            (task_deps_audit, "web_audit"),
+            (task_deps_licenses, "web_licenses"),
+            (task_deps_sbom, "web_sbom"),
+            (task_code_test, "web_test"),
         ],
     )
     def test_python_task_depends_on_its_web_counterpart(
@@ -90,19 +90,19 @@ class TestWiring:
         assert counterpart in task()["task_dep"]
 
     def test_check_installs_and_builds_the_web_app(self) -> None:
-        deps = task_check()["task_dep"]
+        deps = task_code_check()["task_dep"]
         assert "web_install" in deps
         assert deps.index("web_build") > deps.index("web_install")
 
     def test_check_runs_the_browser_smoke_test_after_the_build(self) -> None:
-        deps = task_check()["task_dep"]
+        deps = task_code_check()["task_dep"]
         assert deps.index("web_e2e") > deps.index("web_build")
 
     def test_e2e_depends_on_install_and_build(self) -> None:
         assert web.task_web_e2e()["task_dep"] == ["web_install", "web_build"]
 
     def test_check_never_downloads_a_browser(self) -> None:
-        assert "web_browsers" not in task_check()["task_dep"]
+        assert "web_browsers" not in task_code_check()["task_dep"]
 
     def test_browsers_installs_chromium_without_system_dependencies(self) -> None:
         import json
@@ -111,8 +111,8 @@ class TestWiring:
         assert scripts["browsers"] == "playwright install chromium"
         assert scripts["e2e"] == "playwright test"
 
-    def test_check_still_starts_with_env_check(self) -> None:
-        assert task_check()["task_dep"][0] == "env_check"
+    def test_code_check_still_starts_with_deps_check(self) -> None:
+        assert task_code_check()["task_dep"][0] == "deps_check"
 
     @pytest.mark.parametrize("name", [n for n in WEB_TASKS if n not in ("web_install", "web_node")])
     def test_every_web_task_depends_on_web_install(self, name: str) -> None:
@@ -150,12 +150,12 @@ class TestWiring:
     def test_cleanup_removes_the_web_build(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import inspect
 
-        assert "src/web/dist" in inspect.getsource(task_cleanup)
+        assert "src/web/dist" in inspect.getsource(task_code_cleanup)
 
     def test_cleanup_removes_the_browser_test_output(self) -> None:
         import inspect
 
-        assert "src/web/test-results" in inspect.getsource(task_cleanup)
+        assert "src/web/test-results" in inspect.getsource(task_code_cleanup)
 
 
 VERSION = "22.23.5"

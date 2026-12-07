@@ -354,7 +354,7 @@ def _integration_action() -> bool:
 def task_web_integration() -> dict[str, Any]:
     """Run the web app against a real bastproxy checkout (``BASTPROXY_CORE_DIR``), POSIX only.
 
-    Not part of ``check``: it needs a bastproxy checkout and Chromium (``doit web_browsers``).
+    Not part of ``code_check``: it needs a bastproxy checkout and Chromium (``doit web_browsers``).
     """
     return {
         "actions": [_integration_action],
