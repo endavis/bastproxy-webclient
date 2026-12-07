@@ -41,3 +41,21 @@ test("an output link shows the proxy's full command line as its tooltip", async 
   await expect(ann).toHaveAttribute("aria-description", "#bp.test.cookbook.greet Ann");
   expect(problems).toEqual([]);
 });
+
+test("a click on a link with a menu open closes the menu and keeps typing in the input", async ({
+  page,
+}) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  // Run it a few times so the newest link sits below the menu, which opens over the log's top.
+  for (let i = 0; i < 4; i++) await runCommand(page, "#bp.test.cookbook.links");
+  await expect(page.getByRole("log")).toContainText("Click to greet Ann");
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await page.getByRole("log").getByRole("button", { name: "Ann" }).last().click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.keyboard.type("abc");
+  await expect(page.getByLabel("Command")).toHaveValue("abc");
+  expect(problems).toEqual([]);
+});

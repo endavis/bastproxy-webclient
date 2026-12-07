@@ -135,3 +135,27 @@ test("an output link shows its hint as a tooltip and a description, named by its
   await expect(bare).toHaveAttribute("title", "demo.go north");
   await expect(bare).toHaveAttribute("aria-description", "demo.go north");
 });
+
+test("a click on an output link with a menu open closes the menu and keeps typing in the input", async ({
+  page,
+}) => {
+  // Plain lines before the link push it below the menu, which opens over the top of the log.
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as Record<string, unknown>;
+      if (message["type"] === "call") ws.send(callResult(message["id"], "went north"));
+    });
+    ws.send(hello());
+    for (let i = 0; i < 12; i++) ws.send(output(`filler ${i}`, { record: `f${i}` }));
+    ws.send(linkedOutput("exits: ", "go north", link, " end", "r1"));
+  });
+  await page.goto("/");
+  await expect(page.getByRole("log")).toContainText("go north");
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await page.getByRole("button", { name: "go north" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByLabel("Command")).toBeFocused();
+  await page.keyboard.type("abc");
+  await expect(page.getByLabel("Command")).toHaveValue("abc");
+});

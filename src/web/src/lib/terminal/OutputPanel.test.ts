@@ -466,6 +466,39 @@ describe("OutputPanel links", () => {
     expect(down({ button: 2 }).defaultPrevented).toBe(false);
   });
 
+  describe("a press on a link with a menu open", () => {
+    const press = (): void => {
+      button()?.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    };
+
+    it("blurs a focused menu item so the menu can close", () => {
+      render({ lines: [linked()] });
+      const menu = document.createElement("div");
+      menu.setAttribute("role", "menu");
+      const item = document.createElement("button");
+      item.setAttribute("role", "menuitem");
+      menu.append(item);
+      document.body.append(menu);
+      item.focus();
+      expect(document.activeElement).toBe(item);
+      press();
+      expect(document.activeElement).not.toBe(item);
+      menu.remove();
+    });
+
+    it("leaves the input's focus alone", () => {
+      render({ lines: [linked()] });
+      const input = document.createElement("input");
+      document.body.append(input);
+      input.focus();
+      press();
+      expect(document.activeElement).toBe(input);
+      input.remove();
+    });
+  });
+
   describe("clearing the result", () => {
     const shown = async (): Promise<void> => {
       const call = vi.fn<Call>().mockResolvedValue(ok);

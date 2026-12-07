@@ -58,6 +58,14 @@
     if (event.button !== 0) return;
     event.preventDefault();
     window.getSelection()?.removeAllRanges();
+    // preventDefault keeps focus where it was; an open menu closes on focusout, so let go of it.
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      (active.closest('[role="menu"]') !== null || active.getAttribute("aria-expanded") === "true")
+    ) {
+      active.blur();
+    }
   }
 
   const shown = $derived(lines.length > maxLines ? lines.slice(lines.length - maxLines) : lines);
