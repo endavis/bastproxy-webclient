@@ -326,3 +326,181 @@ export async function layoutProxy(
   });
   return { layouts, defaultName: () => defaultName, requests };
 }
+
+/** What a mocked proxy does with the plugin requests of one page. */
+export interface PluginProxy {
+  /** Every request frame received, in order. */
+  requests: Record<string, unknown>[];
+  /** The lines the page sent as input, in order, and any call frame it sent. */
+  inputs: string[];
+  calls: string[];
+  /** The current values of the Web plugin's settings. */
+  values: Record<string, unknown>;
+  /** Unload the Web plugin: the topic updates and a get is refused. */
+  unload: () => void;
+  /** Load it again. */
+  load: () => void;
+}
+
+const PLUGINS_TOPIC = "web.plugins.state";
+
+const pluginEntry = (id: string, name: string, pkg: string): Record<string, unknown> => ({
+  id,
+  name,
+  short_name: name.toLowerCase(),
+  package: pkg,
+  version: "1.0",
+  purpose: `${name} plugin`,
+  can_reload: true,
+  can_unload: true,
+});
+
+/**
+ * Route `/ws` to a proxy that lists the plugins topic, sends its snapshot and answers
+ * web.plugins.get and web.plugins.set for a Web plugin the way the proxy's plugins plugin does:
+ * a refused port gives an `invalid` answer with a message, and every change updates the topic.
+ * Two other plugins are listed so the menu has groups. A call runs a command and answers with
+ * one line.
+ */
+export async function pluginProxy(
+  page: import("@playwright/test").Page,
+  options: { viewOnly?: boolean } = {},
+): Promise<PluginProxy> {
+  const requests: Record<string, unknown>[] = [];
+  const inputs: string[] = [];
+  const calls: string[] = [];
+  const values: Record<string, unknown> = { port: 80, enabled: true };
+  const defaults: Record<string, unknown> = { port: 8080, enabled: true };
+  let loaded = true;
+  let current: { send: (frame: string) => void } | null = null;
+
+  const snapshotData = (): Record<string, unknown> => ({
+    plugins: [
+      ...(loaded ? [pluginEntry("plugins.core.web", "Web", "plugins.core")] : []),
+      pluginEntry("plugins.core.layouts", "Layouts", "plugins.core"),
+      pluginEntry("plugins.test.cookbook", "Cookbook", "plugins.test"),
+    ],
+    settings: { "plugins.core.web": { ...values } },
+  });
+  const push = (): void => current?.send(update(PLUGINS_TOPIC, snapshotData()));
+
+  const detail = (): Record<string, unknown> => ({
+    plugin: "plugins.core.web",
+    help: "The web plugin serves the web client.",
+    settings: [
+      { name: "port", type: "int", help: "The port" },
+      { name: "enabled", type: "bool", help: "Serve the web client" },
+    ].map((setting) => ({
+      ...setting,
+      value: values[setting.name],
+      default: defaults[setting.name],
+      readonly: false,
+      secret: false,
+    })),
+    commands: [
+      {
+        name: "status",
+        command: "#bp.plugins.core.web.status",
+        group: "info",
+        short_help: "Show the web status",
+        description: "Show the web status",
+        arguments: [],
+      },
+      {
+        name: "kick",
+        command: "#bp.plugins.core.web.kick",
+        group: "info",
+        short_help: "Kick a client",
+        description: "Kick a client",
+        arguments: [{ name: "client", help: "Which client", required: true }],
+      },
+    ],
+  });
+
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    current = ws;
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as Record<string, unknown>;
+      if (message["type"] === "subscribe") {
+        if (message["topic"] === PLUGINS_TOPIC) ws.send(snapshot(PLUGINS_TOPIC, snapshotData()));
+        return;
+      }
+      if (message["type"] === "input") {
+        inputs.push(String(message["text"]));
+        ws.send(output("The web plugin is serving", { record: `run-${inputs.length}` }));
+        return;
+      }
+      if (message["type"] === "call") {
+        calls.push(String(message["command"]));
+        return;
+      }
+      if (message["type"] !== "request") return;
+      requests.push(message);
+      const { id } = message;
+      const name = String(message["name"]);
+      const data = (message["data"] ?? {}) as Record<string, unknown>;
+      if (name === "web.plugins.get") {
+        ws.send(
+          loaded && data["plugin"] === "plugins.core.web"
+            ? response(id, name, detail())
+            : failedResponse(id, name, "unknown_plugin"),
+        );
+        return;
+      }
+      if (name !== "web.plugins.set") {
+        ws.send(requestError(id, "unknown_request"));
+        return;
+      }
+      if (options.viewOnly === true) {
+        ws.send(requestError(id, "view_only"));
+        return;
+      }
+      const setting = String(data["setting"]);
+      const next = data["default"] === true ? defaults[setting] : data["value"];
+      if (setting === "port" && !(Number(next) >= 1 && Number(next) <= 65535)) {
+        ws.send(
+          JSON.stringify({
+            v: 1,
+            type: "response",
+            id,
+            name,
+            ok: false,
+            code: "invalid",
+            message: "port must be 1 to 65535",
+          }),
+        );
+        return;
+      }
+      values[setting] =
+        setting === "port"
+          ? Number(next)
+          : setting === "enabled"
+            ? next === "true" || next === true
+            : next;
+      ws.send(
+        response(id, name, {
+          plugin: data["plugin"],
+          setting,
+          value: values[setting],
+          message: `${setting} is now ${String(values[setting])}`,
+        }),
+      );
+      push();
+    });
+    ws.send(hello("9.9", [PLUGINS_TOPIC], undefined, options.viewOnly === true));
+  });
+  return {
+    requests,
+    inputs,
+    calls,
+    values,
+    unload: () => {
+      loaded = false;
+      push();
+    },
+    load: () => {
+      loaded = true;
+      push();
+    },
+  };
+}

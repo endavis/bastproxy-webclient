@@ -105,6 +105,7 @@ nav:
   - Usage:
       - Basics: usage/basics.md
       - CLI Guide: usage/cli.md
+      - Plugin Menu: usage/plugin-menu.md
   - Development:
       - Coding Standards: development/coding-standards.md
       - CI/CD & Testing: development/ci-cd-testing.md

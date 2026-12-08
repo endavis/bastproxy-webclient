@@ -34,7 +34,7 @@ from .web import WEB_DIR, _node_env
 
 PROFILE_PREFIX = "web-integration-"
 FIXTURE_PLUGINS = Path(WEB_DIR) / "e2e-integration" / "proxy-plugins" / "bpwce2e"
-FIXTURE_PLUGIN_IDS = ("plugins.test.cookbook", "plugins.bpwce2e.menuview")
+FIXTURE_PLUGIN_IDS = ("plugins.test.cookbook", "plugins.bpwce2e.menuview", "plugins.web.plugins")
 RESERVED_PORTS = frozenset({9998, 9999})
 READY_TIMEOUT_SECONDS = 60.0
 STOP_TIMEOUT_SECONDS = 15.0
