@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Reply } from "../protocol/types";
   import type { Appearance } from "../windows/appearance";
   import type { Rect } from "../windows/geometry";
   import WindowShell from "../windows/WindowShell.svelte";
@@ -7,7 +6,7 @@
   import { getPlugin, type PluginState, type Requester } from "./plugins";
 
   interface Source extends Requester {
-    call?(command: string, args?: string | string[] | null): Promise<Reply>;
+    send?(text: string): boolean;
   }
 
   let {

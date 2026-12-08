@@ -1,11 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
 
-  import type { Reply } from "../protocol/types";
-  import { onInputSent } from "../terminal/activity";
+  import { noteInputSent } from "../terminal/activity";
   import { focusInput } from "../terminal/focus";
-  import { spanClass } from "../terminal/spans";
-  import { callLink } from "../view/links";
   import type { WindowTabs } from "../windows/tabs";
   import {
     fetchPlugin,
@@ -23,8 +20,8 @@
   import SettingRow from "./SettingRow.svelte";
 
   interface Source extends Requester {
-    /** Runs a command for its Run button. */
-    call?(command: string, args?: string | string[] | null): Promise<Reply>;
+    /** Sends a line as the input bar does, for the Run button; false when it did not go out. */
+    send?(text: string): boolean;
   }
 
   let {
@@ -53,7 +50,6 @@
   let loadRun = 0;
   // Values the proxy answered to a change, shown until the topic's next snapshot carries them.
   let answered: Record<string, unknown> = $state.raw({});
-  let status: Reply["lines"] = $state.raw([]);
 
   async function load(): Promise<void> {
     loadRun += 1;
@@ -93,9 +89,6 @@
     });
   });
 
-  // The result of a Run clears on the user's next command.
-  $effect(() => onInputSent(() => (status = [])));
-
   function valueOf(setting: PluginSetting): unknown {
     if (setting.secret) return undefined;
     if (setting.name in answered) return answered[setting.name];
@@ -119,10 +112,9 @@
     }
   }
 
-  const call = $derived(source.call === undefined ? undefined : source.call.bind(source));
-
+  /** Send the command as if typed and entered: its output shows in the main output. */
   async function run(command: PluginCommand): Promise<void> {
-    status = await callLink(call, { command: command.command });
+    if (source.send?.(command.command) === true) noteInputSent();
     await tick();
     focusInput();
   }
@@ -205,27 +197,6 @@
         {/each}
       </ul>
     {/if}
-    <div class="statuswrap">
-      <div class="status" role="status">
-        {#each status as line, row (row)}
-          <div>
-            {#each line as span, index (index)}
-              <span class={spanClass(span)}>{span.text}</span>
-            {/each}
-          </div>
-        {/each}
-      </div>
-      {#if status.length > 0}
-        <button
-          type="button"
-          class="dismiss"
-          aria-label="Dismiss command result"
-          onclick={() => (status = [])}
-        >
-          ×
-        </button>
-      {/if}
-    </div>
   {:else if tabs.active === "Help"}
     {#if detail.help.trim() === ""}
       <p class="note">This plugin has no help text.</p>
@@ -271,18 +242,6 @@
   .helptext {
     margin: 0;
     white-space: pre-wrap;
-  }
-  .statuswrap {
-    position: relative;
-  }
-  .status {
-    white-space: pre-wrap;
-  }
-  .dismiss {
-    position: absolute;
-    top: 0;
-    right: 0;
-    padding: 0 0.25rem;
   }
   button {
     font: inherit;

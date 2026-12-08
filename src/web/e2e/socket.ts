@@ -331,7 +331,8 @@ export async function layoutProxy(
 export interface PluginProxy {
   /** Every request frame received, in order. */
   requests: Record<string, unknown>[];
-  /** The commands the page ran, in order. */
+  /** The lines the page sent as input, in order, and any call frame it sent. */
+  inputs: string[];
   calls: string[];
   /** The current values of the Web plugin's settings. */
   values: Record<string, unknown>;
@@ -366,6 +367,7 @@ export async function pluginProxy(
   options: { viewOnly?: boolean } = {},
 ): Promise<PluginProxy> {
   const requests: Record<string, unknown>[] = [];
+  const inputs: string[] = [];
   const calls: string[] = [];
   const values: Record<string, unknown> = { port: 80, enabled: true };
   const defaults: Record<string, unknown> = { port: 8080, enabled: true };
@@ -423,9 +425,13 @@ export async function pluginProxy(
         if (message["topic"] === PLUGINS_TOPIC) ws.send(snapshot(PLUGINS_TOPIC, snapshotData()));
         return;
       }
+      if (message["type"] === "input") {
+        inputs.push(String(message["text"]));
+        ws.send(output("The web plugin is serving", { record: `run-${inputs.length}` }));
+        return;
+      }
       if (message["type"] === "call") {
         calls.push(String(message["command"]));
-        ws.send(callResult(message["id"], "The web plugin is serving"));
         return;
       }
       if (message["type"] !== "request") return;
@@ -485,6 +491,7 @@ export async function pluginProxy(
   });
   return {
     requests,
+    inputs,
     calls,
     values,
     unload: () => {

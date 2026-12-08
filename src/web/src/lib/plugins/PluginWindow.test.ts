@@ -1,8 +1,8 @@
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CallError, RequestError } from "../protocol/connection";
-import type { Reply } from "../protocol/types";
+import { RequestError } from "../protocol/connection";
+import { onInputSent } from "../terminal/activity";
 import { parsePluginState, type PluginState } from "./plugins";
 import PluginHarness from "./testing/PluginHarness.svelte";
 
@@ -86,17 +86,12 @@ const detail = (): Record<string, unknown> => ({
   ],
 });
 
-const reply = (text: string): Reply => ({
-  lines: [[{ text, fg: null, bg: null, bold: false }]],
-  data: null,
-});
-
 let target: HTMLDivElement;
 let app: { set: (next: PluginState | null) => void } | undefined;
 const onclose = vi.fn();
 const onmove = vi.fn();
 const request = vi.fn();
-const call = vi.fn();
+const send = vi.fn();
 
 async function settle(): Promise<void> {
   for (let round = 0; round < 6; round += 1) {
@@ -114,7 +109,7 @@ async function render(
     props: {
       first,
       plugin: "a.web",
-      source: { request, call },
+      source: { request, send },
       rect,
       onmove,
       onclose,
@@ -174,7 +169,7 @@ beforeEach(() => {
     if (name === "web.plugins.get") return Promise.resolve(detail());
     return Promise.reject(new Error(`unexpected ${name}`));
   });
-  call.mockReset();
+  send.mockReset();
   onclose.mockReset();
   onmove.mockReset();
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
@@ -423,26 +418,39 @@ describe("PluginWindow", () => {
       expect(names).toEqual(["Run #bp.a.web.status", "Run #bp.a.web.list"]);
     });
 
-    it("runs the command and shows its lines", async () => {
-      call.mockResolvedValueOnce(reply("All good"));
+    it("sends the command as typed input and shows no result in the window", async () => {
+      send.mockReturnValueOnce(true);
       await render();
       await openTab("Commands");
       target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.status"]')?.click();
       await settle();
-      expect(call).toHaveBeenCalledWith("#bp.a.web.status", undefined);
-      expect(target.querySelector('[role="status"]')?.textContent).toContain("All good");
-      target.querySelector<HTMLButtonElement>('[aria-label="Dismiss command result"]')?.click();
-      await settle();
-      expect(target.querySelector('[role="status"]')?.textContent).toBe("");
+      expect(send).toHaveBeenCalledExactlyOnceWith("#bp.a.web.status");
+      expect(target.querySelector('[role="status"]')).toBeNull();
+      expect(target.querySelector('[aria-label="Dismiss command result"]')).toBeNull();
     });
 
-    it("shows the lines of a refused call", async () => {
-      call.mockRejectedValueOnce(new CallError("failed", "failed", reply("It failed")));
+    it("tells the other result panels the user sent a command, as a typed line does", async () => {
+      const seen = vi.fn();
+      const stop = onInputSent(seen);
+      send.mockReturnValueOnce(true);
       await render();
       await openTab("Commands");
       target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.status"]')?.click();
       await settle();
-      expect(target.querySelector('[role="status"]')?.textContent).toContain("It failed");
+      expect(seen).toHaveBeenCalledOnce();
+      stop();
+    });
+
+    it("does not clear other results when the line did not go out", async () => {
+      const seen = vi.fn();
+      const stop = onInputSent(seen);
+      send.mockReturnValueOnce(false);
+      await render();
+      await openTab("Commands");
+      target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.status"]')?.click();
+      await settle();
+      expect(seen).not.toHaveBeenCalled();
+      stop();
     });
 
     it("has a note for a plugin with no commands", async () => {

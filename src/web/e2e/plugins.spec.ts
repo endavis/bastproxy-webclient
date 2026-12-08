@@ -73,15 +73,32 @@ test("shows the proxy's message when it refuses a value", async ({ page }) => {
   expect(proxy.values["port"]).toBe(80);
 });
 
-test("runs a command with no required argument and shows its result", async ({ page }) => {
+test("Run sends the command as typed input and its output shows in the main output", async ({
+  page,
+}) => {
   const proxy = await pluginProxy(page);
   await ready(page);
   await openWeb(page);
   const box = windowOf(page);
   await box.getByRole("tab", { name: "Commands" }).click();
   await box.getByRole("button", { name: "Run #bp.plugins.core.web.status" }).click();
-  await expect(box.getByRole("status")).toContainText("The web plugin is serving");
-  expect(proxy.calls).toEqual(["#bp.plugins.core.web.status"]);
+  await expect(page.getByRole("log", { name: "MUD output" })).toContainText(
+    "The web plugin is serving",
+  );
+  await expect(box).not.toContainText("The web plugin is serving");
+  await expect(box.getByRole("status")).toHaveCount(0);
+  expect(proxy.inputs).toEqual(["#bp.plugins.core.web.status"]);
+  expect(proxy.calls).toEqual([]);
+});
+
+test("Run is disabled in a view-only session", async ({ page }) => {
+  const proxy = await pluginProxy(page, { viewOnly: true });
+  await ready(page);
+  await openWeb(page);
+  const box = windowOf(page);
+  await box.getByRole("tab", { name: "Commands" }).click();
+  await expect(box.getByRole("button", { name: "Run #bp.plugins.core.web.status" })).toBeDisabled();
+  expect(proxy.inputs).toEqual([]);
 });
 
 test("a view-only session sees the settings but cannot change them", async ({ page }) => {

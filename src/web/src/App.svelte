@@ -572,7 +572,7 @@
   const pluginSource = {
     request: (name: string, data?: Record<string, unknown>): Promise<unknown> =>
       connection.request(name, data),
-    call: (command: string, args?: string | string[] | null) => connection.call(command, args),
+    send: (text: string) => connection.sendInput(text),
   };
 
   function nextLayer(): number {

@@ -2532,6 +2532,48 @@ describe("App plugins", () => {
     localStorage.clear();
   });
 
+  describe("Run", () => {
+    const status = {
+      name: "status",
+      command: "#bp.c.web.status",
+      group: "c.web",
+      short_help: "",
+      description: "show status",
+      arguments: [],
+    };
+
+    async function openWithCommand(viewOnly: boolean): Promise<void> {
+      render(makeConnection());
+      hello([TOPIC], viewOnly);
+      await snapshot(state());
+      await choosePlugin("plugins.core", "Web");
+      await ok("web.plugins.get", { ...(detail() as object), commands: [status] });
+      const tab = [...window_().querySelectorAll<HTMLElement>('[role="tab"]')].find(
+        (node) => node.textContent.trim() === "Commands",
+      );
+      tab?.click();
+      await settle();
+    }
+
+    it("sends the command as typed input, with no call and no result in the window", async () => {
+      await openWithCommand(false);
+      window_().querySelector<HTMLButtonElement>('[aria-label="Run #bp.c.web.status"]')?.click();
+      await settle();
+      expect(last().sent).toContainEqual({ v: 1, type: "input", text: "#bp.c.web.status" });
+      expect(last().sent.some((m) => m["type"] === "call")).toBe(false);
+      expect(window_().querySelector('[role="status"]')).toBeNull();
+    });
+
+    it("is disabled in a view-only session and sends nothing", async () => {
+      await openWithCommand(true);
+      const run = window_().querySelector<HTMLButtonElement>('[aria-label="Run #bp.c.web.status"]');
+      expect(run?.disabled).toBe(true);
+      run?.click();
+      await settle();
+      expect(last().sent.some((m) => m["type"] === "input")).toBe(false);
+    });
+  });
+
   it("has no Plugins menu while the proxy does not list the topic", () => {
     render(makeConnection());
     hello(["test.alpha"]);
