@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796657272807,
+  "lastUpdate": 1796754237768,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3776,6 +3776,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.0887714048317062e-7",
             "extra": "mean: 2.2459753850949755 usec\nrounds: 47195"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d76dc85bdec1058a4868954a1c2745b85bdbeb2e",
+          "message": "feat: a Plugin menu that shows and changes plugin settings, commands and help (merges PR #140, addresses #51)\n\n* feat: a Plugin menu that shows and changes plugin settings, commands and help\n\nAdd a Plugins menu, shown when the proxy offers the web.plugins.state topic. It lists\nthe loaded plugins grouped by package and opens a window for one, with Settings,\nCommands and Help tabs.\n\nSettings shows each value, default and help with a control that fits its type (toggle,\nnumber, text), a Restore default button, and the proxy's own message when a value is\nrefused. A secret setting is shown as not viewable. Commands lists every command with\nits help and runs one that needs no arguments through the existing command path. The\nwindow follows the topic, says so when its plugin is unloaded, and fetches the plugin\nagain when it returns. A view-only session sees disabled controls.\n\nThe integration spec skips until the proxy has plugins.web.plugins (bastproxy#919).\n\nAddresses #51\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: show a plugin's version only when it has one, dim disabled setting inputs, load the plugins plugin in the integration proxy\n\nA plugin's version arrives from core as a number, which the client read as empty and\nshowed as \"(version )\". Read a number as its text and leave the \"(version ...)\" part out\nwhen there is none.\n\nA disabled input, number field or checkbox in the Settings tab now looks inactive (half\nopacity, dashed border), so a view-only session no longer looks editable.\n\nweb_integration starts the proxy with plugins.web.plugins in pluginstoload so the\nPlugin spec runs. Against core main, which lacks that plugin, the proxy still starts\nand the spec skips.\n\nAddresses #51\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: Run in the plugin window sends the command as typed input\n\nThe Run button on the Commands tab no longer makes a call and shows the result in the\nwindow. It sends the command's full text through the same path as the input bar, so the\noutput shows in the main output, and it tells the other result panels that a command was\nsent, as a typed line does. The status area, its dismiss button and the clearing on the\nnext command are gone. Run stays disabled in a view-only session. A Run is not added to\nthe input history: that list belongs to the input line.\n\nAddresses #51\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T18:23:12Z",
+          "tree_id": "bc7e1e0699959fc2b54caa3c948b9da3c52f55bc",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d76dc85bdec1058a4868954a1c2745b85bdbeb2e"
+        },
+        "date": 1796754236679,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12451767.35324823,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4264543762732091e-8",
+            "extra": "mean: 80.30988466381321 nsec\nrounds: 131182"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13197785.40780564,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4501233885824775e-8",
+            "extra": "mean: 75.77028790061736 nsec\nrounds: 136818"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 10037683.769946938,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0743153890887345e-8",
+            "extra": "mean: 99.6245770357922 nsec\nrounds: 104406"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3480194.852101093,
+            "unit": "iter/sec",
+            "range": "stddev: 6.190552640382979e-8",
+            "extra": "mean: 287.3402330896132 nsec\nrounds: 194553"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 769017.120571516,
+            "unit": "iter/sec",
+            "range": "stddev: 2.042825113962533e-7",
+            "extra": "mean: 1.3003611665457104 usec\nrounds: 82380"
           }
         ]
       }
