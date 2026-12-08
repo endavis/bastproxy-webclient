@@ -364,7 +364,7 @@ const pluginEntry = (id: string, name: string, pkg: string): Record<string, unkn
  */
 export async function pluginProxy(
   page: import("@playwright/test").Page,
-  options: { viewOnly?: boolean } = {},
+  options: { viewOnly?: boolean; tabs?: boolean } = {},
 ): Promise<PluginProxy> {
   const requests: Record<string, unknown>[] = [];
   const inputs: string[] = [];
@@ -397,6 +397,33 @@ export async function pluginProxy(
       readonly: false,
       secret: false,
     })),
+    ...(options.tabs === true
+      ? {
+          tabs: {
+            type: "tabs",
+            tabs: [
+              {
+                type: "tab",
+                id: "api",
+                label: "API",
+                body: [
+                  {
+                    type: "text",
+                    lines: [
+                      { spans: [{ text: "Functions of the web plugin" }] },
+                      {
+                        spans: [
+                          { text: "Show the API", link: { command: "#bp.plugins.core.web.api" } },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        }
+      : {}),
     commands: [
       {
         name: "status",
@@ -460,6 +487,7 @@ export async function pluginProxy(
       }
       if (message["type"] === "call") {
         calls.push(String(message["command"]));
+        if (options.tabs === true) ws.send(callResult(message["id"], "The API listing ran"));
         return;
       }
       if (message["type"] !== "request") return;

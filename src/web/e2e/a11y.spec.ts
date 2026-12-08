@@ -591,6 +591,22 @@ test("axe finds nothing with a plugin window open on each tab", async ({ page })
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing on an extra plugin tab with a link result", async ({ page }) => {
+  await pluginProxy(page, { tabs: true });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Plugins" }).click();
+  await page.getByRole("menuitem", { name: "plugins.core ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Web" }).click();
+  const box = page.getByRole("region", { name: "Web plugin" });
+  await box.getByRole("tab", { name: "API" }).click();
+  await expect(box).toContainText("Functions of the web plugin");
+  expect(await violations(page)).toEqual([]);
+  await box.getByRole("button", { name: "Show the API" }).click();
+  await expect(box.getByRole("status")).toContainText("The API listing ran");
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with a command's Help section open", async ({ page }) => {
   await pluginProxy(page);
   await page.goto("/");

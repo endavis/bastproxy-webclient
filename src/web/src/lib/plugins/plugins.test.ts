@@ -178,6 +178,50 @@ describe("fetchPlugin", () => {
     ]);
   });
 
+  describe("extra tabs", () => {
+    const tab = (label: string): Record<string, unknown> => ({
+      type: "tab",
+      id: label.toLowerCase(),
+      label,
+      body: [],
+    });
+
+    it("is null without a tabs field", async () => {
+      const { connection } = answering(detail);
+      expect((await fetchPlugin(connection, "a.b")).tabs).toBeNull();
+    });
+
+    it("reads the tabs of a tabs node", async () => {
+      const { connection } = answering({
+        ...detail,
+        tabs: { type: "tabs", tabs: [tab("API"), tab("Events")] },
+      });
+      const got = await fetchPlugin(connection, "a.b");
+      expect(got.tabs?.map((entry) => entry.label)).toEqual(["API", "Events"]);
+    });
+
+    it("is empty, with a warning, for a field that is not a tabs node", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { connection } = answering({ ...detail, tabs: { type: "text", lines: [] } });
+      expect((await fetchPlugin(connection, "a.b")).tabs).toEqual([]);
+      expect(warn).toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it("skips built-in and repeated labels with a warning each", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { connection } = answering({
+        ...detail,
+        tabs: { type: "tabs", tabs: [tab("Settings"), tab("API"), tab("API")] },
+      });
+      expect((await fetchPlugin(connection, "a.b")).tabs?.map((entry) => entry.label)).toEqual([
+        "API",
+      ]);
+      expect(warn).toHaveBeenCalledTimes(2);
+      warn.mockRestore();
+    });
+  });
+
   it("rejects an answer that is not a plugin's data", async () => {
     const { connection } = answering({ plugin: "a.b" });
     await expect(fetchPlugin(connection, "a.b")).rejects.toMatchObject({ code: "bad_response" });

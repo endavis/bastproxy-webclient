@@ -727,7 +727,7 @@ this section is the client. The menu is hidden while the hello's `topics` lack `
 
 | File                               | Holds                                                                                                                                                                                                                 |
 | :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/plugins/plugins.ts`           | The types, `parsePluginState`, `getPlugin`, `groupByPackage`, `fetchPlugin`, `setSetting`, `restoreDefault`, `isModified`, `matchesFilter`, `groupCommands`, `pluginCommandLine`, `settingText` and `pluginErrorText` |
+| `lib/plugins/plugins.ts`           | The types, `BUILT_IN_TABS`, `parsePluginState`, `getPlugin`, `groupByPackage`, `fetchPlugin`, `setSetting`, `restoreDefault`, `isModified`, `matchesFilter`, `groupCommands`, `pluginCommandLine`, `settingText` and `pluginErrorText` |
 | `lib/plugins/commandLine.ts`       | `buildCommand`, `missingRequired`, `quoteArgument`, `isSwitch` and `isMulti`: the command line a form builds from argument data                                                                                       |
 | `lib/plugins/help.ts`              | `helpBlocks` (headings, lists, code and paragraphs) and `inlineCode`: the Help tab's text as data, rendered without `{@html}`                                                                                         |
 | `lib/plugins/colourCode.ts`        | `codeColour` (a colour code to `#rrggbb`) and `nearestCode` (a `#rrggbb` to the nearest palette code)                                                                                                                 |
@@ -735,6 +735,7 @@ this section is the client. The menu is hidden while the hello's `topics` lack `
 | `lib/plugins/menu.ts`              | `pluginMenuItems(state, open)`: one group per package, one item per plugin                                                                                                                                            |
 | `lib/plugins/PluginWindow.svelte`  | A `WindowShell` named `<plugin name> plugin`, with the tabs Settings, Commands and Help                                                                                                                               |
 | `lib/plugins/PluginContent.svelte` | The tab contents, the fetch of the plugin's detail, the filter and `sendLine` (a child of the shell, because only a child can declare the tabs)                                                                       |
+| `lib/plugins/PluginViewTab.svelte` | One extra tab: `ViewNodes` plus the link result line (`callLink`, a dismiss button, cleared by `onInputSent`)                                                                                                         |
 | `lib/plugins/PluginHeader.svelte`  | The plugin's name (`h2`), version, purpose, and Reload and Unload (Unload asks Yes or No)                                                                                                                             |
 | `lib/plugins/SettingsList.svelte`  | Restore all defaults (with its confirmation) and the rows                                                                                                                                                             |
 | `lib/plugins/SettingRow.svelte`    | One compact setting row: the control, the modified marker, the default, Restore, the check flash, the refusal and the answer                                                                                          |
@@ -748,6 +749,19 @@ the first snapshot the menu shows one disabled "Waiting for plugins..." item. A 
 `web.plugins.get` when it opens and again when its plugin comes back after an unload or reports a new
 version; between those, the live values come from the topic, so a change made by another client or the
 `set` command shows at once. The answer to a change is shown until the next snapshot.
+
+**Extra tabs.** `web.plugins.get` may carry a `tabs` field, a raw view `tabs` node (core#1019).
+`fetchPlugin` parses it with `parseView` into `PluginDetail.tabs`: null when the field is missing
+(an older proxy), an empty list when it holds nothing usable; a tab whose label is a built-in one
+(`BUILT_IN_TABS`) or an earlier one is skipped with a warning. `PluginContent` declares the built-in
+tabs and then the extra labels, and draws the active extra tab with `PluginViewTab`, so no code is
+specific to a tab; `ViewRenderer` is not used because the window's tab bar is its own. They have no
+filter box. Links run through `source.call` (`connection.call`), the same path as a view link. The
+extra tabs follow the plugin's data: a snapshot with the same version refetches `web.plugins.get`
+and replaces only `detail.tabs` (drafts and answered values stay), but only once an answer has
+carried `tabs`, so an older proxy sees no extra request. A new version does a full load; a refresh
+asked for during a load runs after it, a stale answer is dropped, and a failed refresh keeps the old
+tabs and warns. While the plugin is not in the snapshot the extra tabs are not declared.
 
 **Windows.** One window per plugin, kept in `App.svelte` state and not saved to `localStorage` or in
 layouts (a layout holds topic windows). Choosing a plugin that is open raises it. A plugin that is

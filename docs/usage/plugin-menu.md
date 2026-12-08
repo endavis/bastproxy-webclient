@@ -92,6 +92,15 @@ neither is shown for a plugin that cannot. Reload sends `#bp.core.pluginm.reload
 Unload asks first (**Yes** or **No**), then sends `#bp.core.pluginm.unload <plugin>`. Both are
 disabled in a view-only session.
 
+## I want to see the extra tabs a plugin has
+
+A proxy that supports it adds read-only tabs after **Help**, such as an **API** tab that lists the
+plugin's functions. They are drawn the way a view window is: tables, text and links. A link in one
+runs its command, as a link in a view window does, and the result shows under the tab; press **×**
+or send a command to clear it. A view-only session gets the proxy's refusal for a link that changes
+something. The tabs update when the plugin's data changes and go away when it unloads. They have no
+filter field. A proxy that sends no extra tabs shows only Settings, Commands and Help.
+
 ## When a plugin is unloaded
 
 The window stays open and says "This plugin is not loaded." When the plugin is loaded again, the
