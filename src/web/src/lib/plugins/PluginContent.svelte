@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
 
+  import type { Reply } from "../protocol/types";
   import { noteInputSent } from "../terminal/activity";
   import { focusInput } from "../terminal/focus";
   import { insertText } from "../terminal/insert";
   import type { WindowTabs } from "../windows/tabs";
   import {
+    BUILT_IN_TABS,
     fetchPlugin,
     getPlugin,
     pluginErrorText,
@@ -22,12 +24,15 @@
   import CommandRow from "./CommandRow.svelte";
   import HelpText from "./HelpText.svelte";
   import PluginHeader from "./PluginHeader.svelte";
+  import PluginViewTab from "./PluginViewTab.svelte";
   import { roleColours } from "./roles";
   import SettingsList from "./SettingsList.svelte";
 
   interface Source extends Requester {
     /** Sends a line as the input bar does, for the Run button; false when it did not go out. */
     send?(text: string): boolean;
+    /** Runs a command as a link in an extra tab does; without it a link needs a connection. */
+    call?(command: string, args?: string | string[] | null): Promise<Reply>;
   }
 
   let {
@@ -45,8 +50,6 @@
     tabs: WindowTabs;
   } = $props();
 
-  const TABS = ["Settings", "Commands", "Help"];
-
   const summary = $derived(getPlugin(snapshot, plugin));
   // A new version (the plugin was reloaded) or a return after an unload fetches the detail again.
   const version = $derived(summary?.version ?? null);
@@ -54,27 +57,77 @@
   let detail: PluginDetail | null = $state.raw(null);
   let loadError: string | null = $state(null);
   let loadRun = 0;
+  // The version the detail was fetched for; null before a fetch and while the plugin is unloaded.
+  let loadedVersion: string | null = null;
+  // Set once an answer carried the `tabs` field, so an older proxy is never asked again.
+  let tabsSupported = false;
+  let loading = false;
+  let refreshRun = 0;
+  let refreshPending = false;
   // Values the proxy answered to a change, shown until the topic's next snapshot carries them.
   let answered: Record<string, unknown> = $state.raw({});
 
   async function load(): Promise<void> {
     loadRun += 1;
+    // An answer to an earlier refresh is older than this fetch.
+    refreshRun += 1;
+    loading = true;
     const run = loadRun;
     try {
       const fetched = await fetchPlugin(source, plugin);
       if (run !== loadRun) return;
       detail = fetched;
+      if (fetched.tabs !== null) tabsSupported = true;
       loadError = null;
       answered = {};
     } catch (error) {
       if (run === loadRun) loadError = pluginErrorText(error);
+    } finally {
+      if (run === loadRun) {
+        loading = false;
+        if (refreshPending) {
+          refreshPending = false;
+          void refreshTabs();
+        }
+      }
     }
   }
 
+  /** Fetch again for the extra tabs only: settings, drafts and answered values stay as they are. */
+  async function refreshTabs(): Promise<void> {
+    if (loading) {
+      refreshPending = true;
+      return;
+    }
+    refreshRun += 1;
+    const run = refreshRun;
+    try {
+      const fetched = await fetchPlugin(source, plugin);
+      if (run !== refreshRun || detail === null || fetched.tabs === null) return;
+      detail = { ...detail, tabs: fetched.tabs };
+    } catch (error) {
+      if (run === refreshRun) {
+        console.warn(`plugins: could not refresh the tabs of ${plugin}: ${pluginErrorText(error)}`);
+      }
+    }
+  }
+
+  // A new version (the plugin was reloaded) or a return after an unload fetches everything again.
+  // Any other snapshot only refreshes the extra tabs, and only for a proxy that sends them.
   $effect(() => {
-    if (version === null) return;
+    void snapshot;
+    const current = version;
     untrack(() => {
-      void load();
+      if (current === null) {
+        loadedVersion = null;
+        return;
+      }
+      if (current !== loadedVersion) {
+        loadedVersion = current;
+        void load();
+      } else if (tabsSupported) {
+        void refreshTabs();
+      }
     });
   });
 
@@ -85,9 +138,15 @@
     });
   });
 
+  // The extra tabs go away with the plugin; the detail stays, so they come back on its return.
+  const extraTabs = $derived(summary === undefined ? [] : (detailOf()?.tabs ?? []));
+
   $effect(() => {
-    tabs.declare(TABS);
+    tabs.declare([...BUILT_IN_TABS, ...extraTabs.map((tab) => tab.label)]);
   });
+
+  const call = $derived(source.call === undefined ? undefined : source.call.bind(source));
+  const extra = $derived(extraTabs.find((tab) => tab.label === tabs.active));
 
   $effect(() => () => {
     untrack(() => {
@@ -230,6 +289,10 @@
       {:else}
         <HelpText text={detail.help} />
       {/if}
+    {:else if extra !== undefined}
+      {#key tabs.active}
+        <PluginViewTab nodes={extra.body} {call} />
+      {/key}
     {/if}
   {/if}
 </div>

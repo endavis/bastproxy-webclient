@@ -230,3 +230,24 @@ test("each command has a collapsed Help section that Enter and Space open, witho
   await expect(box.getByLabel("help", { exact: true })).toHaveCount(0);
   await expect(more).not.toContainText("show this help message");
 });
+
+test("an extra tab shows after Help and a link in it runs as a call", async ({ page }) => {
+  const proxy = await pluginProxy(page, { tabs: true });
+  await ready(page);
+  await openWeb(page);
+  const box = windowOf(page);
+  await expect(box.getByRole("tab")).toHaveText(["Settings", "Commands", "Help", "API"]);
+  await box.getByRole("tab", { name: "API" }).click();
+  await expect(box).toContainText("Functions of the web plugin");
+  await expect(box.getByRole("searchbox")).toHaveCount(0);
+  await box.getByRole("button", { name: "Show the API" }).click();
+  await expect(box.getByRole("status")).toContainText("The API listing ran");
+  expect(proxy.calls).toEqual(["#bp.plugins.core.web.api"]);
+});
+
+test("a proxy that sends no tabs leaves the window with its three tabs", async ({ page }) => {
+  await pluginProxy(page);
+  await ready(page);
+  await openWeb(page);
+  await expect(windowOf(page).getByRole("tab")).toHaveText(["Settings", "Commands", "Help"]);
+});

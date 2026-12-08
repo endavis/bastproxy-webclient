@@ -1,8 +1,9 @@
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RequestError } from "../protocol/connection";
-import { onInputSent } from "../terminal/activity";
+import { CallError, RequestError } from "../protocol/connection";
+import type { Reply } from "../protocol/types";
+import { noteInputSent, onInputSent } from "../terminal/activity";
 import { onInsertText } from "../terminal/insert";
 import { parsePluginState, type PluginState } from "./plugins";
 import PluginHarness from "./testing/PluginHarness.svelte";
@@ -1163,6 +1164,242 @@ describe("PluginWindow", () => {
         "H3",
         "H4",
       ]);
+    });
+  });
+});
+
+describe("extra view tabs", () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+  const call = vi.fn<(command: string, args?: string | string[] | null) => Promise<Reply>>();
+
+  const plain = (text: string): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [{ text }] }],
+  });
+  const linked = (text: string, command: string): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [{ text, link: { command } }] }],
+  });
+  const viewTab = (label: string, body: unknown[]): Record<string, unknown> => ({
+    type: "tab",
+    id: label.toLowerCase(),
+    label,
+    body,
+  });
+  const tabsOf = (...list: Record<string, unknown>[]): Record<string, unknown> => ({
+    type: "tabs",
+    tabs: list,
+  });
+  const answer = (tabs: unknown): Record<string, unknown> => ({ ...detail(), tabs });
+  const tabLabels = (): string[] =>
+    [...target.querySelectorAll('[role="tab"]')].map((node) => node.textContent.trim());
+  const reply = (text: string): Reply =>
+    ({ lines: [[{ text, fg: null, bg: null, bold: false }]], data: null }) as unknown as Reply;
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    call.mockReset();
+  });
+  afterEach(() => {
+    warn.mockRestore();
+  });
+
+  async function renderWith(tabs: unknown, extra: Record<string, unknown> = {}): Promise<void> {
+    request.mockReset().mockResolvedValue(answer(tabs));
+    await render(snapshot(), { source: { request, send, call }, ...extra });
+  }
+
+  it("draws the extra tabs after the built-in ones through the view renderer", async () => {
+    await renderWith(
+      tabsOf(viewTab("API", [plain("the api body")]), viewTab("Events", [plain("events")])),
+    );
+    expect(tabLabels()).toEqual(["Settings", "Commands", "Help", "API", "Events"]);
+    await openTab("API");
+    expect(target.textContent).toContain("the api body");
+    expect(target.querySelector(".filter")).toBeNull();
+    await openTab("Events");
+    expect(target.textContent).toContain("events");
+    expect(target.textContent).not.toContain("the api body");
+  });
+
+  it("keeps the three tabs and does not fetch again when there is no tabs field", async () => {
+    await render();
+    app?.set(snapshot({ values: { port: 5, enabled: true } }));
+    await settle();
+    expect(tabLabels()).toEqual(["Settings", "Commands", "Help"]);
+    expect(requestsOf("web.plugins.get")).toHaveLength(1);
+  });
+
+  it("ignores tabs that are not a tabs node, with a warning", async () => {
+    await renderWith("nonsense");
+    expect(tabLabels()).toEqual(["Settings", "Commands", "Help"]);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("skips a tab whose label is a built-in one or an earlier one", async () => {
+    await renderWith(
+      tabsOf(
+        viewTab("Help", [plain("x")]),
+        viewTab("API", [plain("first")]),
+        viewTab("API", [plain("second")]),
+      ),
+    );
+    expect(tabLabels()).toEqual(["Settings", "Commands", "Help", "API"]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    await openTab("API");
+    expect(target.textContent).toContain("first");
+    expect(target.textContent).not.toContain("second");
+  });
+
+  describe("updates", () => {
+    it("re-renders a changed body, an added tab and a removed tab", async () => {
+      await renderWith(tabsOf(viewTab("API", [plain("one")])));
+      await openTab("API");
+      request.mockResolvedValue(answer(tabsOf(viewTab("API", [plain("two")]))));
+      app?.set(snapshot({ values: { port: 1, enabled: true } }));
+      await settle();
+      expect(target.textContent).toContain("two");
+      request.mockResolvedValue(
+        answer(tabsOf(viewTab("API", [plain("two")]), viewTab("More", [plain("m")]))),
+      );
+      app?.set(snapshot({ values: { port: 2, enabled: true } }));
+      await settle();
+      expect(tabLabels()).toEqual(["Settings", "Commands", "Help", "API", "More"]);
+      request.mockResolvedValue(answer(tabsOf(viewTab("More", [plain("m")]))));
+      app?.set(snapshot({ values: { port: 3, enabled: true } }));
+      await settle();
+      expect(tabLabels()).toEqual(["Settings", "Commands", "Help", "More"]);
+      expect(target.querySelector('[role="tab"][aria-selected="true"]')?.textContent.trim()).toBe(
+        "Settings",
+      );
+    });
+
+    it("gets tabs back after the last one went away", async () => {
+      await renderWith(tabsOf(viewTab("API", [plain("one")])));
+      request.mockResolvedValue(answer(tabsOf()));
+      app?.set(snapshot({ values: { port: 1, enabled: true } }));
+      await settle();
+      expect(tabLabels()).toEqual(["Settings", "Commands", "Help"]);
+      request.mockResolvedValue(answer(tabsOf(viewTab("API", [plain("back")]))));
+      app?.set(snapshot({ values: { port: 2, enabled: true } }));
+      await settle();
+      expect(tabLabels()).toContain("API");
+    });
+
+    it("leaves settings and a draft alone, and keeps the tabs when a refresh fails", async () => {
+      await renderWith(tabsOf(viewTab("API", [plain("one")])));
+      const input = control("port");
+      input.value = "9999";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      request.mockReset().mockRejectedValue(new RequestError("error", "boom"));
+      app?.set(snapshot({ values: { port: 80, enabled: true } }));
+      await settle();
+      expect(tabLabels()).toContain("API");
+      expect(warn).toHaveBeenCalled();
+      expect(control("port").value).toBe("9999");
+      // A later answer replaces only the tabs: settings in it are not applied.
+      request.mockReset().mockResolvedValue({
+        ...answer(tabsOf(viewTab("API", [plain("two")]))),
+        settings: [],
+      });
+      app?.set(snapshot({ values: { port: 80, enabled: false } }));
+      await settle();
+      expect(control("port").value).toBe("9999");
+      await openTab("API");
+      expect(target.textContent).toContain("two");
+    });
+
+    it("drops a stale refresh answer and runs one asked for during a load afterwards", async () => {
+      await renderWith(tabsOf(viewTab("API", [plain("one")])));
+      const releases: ((value: unknown) => void)[] = [];
+      request
+        .mockReset()
+        .mockImplementation(() => new Promise((resolve) => releases.push(resolve)));
+      app?.set(snapshot({ values: { port: 1, enabled: true } }));
+      await settle();
+      app?.set(snapshot({ values: { port: 2, enabled: true } }));
+      await settle();
+      expect(releases).toHaveLength(2);
+      releases[1]?.(answer(tabsOf(viewTab("API", [plain("newest")]))));
+      await settle();
+      releases[0]?.(answer(tabsOf(viewTab("API", [plain("stale")]))));
+      await settle();
+      await openTab("API");
+      expect(target.textContent).toContain("newest");
+      expect(target.textContent).not.toContain("stale");
+      // A new version loads in full; a snapshot meanwhile waits for it, then refreshes.
+      releases.length = 0;
+      app?.set(snapshot({ version: "2.0" }));
+      await settle();
+      app?.set(snapshot({ version: "2.0", values: { port: 7, enabled: true } }));
+      await settle();
+      expect(releases).toHaveLength(1);
+      releases[0]?.(answer(tabsOf(viewTab("API", [plain("loaded")]))));
+      await settle();
+      expect(releases).toHaveLength(2);
+      releases[1]?.(answer(tabsOf(viewTab("API", [plain("refreshed")]))));
+      await settle();
+      expect(target.textContent).toContain("refreshed");
+    });
+  });
+
+  describe("unload", () => {
+    it("removes the tabs on unload and restores them on return", async () => {
+      await renderWith(tabsOf(viewTab("API", [plain("one")])));
+      app?.set(snapshot({ loaded: false }));
+      await settle();
+      expect(tabLabels()).toEqual(["Settings", "Commands", "Help"]);
+      app?.set(snapshot());
+      await settle();
+      expect(tabLabels()).toContain("API");
+    });
+
+    it("applies the saved tab once the fetch has brought it", async () => {
+      await renderWith(tabsOf(viewTab("API", [plain("saved body")])), { activeTab: "API" });
+      expect(target.textContent).toContain("saved body");
+    });
+  });
+
+  describe("links", () => {
+    async function clickLink(): Promise<void> {
+      await openTab("API");
+      target.querySelector<HTMLButtonElement>("button.link")?.click();
+      await settle();
+    }
+
+    it("runs a link as a call and shows the result, which the dismiss button clears", async () => {
+      call.mockResolvedValue(reply("did it"));
+      await renderWith(tabsOf(viewTab("API", [linked("go", "#bp.x.go")])));
+      await clickLink();
+      expect(call).toHaveBeenCalledWith("#bp.x.go", undefined);
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("did it");
+      target.querySelector<HTMLButtonElement>(".dismiss")?.click();
+      await settle();
+      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe("");
+    });
+
+    it("shows the refusal of a view-only session", async () => {
+      call.mockRejectedValue(new CallError("view_only", "this session is view only"));
+      await renderWith(tabsOf(viewTab("API", [linked("go", "#bp.x.go")])));
+      await clickLink();
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("view only");
+    });
+
+    it("says a link needs a connection when the source has no call", async () => {
+      request.mockReset().mockResolvedValue(answer(tabsOf(viewTab("API", [linked("go", "x")]))));
+      await render();
+      await clickLink();
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("need a connection");
+    });
+
+    it("clears the result when the user sends a command", async () => {
+      call.mockResolvedValue(reply("did it"));
+      await renderWith(tabsOf(viewTab("API", [linked("go", "#bp.x.go")])));
+      await clickLink();
+      noteInputSent();
+      await settle();
+      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe("");
     });
   });
 });

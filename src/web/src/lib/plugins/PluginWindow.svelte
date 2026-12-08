@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Reply } from "../protocol/types";
   import type { Appearance } from "../windows/appearance";
   import type { Rect } from "../windows/geometry";
   import WindowShell from "../windows/WindowShell.svelte";
@@ -7,6 +8,8 @@
 
   interface Source extends Requester {
     send?(text: string): boolean;
+    /** Runs a command as a link in an extra tab does. */
+    call?(command: string, args?: string | string[] | null): Promise<Reply>;
   }
 
   let {

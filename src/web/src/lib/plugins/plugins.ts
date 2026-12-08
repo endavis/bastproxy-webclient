@@ -1,4 +1,5 @@
 import { RequestError, type Connection } from "../protocol/connection";
+import { parseView, type ViewTab } from "../view/model";
 
 /** The data topic that carries the loaded plugins and their visible setting values. */
 export const PLUGINS_TOPIC = "web.plugins.state";
@@ -61,11 +62,19 @@ export interface PluginCommand {
   arguments: PluginArgument[];
 }
 
+/** The tabs the window draws itself, in order; an extra tab with one of these labels is skipped. */
+export const BUILT_IN_TABS: readonly string[] = ["Settings", "Commands", "Help"];
+
 export interface PluginDetail {
   plugin: string;
   help: string;
   settings: PluginSetting[];
   commands: PluginCommand[];
+  /**
+   * The extra view tabs core adds after the built-in ones: null when the proxy sent no `tabs`
+   * field (an older proxy), an empty list when it sent one that holds nothing usable.
+   */
+  tabs: ViewTab[] | null;
 }
 
 /** The packages of the listed plugins, each with its plugins; both sorted by name. */
@@ -208,7 +217,32 @@ function badAnswer(name: string): RequestError {
   return new RequestError("bad_response", `The proxy's answer to ${name} was not understood.`);
 }
 
-/** Fetch one plugin's help, settings and commands. */
+/**
+ * The extra tabs of a `web.plugins.get` answer. A missing field is null; a field that is not a
+ * view `tabs` node gives an empty list, and a tab whose label is a built-in one or an earlier
+ * extra one is skipped. Each case that drops something warns.
+ */
+function parseExtraTabs(raw: unknown): ViewTab[] | null {
+  if (raw === undefined) return null;
+  const node = parseView({ type: "view", v: 1, body: [raw] })?.body[0];
+  if (node?.type !== "tabs") {
+    console.warn("plugins: ignored a tabs field that is not a tabs node");
+    return [];
+  }
+  const seen = new Set<string>(BUILT_IN_TABS);
+  const kept: ViewTab[] = [];
+  for (const tab of node.tabs) {
+    if (seen.has(tab.label)) {
+      console.warn(`plugins: skipped the tab ${tab.label}, its label is already in use`);
+      continue;
+    }
+    seen.add(tab.label);
+    kept.push(tab);
+  }
+  return kept;
+}
+
+/** Fetch one plugin's help, settings, commands and extra tabs. */
 export async function fetchPlugin(connection: Requester, plugin: string): Promise<PluginDetail> {
   const data = await connection.request(`${PREFIX}get`, { plugin });
   if (!isRecord(data) || !Array.isArray(data["settings"]) || !Array.isArray(data["commands"])) {
@@ -219,6 +253,7 @@ export async function fetchPlugin(connection: Requester, plugin: string): Promis
     help: text(data["help"]),
     settings: data["settings"].flatMap((entry: unknown) => parseSetting(entry) ?? []),
     commands: data["commands"].flatMap((entry: unknown) => parseCommand(entry) ?? []),
+    tabs: parseExtraTabs(data["tabs"]),
   };
 }
 
