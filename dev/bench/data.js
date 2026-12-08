@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796754237768,
+  "lastUpdate": 1796760177687,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3835,6 +3835,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.042825113962533e-7",
             "extra": "mean: 1.3003611665457104 usec\nrounds: 82380"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cfabcbc9ac9145e1107e1a20486a8f2f3bb58266",
+          "message": "feat: make the Plugin window compact and easier to use (merges PR #142, addresses #141)\n\n* feat: make the Plugin window compact and easier to use\n\nSettings are one compact row each, with a modified marker and the default,\nRestore on modified rows, Restore all defaults (confirmed), a filter, values\napplied on Enter or blur with a check flash, and a colour picker and number\nspinner for colour and int settings. Commands are grouped and get a form\nbuilt from the argument data; Run sends through the input path and Insert\nfills the input bar. The header has Reload and Unload (Unload confirmed),\nHelp is laid out with headings and code, and each part of the window has its\nown theme-based colour. View-only sessions keep state-changing controls\ndisabled and Insert enabled.\n\nThe settings dropdown is not built: core sends no choices for settings.\nPlugin windows open at 480x400 so the rows fit.\n\nAddresses #141\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: divide plugin window rows into blocks and add collapsible command help\n\nEach setting and command entry is now a distinct block: a zebra stripe from\nthe window colours, more padding, a gap and a clearer rule between rows. The\ncontrast test covers every role colour on both the window background and\nthe stripe.\n\nEach command gets a Help section, collapsed by default, with the\ndescription and each argument's name, flags, help, required, default and\nchoices. The -h/--help switch that core sends by mistake\n(endavis/bastproxy#1018) is filtered out on the client.\n\nAddresses #141\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: fade out the proxy's confirmation message with the check mark\n\nAfter a successful change the proxy's message now fades out together with\nthe check mark, on the same timer, and is then removed. A refusal message\nstays until the next edit. With reduced motion set, the message is removed\nat the end of the flash without the animation.\n\nAddresses #141\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T20:02:17Z",
+          "tree_id": "e646791da8b9da7b54dd9b1cb1d31b00c4295c2d",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/cfabcbc9ac9145e1107e1a20486a8f2f3bb58266"
+        },
+        "date": 1796760176991,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10120638.406881103,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0453887299501587e-8",
+            "extra": "mean: 98.80799607662024 nsec\nrounds: 103477"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10492000.928866014,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0858183771888784e-8",
+            "extra": "mean: 95.31070448619195 nsec\nrounds: 104232"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8162556.746719459,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1091753152560176e-8",
+            "extra": "mean: 122.51063374253431 nsec\nrounds: 82857"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3008359.321320864,
+            "unit": "iter/sec",
+            "range": "stddev: 5.0518671611496016e-8",
+            "extra": "mean: 332.40710074517807 nsec\nrounds: 193874"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 583416.7105988621,
+            "unit": "iter/sec",
+            "range": "stddev: 2.5814710001514403e-7",
+            "extra": "mean: 1.7140407222369856 usec\nrounds: 62251"
           }
         ]
       }
