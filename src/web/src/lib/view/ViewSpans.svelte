@@ -1,10 +1,19 @@
 <script lang="ts">
   import ViewCountdown from "./ViewCountdown.svelte";
+  import ViewCopy from "./ViewCopy.svelte";
   import { linkTitle } from "./links";
   import { viewSpanClass, type ViewLink, type ViewSpan } from "./model";
 
-  let { spans, onlink }: { spans: readonly ViewSpan[]; onlink: (link: ViewLink) => void } =
-    $props();
+  let {
+    spans,
+    onlink,
+    plain = false,
+  }: {
+    spans: readonly ViewSpan[];
+    onlink: (link: ViewLink) => void;
+    /** Colours and styles only: no link or copy button, for a place a button cannot go (a summary). */
+    plain?: boolean;
+  } = $props();
 </script>
 
 {#snippet content(span: ViewSpan)}
@@ -16,7 +25,7 @@
 {/snippet}
 
 {#each spans as span, index (index)}
-  {#if span.link !== undefined}
+  {#if !plain && span.link !== undefined}
     {@const link = span.link}
     <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
     <button
@@ -30,6 +39,8 @@
     >
       {@render content(span)}
     </button>
+  {:else if !plain && span.copy !== undefined}
+    <ViewCopy text={span.copy} cls={viewSpanClass(span)}>{@render content(span)}</ViewCopy>
   {:else}
     <span class={viewSpanClass(span)}>{@render content(span)}</span>
   {/if}
