@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796766352282,
+  "lastUpdate": 1796768380708,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3953,6 +3953,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.096229280517365e-7",
             "extra": "mean: 1.1214265447359284 usec\nrounds: 93058"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5f05947614336de657cf170c2aae1f03e660f8eb",
+          "message": "feat: render collapsible details and copy spans in views (merges PR #146, addresses #144)\n\nTeach the view renderer the two nodes core added in bastproxy#1020. A\ndetails node renders as a native details/summary, collapsed unless\nopen, toggled by mouse, Enter and Space, with its body rendered\nrecursively. A span with copy renders as a button that writes its text to\nthe clipboard and shows \"Copied\"; it works in view-only sessions and, if\nthe Clipboard API fails, shows the text selected in a read-only box.\n\nRe-vendor the view schema and add the details and copy examples.\n\nAddresses #144\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T22:19:03Z",
+          "tree_id": "0c59d9c603e57f3879410874418c136b15b5daae",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/5f05947614336de657cf170c2aae1f03e660f8eb"
+        },
+        "date": 1796768380075,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12013945.160202254,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6095935285013954e-8",
+            "extra": "mean: 83.23660435146893 nsec\nrounds: 124689"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12711232.04165698,
+            "unit": "iter/sec",
+            "range": "stddev: 9.565693198818643e-9",
+            "extra": "mean: 78.67058021778072 nsec\nrounds: 130158"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9188050.24710875,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7984856866360425e-8",
+            "extra": "mean: 108.83701907427805 nsec\nrounds: 94994"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3348715.432093487,
+            "unit": "iter/sec",
+            "range": "stddev: 4.438254427318841e-8",
+            "extra": "mean: 298.6219702086895 nsec\nrounds: 198492"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 754736.6116666234,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8432063112118144e-7",
+            "extra": "mean: 1.3249655370391817 usec\nrounds: 82210"
           }
         ]
       }
