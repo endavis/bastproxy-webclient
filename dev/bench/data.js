@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796760177687,
+  "lastUpdate": 1796766352282,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -3894,6 +3894,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.5814710001514403e-7",
             "extra": "mean: 1.7140407222369856 usec\nrounds: 62251"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e01f49bf60e990f70722ac2926d39bde333eb788",
+          "message": "feat: show the extra view tabs that plugins add to the Plugin window (merges PR #145, addresses #143)\n\nThe Plugin window renders the optional tabs field of web.plugins.get after\nthe built-in Settings, Commands and Help tabs, through the shared view\nnodes, with no code specific to a tab. Links in them run as calls and show\ntheir result under the tab. The window re-fetches only the tabs on each\ntopic update when the proxy sends them, so they update on change and go\naway on unload. A proxy that sends no tabs shows the window as before.\n\nAddresses #143\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-08T21:45:08Z",
+          "tree_id": "948af7e6814632cb1fe4f0812375472e6e9bb6e5",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/e01f49bf60e990f70722ac2926d39bde333eb788"
+        },
+        "date": 1796766351499,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 16365940.485999338,
+            "unit": "iter/sec",
+            "range": "stddev: 7.443174816628144e-9",
+            "extra": "mean: 61.10250742115771 nsec\nrounds: 166418"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 16546050.581128225,
+            "unit": "iter/sec",
+            "range": "stddev: 5.516860093759849e-9",
+            "extra": "mean: 60.43738323516071 nsec\nrounds: 163962"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 12769030.56707772,
+            "unit": "iter/sec",
+            "range": "stddev: 7.98473103764247e-9",
+            "extra": "mean: 78.31448086421621 nsec\nrounds: 130515"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4469351.351035329,
+            "unit": "iter/sec",
+            "range": "stddev: 3.569416137676179e-8",
+            "extra": "mean: 223.74611469477543 nsec\nrounds: 46506"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 891721.356779082,
+            "unit": "iter/sec",
+            "range": "stddev: 1.096229280517365e-7",
+            "extra": "mean: 1.1214265447359284 usec\nrounds: 93058"
           }
         ]
       }
