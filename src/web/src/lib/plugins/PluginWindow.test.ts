@@ -640,6 +640,59 @@ describe("PluginWindow", () => {
       }
     });
 
+    it("removes the proxy's message when the check mark goes, on the same timer", async () => {
+      vi.useFakeTimers();
+      try {
+        await render();
+        request.mockResolvedValueOnce({ value: 81, message: "port is now 81" });
+        const input = await edit("port", "81");
+        enter(input);
+        await settle();
+        expect(row("port").querySelector('[role="status"]')?.textContent).toBe("port is now 81");
+        await vi.advanceTimersByTimeAsync(1400);
+        flushSync();
+        expect(row("port").querySelector('[role="status"]')).not.toBeNull();
+        await vi.advanceTimersByTimeAsync(200);
+        flushSync();
+        expect(row("port").querySelector('[role="status"]')).toBeNull();
+        expect(row("port").querySelector(".check")?.classList.contains("shown")).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps a refusal until the next edit, however long it takes", async () => {
+      vi.useFakeTimers();
+      try {
+        await render();
+        request.mockRejectedValueOnce(new RequestError("invalid", "bad port"));
+        const input = await edit("port", "99999");
+        enter(input);
+        await settle();
+        expect(row("port").querySelector('[role="alert"]')?.textContent).toBe("bad port");
+        await vi.advanceTimersByTimeAsync(60000);
+        flushSync();
+        expect(row("port").querySelector('[role="alert"]')?.textContent).toBe("bad port");
+        request.mockResolvedValueOnce({ value: 5, message: "port is now 5" });
+        await edit("port", "5");
+        enter(input);
+        await settle();
+        expect(row("port").querySelector('[role="alert"]')).toBeNull();
+        expect(row("port").querySelector('[role="status"]')?.textContent).toBe("port is now 5");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("fades the message with a CSS animation that reduced motion turns off", async () => {
+      const source = await import("./SettingRow.svelte?raw");
+      const css = source.default;
+      expect(css).toContain("animation: fade-out 0.4s ease-in 1.1s forwards");
+      expect(css).toMatch(
+        /prefers-reduced-motion: reduce\)\s*\{[^}]*\s*\.saved-message\s*\{\s*animation: none/,
+      );
+    });
+
     it("gives a number field a step, and a float any step", async () => {
       await render();
       expect(control("port").step).toBe("1");

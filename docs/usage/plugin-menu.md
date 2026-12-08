@@ -38,7 +38,8 @@ or help contain every word you typed stay in the list. The filter works in a vie
 2. For a true or false setting, tick or untick the box. The change is sent at once.
 3. For a number or text setting, type the new value and press **Enter**, or click out of the field.
    A check mark flashes beside the field when the proxy took it. **Escape** puts the old value back.
-4. The window shows the proxy's answer under the setting. If the proxy refuses the value, its
+4. The window shows the proxy's answer under the setting for a moment, with the check mark, and
+   then fades it out. If the proxy refuses the value, its
    message shows in red under the setting and what you typed stays; fix it and press Enter again.
    The same refused text is not sent twice.
 

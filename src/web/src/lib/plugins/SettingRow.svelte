@@ -24,7 +24,11 @@
   const inputId = `setting-${id}`;
   const helpId = `setting-help-${id}`;
 
-  /** How long the check mark shows after the proxy took a change. */
+  /**
+   * How long the check mark and the proxy's message show after it took a change. The message
+   * fades out at the end of this time: `.saved-message` below delays its fade by 1.1 s and runs it
+   * for 0.4 s, so keep the three in step.
+   */
   const FLASH_MS = 1500;
 
   const isBool = $derived(setting.type === "bool" || typeof value === "boolean");
@@ -195,8 +199,9 @@
   {/if}
   {#if error !== null}
     <p class="error" role="alert">{error}</p>
-  {:else if status !== null && status !== ""}
-    <p class="note" role="status">{status}</p>
+  {:else if flashing && status !== null && status !== ""}
+    <!-- Shown with the check mark and gone when the flash ends; the refusal above stays. -->
+    <p class="note saved-message" role="status">{status}</p>
   {/if}
 </li>
 
@@ -276,6 +281,20 @@
   }
   .error {
     color: var(--plugin-error, #ff9a9a);
+  }
+  .saved-message {
+    animation: fade-out 0.4s ease-in 1.1s forwards;
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* No fade: the message is removed at the end of the flash all the same. */
+    .saved-message {
+      animation: none;
+    }
   }
   .check {
     visibility: hidden;
