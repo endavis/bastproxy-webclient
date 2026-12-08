@@ -412,7 +412,26 @@ export async function pluginProxy(
         group: "info",
         short_help: "Kick a client",
         description: "Kick a client",
-        arguments: [{ name: "client", help: "Which client", required: true }],
+        arguments: [
+          {
+            name: "client",
+            help: "Which client",
+            required: true,
+            flags: [],
+            default: null,
+            nargs: null,
+            choices: null,
+          },
+          {
+            name: "how",
+            help: "How to kick",
+            required: false,
+            flags: ["--how"],
+            default: "soft",
+            nargs: null,
+            choices: ["soft", "hard"],
+          },
+        ],
       },
     ],
   });

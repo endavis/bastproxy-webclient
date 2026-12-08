@@ -37,10 +37,18 @@ export interface PluginSetting {
   secret: boolean;
 }
 
-interface PluginArgument {
+/** One argument of a command, as argparse describes it. */
+export interface PluginArgument {
   name: string;
   help: string;
   required: boolean;
+  /** The option strings such as `-n` and `--name`; empty for a positional argument. */
+  flags: string[];
+  default: unknown;
+  /** argparse's nargs: a count, `?`, `*` or `+`; null when it takes one value. */
+  nargs: string | number | null;
+  /** The values it accepts, as text; null when it takes any. */
+  choices: string[] | null;
 }
 
 export interface PluginCommand {
@@ -144,9 +152,31 @@ function parseSetting(value: unknown): PluginSetting | null {
   };
 }
 
+function parseChoices(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const choices = value.flatMap((choice: unknown) =>
+    typeof choice === "string" || typeof choice === "number" || typeof choice === "boolean"
+      ? [String(choice)]
+      : [],
+  );
+  return choices.length === 0 ? null : choices;
+}
+
 function parseArgument(value: unknown): PluginArgument | null {
   if (!isRecord(value) || typeof value["name"] !== "string") return null;
-  return { name: value["name"], help: text(value["help"]), required: value["required"] !== false };
+  const nargs = value["nargs"];
+  const flags = value["flags"];
+  return {
+    name: value["name"],
+    help: text(value["help"]),
+    required: value["required"] !== false,
+    flags: Array.isArray(flags)
+      ? flags.filter((flag: unknown): flag is string => typeof flag === "string")
+      : [],
+    default: value["default"] ?? null,
+    nargs: typeof nargs === "string" || typeof nargs === "number" ? nargs : null,
+    choices: parseChoices(value["choices"]),
+  };
 }
 
 function parseCommand(value: unknown): PluginCommand | null {
@@ -211,17 +241,49 @@ export function restoreDefault(
   return change(connection, { plugin, setting, default: true });
 }
 
-/** A command can be run from a button when no argument of it is required. */
-export function runsWithoutArguments(command: PluginCommand): boolean {
-  return command.arguments.every((argument) => !argument.required);
-}
-
 /** A value as the text a field shows: a string as is, a list or object as JSON. */
 export function settingText(value: unknown): string {
   if (value === undefined || value === null) return "";
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return JSON.stringify(value);
+}
+
+/** Whether a setting's value differs from its default (a secret one never does). */
+export function isModified(setting: PluginSetting, value: unknown): boolean {
+  return !setting.secret && settingText(value) !== settingText(setting.default);
+}
+
+/** Whether every word of the filter is in one of the texts, ignoring case; an empty filter matches. */
+export function matchesFilter(filter: string, ...texts: readonly string[]): boolean {
+  const words = filter
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word !== "");
+  const haystack = texts.join("\n").toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+
+/** The commands of one group, in the order the proxy sent them. */
+export interface CommandGroup {
+  group: string;
+  commands: PluginCommand[];
+}
+
+/** The commands split by their `group`, the groups in order of first appearance. */
+export function groupCommands(commands: readonly PluginCommand[]): CommandGroup[] {
+  const groups = new Map<string, PluginCommand[]>();
+  for (const command of commands) {
+    const list = groups.get(command.group) ?? [];
+    list.push(command);
+    groups.set(command.group, list);
+  }
+  return [...groups.entries()].map(([group, list]) => ({ group, commands: list }));
+}
+
+/** The command that reloads or unloads a plugin, as typed in the input bar. */
+export function pluginCommandLine(action: "reload" | "unload", id: string): string {
+  return `#bp.core.pluginm.${action} ${id}`;
 }
 
 const ERROR_TEXT: Readonly<Record<string, string>> = {

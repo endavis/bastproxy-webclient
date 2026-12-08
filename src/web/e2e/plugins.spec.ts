@@ -37,7 +37,9 @@ test("a plugin window shows its settings, commands and help", async ({ page }) =
   await box.getByRole("tab", { name: "Commands" }).click();
   await expect(box).toContainText("#bp.plugins.core.web.status");
   await expect(box.getByRole("button", { name: "Run #bp.plugins.core.web.status" })).toBeVisible();
-  await expect(box.getByRole("button", { name: "Run #bp.plugins.core.web.kick" })).toHaveCount(0);
+  const kick = box.getByRole("button", { name: "Run #bp.plugins.core.web.kick" });
+  await expect(kick).toBeVisible();
+  await expect(kick).toBeDisabled();
   await box.getByRole("tab", { name: "Help" }).click();
   await expect(box).toContainText("The web plugin serves the web client.");
 });
@@ -49,7 +51,7 @@ test("changes a number and a toggle, and restores a default", async ({ page }) =
   const box = windowOf(page);
 
   await box.getByLabel("port", { exact: true }).fill("81");
-  await box.getByRole("button", { name: "Set" }).first().click();
+  await box.getByLabel("port", { exact: true }).press("Enter");
   await expect.poll(() => proxy.values["port"]).toBe(81);
   await expect(box).toContainText("port is now 81");
 
@@ -59,7 +61,7 @@ test("changes a number and a toggle, and restores a default", async ({ page }) =
   await box.getByRole("button", { name: "Restore default of port" }).click();
   await expect.poll(() => proxy.values["port"]).toBe(8080);
   await expect(box.getByLabel("port", { exact: true })).toHaveValue("8080");
-  await expect(box.getByRole("button", { name: "Restore default of port" })).toBeDisabled();
+  await expect(box.getByRole("button", { name: "Restore default of port" })).toHaveCount(0);
 });
 
 test("shows the proxy's message when it refuses a value", async ({ page }) => {
@@ -68,7 +70,7 @@ test("shows the proxy's message when it refuses a value", async ({ page }) => {
   await openWeb(page);
   const box = windowOf(page);
   await box.getByLabel("port", { exact: true }).fill("99999");
-  await box.getByRole("button", { name: "Set" }).first().click();
+  await box.getByLabel("port", { exact: true }).press("Enter");
   await expect(box.getByRole("alert")).toHaveText("port must be 1 to 65535");
   expect(proxy.values["port"]).toBe(80);
 });
@@ -98,6 +100,10 @@ test("Run is disabled in a view-only session", async ({ page }) => {
   const box = windowOf(page);
   await box.getByRole("tab", { name: "Commands" }).click();
   await expect(box.getByRole("button", { name: "Run #bp.plugins.core.web.status" })).toBeDisabled();
+  await expect(box.getByRole("button", { name: "Reload" })).toBeDisabled();
+  await expect(
+    box.getByRole("button", { name: "Insert #bp.plugins.core.web.status" }),
+  ).toBeEnabled();
   expect(proxy.inputs).toEqual([]);
 });
 
@@ -107,7 +113,8 @@ test("a view-only session sees the settings but cannot change them", async ({ pa
   await openWeb(page);
   const box = windowOf(page);
   await expect(box.getByLabel("port", { exact: true })).toBeDisabled();
-  await expect(box.getByRole("button", { name: "Set" }).first()).toBeDisabled();
+  await expect(box.getByRole("button", { name: "Set", exact: true })).toHaveCount(0);
+  await expect(box.getByRole("button", { name: "Restore all defaults" })).toBeDisabled();
   // A disabled input looks inactive, not like an editable one.
   const port = box.getByLabel("port", { exact: true });
   await expect(port).toHaveCSS("opacity", "0.5");
@@ -134,4 +141,65 @@ test("closes the window", async ({ page }) => {
   await openWeb(page);
   await page.getByRole("button", { name: "Close Web plugin" }).click();
   await expect(windowOf(page)).toBeHidden();
+});
+
+test("a changed setting is marked and Restore all defaults puts it back after a confirmation", async ({
+  page,
+}) => {
+  const proxy = await pluginProxy(page);
+  await ready(page);
+  await openWeb(page);
+  const box = windowOf(page);
+  await expect(box.getByText("modified")).toHaveCount(1);
+  await box.getByRole("button", { name: "Restore all defaults" }).click();
+  expect(proxy.values["port"]).toBe(80);
+  await box.getByRole("button", { name: "No" }).click();
+  expect(proxy.values["port"]).toBe(80);
+  await box.getByRole("button", { name: "Restore all defaults" }).click();
+  await box.getByRole("button", { name: "Yes" }).click();
+  await expect.poll(() => proxy.values["port"]).toBe(8080);
+  await expect(box.getByText("modified")).toHaveCount(0);
+  await expect(box.getByRole("button", { name: "Restore all defaults" })).toBeDisabled();
+});
+
+test("a command form builds the line, and Insert puts it in the input bar without sending it", async ({
+  page,
+}) => {
+  const proxy = await pluginProxy(page);
+  await ready(page);
+  await openWeb(page);
+  const box = windowOf(page);
+  await box.getByRole("tab", { name: "Commands" }).click();
+  await expect(box.getByRole("heading", { name: "info", level: 3 })).toBeVisible();
+  await box.getByLabel("client", { exact: true }).fill("bob smith");
+  await box.getByLabel("how", { exact: true }).selectOption("hard");
+  await box.getByRole("button", { name: "Insert #bp.plugins.core.web.kick" }).click();
+  await expect(page.getByRole("textbox", { name: "Command", exact: true })).toHaveValue(
+    '#bp.plugins.core.web.kick "bob smith" --how hard',
+  );
+  expect(proxy.inputs).toEqual([]);
+});
+
+test("names, types, help, defaults, argument names and the header have colours of their own", async ({
+  page,
+}) => {
+  await pluginProxy(page);
+  await ready(page);
+  await openWeb(page);
+  const box = windowOf(page);
+  const colourOf = (locator: ReturnType<typeof box.locator>): Promise<string> =>
+    locator.evaluate((node) => node.ownerDocument.defaultView?.getComputedStyle(node).color ?? "");
+
+  const port = box.locator(".setting").filter({ has: page.getByLabel("port", { exact: true }) });
+  const colours: Record<string, string> = {
+    name: await colourOf(port.locator("label")),
+    type: await colourOf(port.locator(".type")),
+    help: await colourOf(port.locator(".help")),
+    default: await colourOf(port.locator(".default")),
+    header: await colourOf(box.locator("h2")),
+  };
+  await box.getByRole("tab", { name: "Commands" }).click();
+  colours["argument"] = await colourOf(box.locator("label", { hasText: "client" }));
+  const values = Object.values(colours);
+  expect(new Set(values).size, JSON.stringify(colours)).toBe(values.length);
 });

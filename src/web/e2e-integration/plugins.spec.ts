@@ -43,11 +43,7 @@ test("changes a plugin's setting from its window and puts the default back", asy
 
   try {
     await greeting.fill("Howdy");
-    await box
-      .locator(".setting")
-      .filter({ has: page.getByLabel("greeting", { exact: true }) })
-      .getByRole("button", { name: "Set", exact: true })
-      .click();
+    await greeting.press("Enter");
     await expect(greeting).toHaveValue("Howdy");
 
     // A fresh page reads the stored value through web.plugins.get.
@@ -76,6 +72,6 @@ test("lists the plugin's commands and help", async ({ page }) => {
   await box.getByRole("tab", { name: "Commands" }).click();
   await expect(box).toContainText("greet");
   await box.getByRole("tab", { name: "Help" }).click();
-  await expect(box.locator("pre, .note")).toBeVisible();
+  await expect(box.locator(".helptext, .note")).toBeVisible();
   expect(problems).toEqual([]);
 });

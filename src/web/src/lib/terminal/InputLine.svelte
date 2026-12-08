@@ -1,6 +1,7 @@
 <script lang="ts">
   import { noteInputSent } from "./activity";
   import { keepFocus } from "./focus";
+  import { onInsertText } from "./insert";
   import { applyFont } from "../windows/font";
   import { createHistory } from "./history";
 
@@ -22,6 +23,14 @@
   $effect(() => {
     if (field) applyFont(field, fontFamily, fontSize);
   });
+
+  // Text another part of the page puts here (the Plugin window's Insert) replaces what was typed.
+  $effect(() =>
+    onInsertText((inserted) => {
+      text = inserted;
+      field?.focus();
+    }),
+  );
 
   const history = createHistory();
   let text = $state("");

@@ -28,10 +28,16 @@ export function clampRect(rect: Rect, viewport: Viewport): Rect {
   return { x, y, width, height };
 }
 
-/** Where a new window opens: right-aligned, each one already open shifted down and left. */
-export function defaultRect(openCount: number, viewport: Viewport): Rect {
-  const width = DEFAULT_WIDTH;
-  const height = DEFAULT_HEIGHT;
+/**
+ * Where a new window opens: right-aligned, each one already open shifted down and left. A window
+ * that needs more room than the default passes its own `size`; the viewport still limits it.
+ */
+export function defaultRect(
+  openCount: number,
+  viewport: Viewport,
+  size: { width: number; height: number } = { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT },
+): Rect {
+  const { width, height } = size;
   return clampRect(
     {
       x: viewport.width - width - 16 - openCount * CASCADE,

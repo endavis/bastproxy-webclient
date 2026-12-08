@@ -725,13 +725,22 @@ opens a window for one of them with its settings, commands and help. The proxy s
 this section is the client. The menu is hidden while the hello's `topics` lack `web.plugins.state`
 (as Layouts is while the proxy has no layouts plugin), so a proxy without the plugin looks as before.
 
-| File                                | Holds                                                                                                                                                                      |
-| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/plugins/plugins.ts`            | The types, `parsePluginState`, `getPlugin`, `groupByPackage`, `fetchPlugin`, `setSetting`, `restoreDefault`, `runsWithoutArguments`, `settingText` and `pluginErrorText`     |
-| `lib/plugins/menu.ts`               | `pluginMenuItems(state, open)`: one group per package, one item per plugin                                                                                                 |
-| `lib/plugins/PluginWindow.svelte`   | A `WindowShell` named `<plugin name> plugin`, with the tabs Settings, Commands and Help                                                                                    |
-| `lib/plugins/PluginContent.svelte`  | The tab contents, the fetch of the plugin's detail and the Run button (a child of the shell, because only a child can declare the tabs)                                      |
-| `lib/plugins/SettingRow.svelte`     | One setting: its control, Restore default, the refusal and the answer                                                                                                      |
+| File                               | Holds                                                                                                                                                                                                                 |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/plugins/plugins.ts`           | The types, `parsePluginState`, `getPlugin`, `groupByPackage`, `fetchPlugin`, `setSetting`, `restoreDefault`, `isModified`, `matchesFilter`, `groupCommands`, `pluginCommandLine`, `settingText` and `pluginErrorText` |
+| `lib/plugins/commandLine.ts`       | `buildCommand`, `missingRequired`, `quoteArgument`, `isSwitch` and `isMulti`: the command line a form builds from argument data                                                                                       |
+| `lib/plugins/help.ts`              | `helpBlocks` (headings, lists, code and paragraphs) and `inlineCode`: the Help tab's text as data, rendered without `{@html}`                                                                                         |
+| `lib/plugins/colourCode.ts`        | `codeColour` (a colour code to `#rrggbb`) and `nearestCode` (a `#rrggbb` to the nearest palette code)                                                                                                                 |
+| `lib/plugins/roles.ts`             | `PLUGIN_ROLES` and the `roleColours` attachment: one `--plugin-*` custom property per kind of text                                                                                                                    |
+| `lib/plugins/menu.ts`              | `pluginMenuItems(state, open)`: one group per package, one item per plugin                                                                                                                                            |
+| `lib/plugins/PluginWindow.svelte`  | A `WindowShell` named `<plugin name> plugin`, with the tabs Settings, Commands and Help                                                                                                                               |
+| `lib/plugins/PluginContent.svelte` | The tab contents, the fetch of the plugin's detail, the filter and `sendLine` (a child of the shell, because only a child can declare the tabs)                                                                       |
+| `lib/plugins/PluginHeader.svelte`  | The plugin's name (`h2`), version, purpose, and Reload and Unload (Unload asks Yes or No)                                                                                                                             |
+| `lib/plugins/SettingsList.svelte`  | Restore all defaults (with its confirmation) and the rows                                                                                                                                                             |
+| `lib/plugins/SettingRow.svelte`    | One compact setting row: the control, the modified marker, the default, Restore, the check flash, the refusal and the answer                                                                                          |
+| `lib/plugins/CommandRow.svelte`    | One command's form, Run and Insert                                                                                                                                                                                    |
+| `lib/plugins/HelpText.svelte`      | The help blocks as elements                                                                                                                                                                                           |
+| `lib/terminal/insert.ts`           | `insertText` and `onInsertText`: how Insert reaches the input line (`InputLine.svelte` subscribes); a copy of the pattern in `activity.ts`                                                                            |
 
 **Data.** `App.svelte` follows `web.plugins.state` with `connection.watch`, whose snapshot and updates
 both hold `{plugins, settings}`. The topic is not offered as a data window under Window > Windows. Before
@@ -744,28 +753,80 @@ version; between those, the live values come from the topic, so a change made by
 layouts (a layout holds topic windows). Choosing a plugin that is open raises it. A plugin that is
 unloaded leaves its window open saying it is not loaded.
 
-**Settings.** A `bool` is a checkbox that sends `"true"` or `"false"`; an `int` or `float` is a number
-input; any other scalar (str, colour) is a text field. Each has **Set**, and **Restore default**, which
-sends `default: true` and is disabled when the value is the default. The value is always sent as a
-string; the proxy checks it as the `set` command does, and a refused value shows the proxy's own message
-in a `role="alert"` under the row. A list or table value, and a `readonly` setting, cannot be changed
-here. A `secret` setting shows "not viewable" with no value and no control. In a view-only session
-(`ConnectionState.viewOnly`) every control and every Run button is disabled; the proxy also refuses the
-request with `view_only`.
+**Header.** `PluginHeader` shows the name as an `h2` (command groups and help headings are `h3` and
+below, so no level is skipped), `version <n>` and the purpose. **Reload** (when `can_reload`) and
+**Unload** (when `can_unload`) send `#bp.core.pluginm.reload|unload <id>` through `send`, the input
+bar's path, and tell the result panels a command was sent. Unload asks Yes or No first; Reload does
+not. Both are disabled in a view-only session.
 
-**Commands.** Each command shows its full command line, its help and its arguments. A command with no
-required argument has a **Run** button, which sends the command through `callLink`, the path a view link
-takes, and shows the reply lines under the list (cleared by the next command you send, or with its ×).
-A command with a required argument has no button: type it in the input line.
+**Settings.** Each setting is one compact row (`SettingRow`). A `bool` is a checkbox that sends
+`"true"` or `"false"` when toggled; an `int` or `float` is a number input; any other scalar is a text
+field. There is no Set button: a text or number field applies on Enter or blur, through `keydown` and
+`blur` handlers and not `change`, because Chromium fires `change` on every spinner click. A draft equal
+to the current value, or equal to the draft the proxy just refused, is not sent again; Escape reverts;
+the field stays enabled while a change is in flight, so a blur is never lost. After the proxy accepts
+a change a check mark shows for 1.5 seconds. A setting whose value differs from its default
+(`isModified`, compared as text) is marked **modified** and shows its default and a **Restore** button,
+which sends `default: true`; an unmodified row has no Restore. **Restore all defaults** (disabled
+when nothing is modified, and in a view-only session) asks Yes or No, then restores every modified
+setting that is neither `readonly` nor `secret`, one request at a time, and stops at the first refusal
+with an alert naming the setting. The value is always sent as a string; a refused value shows the
+proxy's own message in a `role="alert"` under the row. A list or table value is shown read-only and can
+only be restored; a `readonly` setting cannot be changed; a `secret` setting shows "not viewable".
+A filter (`matchesFilter`: every word, case-insensitive, over the name and help) narrows the list.
+In a view-only session (`ConnectionState.viewOnly`) every control that changes something is disabled;
+the proxy also refuses the request with `view_only`.
 
-Tests: `plugins.test.ts`, `menu.test.ts`, `PluginWindow.test.ts` (with `testing/PluginHarness.svelte`,
-which lets a test send the window a new snapshot) and the "App plugins" cases in `App.test.ts`.
+A setting has no dropdown for fixed values: core's `setting_entry` sends no `choices`, so the client
+cannot know them. Adding `choices` to the setting entry is a core change; until then those settings
+are text fields. Command arguments do carry `choices` and get a `<select>`.
+
+**Colour settings.** Core accepts one colour code, not hex: `@` and a letter (`krgybmcw` for 0 to 7,
+upper case for 8 to 15), or `@x` or `@z` with 1 to 3 digits. A `color` row keeps the code text field
+and adds a native `<input type="color">` as a swatch and picker. `codeColour` maps the code to hex
+through `xtermColour`; a pick is converted by `nearestCode` (the nearest of the 256 palette entries by
+RGB distance, a letter code for 0 to 15) before it is sent.
+
+**Commands.** Commands are grouped by their `group` under `h3` headings (`groupCommands`, in order of
+first appearance; an empty group is "Other"). `CommandRow` builds a form from the argument data core
+sends (`flags`, `default`, `nargs`, `choices`, `required`): a text field per argument, a `<select>` for
+one with `choices`, a checkbox for a switch (`isSwitch`: it has a flag and `nargs` 0 or a boolean
+default), and a hint to separate values with spaces for `nargs` `*`, `+` or a count over one.
+`buildCommand` writes options as `--flag value` and positionals in order, quotes a value that has a
+space or quote (`quoteArgument`), and puts options first with a `--` before positionals when one starts
+with a dash. **Run** is disabled until `missingRequired` is empty; it sends the line through `send`,
+the path of the input bar, so the reply shows in the main output and nothing is shown in the window.
+**Insert** calls `insertText`, and `InputLine` puts the line in the input without sending it; it works
+in a view-only session. The Commands tab has the same filter.
+
+**Help.** `helpBlocks` turns the help text into blocks (`#` headings from `h3` down, `-` or `*` lists,
+fenced or indented code, paragraphs that keep their line breaks) and `inlineCode` splits a line at
+backticks. `HelpText.svelte` renders them as elements; the text is never inserted with `{@html}`.
+
+**Colour per role.** `roles.ts` lists the kinds of text, each a `--plugin-<role>` custom property:
+`name` (setting and command names), `type` (a setting's type), `value` (current values and command
+line values), `default` (default text, the modified marker and bar), `help` (help, description and
+purpose text), `argument` (argument names, flags and the required marker) and `header` (the plugin's
+`h2`, the group and help headings), plus `saved` (the check mark) and `error`. The seven first ones
+each have a colour of their own, so a row reads at a glance. The `roleColours` attachment sets them on
+the window body through the CSSOM, so a `style-src` without `'unsafe-inline'` allows it (as
+`applyColors` does for the window colours). `name` follows the window's link colour and `value` its
+text colour (`--window-link`, `--window-text`), with the fixed colour as a fallback. `roles.test.ts`
+checks every fallback is at least 4.5:1 against the default window background `#1a1a1a` and that the
+seven are distinct; `e2e/plugins.spec.ts` checks their computed colours differ in the real window. A plugin window
+opens at 480 by 400 (`defaultRect` takes a size), larger than a data window, so a row's name, field
+and Restore fit side by side.
+
+Tests: `plugins.test.ts`, `commandLine.test.ts`, `help.test.ts`, `colourCode.test.ts`,
+`roles.test.ts`, `menu.test.ts`, `lib/terminal/insert.test.ts`, `InputLine.test.ts`,
+`PluginWindow.test.ts` (with `testing/PluginHarness.svelte`, which lets a test send the window a new
+snapshot) and the "App plugins" cases in `App.test.ts` (Run, Insert and Reload).
 `e2e/plugins.spec.ts` drives a mocked proxy (`pluginProxy` in `e2e/socket.ts`): the grouped menu, the
-three tabs, changing a number and a toggle, Restore default, a refused value, Run, view-only, an unload
-and reload, and closing. `e2e/a11y.spec.ts` runs axe on each tab. `e2e-integration/plugins.spec.ts`
-changes a setting of the cookbook plugin on a real proxy and puts the default back; it skips itself
-when `/data/` does not list `web.plugins.state`, as a core checkout without `plugins.web.plugins`
-(endavis/bastproxy#919) does.
+three tabs, changing a number and a toggle with Enter, Restore, Restore all defaults, a refused value,
+a command form with Insert, Run, view-only, an unload and reload, and closing. `e2e/a11y.spec.ts` runs
+axe on each tab. `e2e-integration/plugins.spec.ts` changes a setting of the cookbook plugin on a real
+proxy and puts the default back; it skips itself when `/data/` does not list `web.plugins.state`, as a
+core checkout without `plugins.web.plugins` (endavis/bastproxy#919) does.
 
 ## Focus
 

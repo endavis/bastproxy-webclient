@@ -3,21 +3,27 @@
 
   import { noteInputSent } from "../terminal/activity";
   import { focusInput } from "../terminal/focus";
+  import { insertText } from "../terminal/insert";
   import type { WindowTabs } from "../windows/tabs";
   import {
     fetchPlugin,
     getPlugin,
     pluginErrorText,
     restoreDefault,
-    runsWithoutArguments,
+    matchesFilter,
+    pluginCommandLine,
+    groupCommands,
     setSetting,
-    type PluginCommand,
     type PluginDetail,
     type PluginSetting,
     type PluginState,
     type Requester,
   } from "./plugins";
-  import SettingRow from "./SettingRow.svelte";
+  import CommandRow from "./CommandRow.svelte";
+  import HelpText from "./HelpText.svelte";
+  import PluginHeader from "./PluginHeader.svelte";
+  import { roleColours } from "./roles";
+  import SettingsList from "./SettingsList.svelte";
 
   interface Source extends Requester {
     /** Sends a line as the input bar does, for the Run button; false when it did not go out. */
@@ -112,146 +118,149 @@
     }
   }
 
-  /** Send the command as if typed and entered: its output shows in the main output. */
-  async function run(command: PluginCommand): Promise<void> {
-    if (source.send?.(command.command) === true) noteInputSent();
+  let filter = $state("");
+
+  function detailOf(): PluginDetail | null {
+    return detail;
+  }
+
+  const visibleSettings = $derived(
+    (detailOf()?.settings ?? []).filter((setting) =>
+      matchesFilter(filter, setting.name, setting.help),
+    ),
+  );
+  const visibleCommands = $derived(
+    (detailOf()?.commands ?? []).filter((command) =>
+      matchesFilter(filter, command.command, command.shortHelp, command.description),
+    ),
+  );
+
+  /** Send the line as if typed and entered: its output shows in the main output. */
+  async function sendLine(line: string): Promise<void> {
+    if (source.send?.(line) === true) noteInputSent();
     await tick();
     focusInput();
   }
 </script>
 
-{#if snapshot === null}
-  <p class="note">Waiting for plugins…</p>
-{:else if summary === undefined}
-  <p class="note">This plugin is not loaded.</p>
-{:else if detail === null}
-  {#if loadError !== null}
-    <p class="note error" role="alert">{loadError}</p>
+<div class="plugin" {@attach roleColours}>
+  {#if snapshot === null}
+    <p class="note">Waiting for plugins…</p>
+  {:else if summary === undefined}
+    <p class="note">This plugin is not loaded.</p>
+  {:else if detail === null}
+    {#if loadError !== null}
+      <p class="note error" role="alert">{loadError}</p>
+    {:else}
+      <p class="note">Loading…</p>
+    {/if}
   {:else}
-    <p class="note">Loading…</p>
-  {/if}
-{:else}
-  {#if summary.purpose !== ""}
-    <p class="purpose">
-      {summary.purpose}{summary.version === "" ? "" : ` (version ${summary.version})`}
-    </p>
-  {/if}
-  {#if loadError !== null}
-    <p class="note error" role="alert">{loadError}</p>
-  {/if}
-  {#if tabs.active === "Settings"}
-    {#if detail.settings.length === 0}
-      <p class="note">This plugin has no settings.</p>
-    {:else}
-      <ul class="rows">
-        {#each detail.settings as setting (setting.name)}
-          <SettingRow
-            {setting}
-            value={valueOf(setting)}
-            disabled={viewOnly}
-            apply={(change) => apply(setting, change)}
-          />
-        {/each}
-      </ul>
+    <PluginHeader
+      {summary}
+      disabled={viewOnly}
+      reload={() => {
+        void sendLine(pluginCommandLine("reload", summary.id));
+      }}
+      unload={() => {
+        void sendLine(pluginCommandLine("unload", summary.id));
+      }}
+    />
+    {#if loadError !== null}
+      <p class="note error" role="alert">{loadError}</p>
     {/if}
-  {:else if tabs.active === "Commands"}
-    {#if detail.commands.length === 0}
-      <p class="note">This plugin has no commands.</p>
-    {:else}
-      <ul class="rows">
-        {#each detail.commands as command (command.command)}
-          <li class="command">
-            <div class="line">
-              <code>{command.command}</code>
-              {#if runsWithoutArguments(command)}
-                <button
-                  type="button"
-                  aria-label="Run {command.command}"
+    {#if tabs.active === "Settings"}
+      {#if detail.settings.length === 0}
+        <p class="note">This plugin has no settings.</p>
+      {:else}
+        <input
+          class="filter"
+          type="search"
+          aria-label="Filter settings"
+          placeholder="Filter settings"
+          autocomplete="off"
+          bind:value={filter}
+        />
+        {#if visibleSettings.length === 0}
+          <p class="note">No setting matches the filter.</p>
+        {/if}
+        <SettingsList
+          settings={detail.settings}
+          visible={visibleSettings}
+          {valueOf}
+          disabled={viewOnly}
+          {apply}
+        />
+      {/if}
+    {:else if tabs.active === "Commands"}
+      {#if detail.commands.length === 0}
+        <p class="note">This plugin has no commands.</p>
+      {:else}
+        <input
+          class="filter"
+          type="search"
+          aria-label="Filter commands"
+          placeholder="Filter commands"
+          autocomplete="off"
+          bind:value={filter}
+        />
+        {#if visibleCommands.length === 0}
+          <p class="note">No command matches the filter.</p>
+        {/if}
+        {#each groupCommands(visibleCommands) as group (group.group)}
+          <section class="group">
+            <h3>{group.group === "" ? "Other" : group.group}</h3>
+            <ul class="rows">
+              {#each group.commands as command (command.command)}
+                <CommandRow
+                  {command}
                   disabled={viewOnly}
-                  onclick={() => {
-                    void run(command);
+                  run={(line) => {
+                    void sendLine(line);
                   }}
-                >
-                  Run
-                </button>
-              {/if}
-            </div>
-            {#if command.shortHelp !== ""}
-              <p class="help">{command.shortHelp}</p>
-            {/if}
-            {#if command.description !== "" && command.description !== command.shortHelp}
-              <p class="help">{command.description}</p>
-            {/if}
-            {#if command.arguments.length > 0}
-              <ul class="arguments">
-                {#each command.arguments as argument (argument.name)}
-                  <li>
-                    <code>{argument.name}</code>
-                    {argument.required ? "(required)" : "(optional)"}
-                    {argument.help}
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </li>
+                  insert={insertText}
+                />
+              {/each}
+            </ul>
+          </section>
         {/each}
-      </ul>
-    {/if}
-  {:else if tabs.active === "Help"}
-    {#if detail.help.trim() === ""}
-      <p class="note">This plugin has no help text.</p>
-    {:else}
-      <pre class="helptext">{detail.help}</pre>
+      {/if}
+    {:else if tabs.active === "Help"}
+      {#if detail.help.trim() === ""}
+        <p class="note">This plugin has no help text.</p>
+      {:else}
+        <HelpText text={detail.help} />
+      {/if}
     {/if}
   {/if}
-{/if}
+</div>
 
 <style>
-  .note,
-  .purpose {
+  .note {
     margin: 0 0 0.25rem;
-  }
-  .purpose {
-    color: #c9c9c9;
+    color: var(--plugin-help, #c9c9c9);
   }
   .error {
-    color: #ff9a9a;
+    color: var(--plugin-error, #ff9a9a);
+  }
+  .filter {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 0.25rem;
+    font: inherit;
+    color: inherit;
+    background: #000;
+    border: 1px solid #888;
+    padding: 0.0625rem 0.25rem;
   }
   .rows {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .command {
-    padding: 0.25rem 0;
-    border-bottom: 1px solid #3a4560;
-  }
-  .line {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-  }
-  .help {
-    margin: 0;
-    color: #c9c9c9;
-  }
-  .arguments {
-    margin: 0;
-    padding-left: 1rem;
-  }
-  .helptext {
-    margin: 0;
-    white-space: pre-wrap;
-  }
-  button {
-    font: inherit;
-    color: inherit;
-    background: transparent;
-    border: 1px solid #888;
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
+  h3 {
+    margin: 0.5rem 0 0.125rem;
+    font-size: 1em;
+    color: var(--plugin-header, #6fd3e0);
   }
 </style>
