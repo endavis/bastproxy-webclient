@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { onInputSent } from "./activity";
 import InputLine from "./InputLine.svelte";
+import { insertText } from "./insert";
 
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
@@ -38,6 +39,24 @@ afterEach(() => {
 });
 
 describe("InputLine", () => {
+  it("takes text inserted from elsewhere without sending it, replacing what was typed", () => {
+    const send = vi.fn(() => true);
+    const input = render(send);
+    type(input, "old");
+    insertText("#bp.x.y arg");
+    flushSync();
+    expect(input.value).toBe("#bp.x.y arg");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("stops listening for inserted text once unmounted", () => {
+    const input = render(() => true);
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    insertText("late");
+    expect(input.value).toBe("");
+  });
+
   it("has an input with a label", () => {
     const input = render(() => true);
     expect(target.querySelector(`label[for="${input.id}"]`)).not.toBeNull();

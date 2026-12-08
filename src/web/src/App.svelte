@@ -586,10 +586,12 @@
   async function openPlugin(id: string): Promise<void> {
     const existing = pluginWindows[id];
     if (existing === undefined) {
-      const rect = defaultRect(openTopics.length + pluginIds.length, {
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
+      // A plugin window holds forms and a help text: it opens larger than a data window.
+      const rect = defaultRect(
+        openTopics.length + pluginIds.length,
+        { width: window.innerWidth, height: window.innerHeight },
+        { width: 480, height: 400 },
+      );
       pluginWindows[id] = { rect, shaded: false, activeTab: null, layer: nextLayer() };
     } else {
       existing.shaded = false;

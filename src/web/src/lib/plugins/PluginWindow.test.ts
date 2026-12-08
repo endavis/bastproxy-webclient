@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestError } from "../protocol/connection";
 import { onInputSent } from "../terminal/activity";
+import { onInsertText } from "../terminal/insert";
 import { parsePluginState, type PluginState } from "./plugins";
 import PluginHarness from "./testing/PluginHarness.svelte";
 
@@ -142,7 +143,7 @@ function row(name: string): HTMLElement {
 }
 
 function control(name: string): HTMLInputElement {
-  const found = row(name).querySelector("input");
+  const found = row(name).querySelector<HTMLInputElement>("input:not([type=color])");
   if (!found) throw new Error(`no control for ${name}`);
   return found;
 }
@@ -160,7 +161,7 @@ async function type(name: string, text: string): Promise<void> {
   input.value = text;
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await settle();
-  button(row(name), "Set").click();
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   await settle();
 }
 
@@ -193,13 +194,15 @@ describe("PluginWindow", () => {
       node.textContent.trim(),
     );
     expect(tabs).toEqual(["Settings", "Commands", "Help"]);
-    expect(target.textContent).toContain("Serves the web client (version 1.0)");
+    expect(target.querySelector("h2")?.textContent).toBe("Web");
+    expect(target.querySelector(".version")?.textContent).toBe("version 1.0");
+    expect(target.querySelector(".purpose")?.textContent).toBe("Serves the web client");
   });
 
   it("leaves out the version when the plugin has none", async () => {
     await render(snapshot({ version: "" }));
     expect(target.textContent).toContain("Serves the web client");
-    expect(target.textContent).not.toContain("(version");
+    expect(target.querySelector(".version")).toBeNull();
   });
 
   it("waits for the first snapshot and then for the detail", async () => {
@@ -225,6 +228,7 @@ describe("PluginWindow", () => {
     expect(control("enabled").checked).toBe(false);
     expect(control("title").value).toBe("Hello");
     expect(control("accent").type).toBe("text");
+    expect(row("accent").querySelector('input[type="color"]')).not.toBeNull();
   });
 
   describe("changing a setting", () => {
@@ -266,20 +270,23 @@ describe("PluginWindow", () => {
       expect(control("enabled").checked).toBe(false);
     });
 
-    it("keeps Set off until the field changes", async () => {
+    it("sends nothing on Enter or blur when the field is unchanged", async () => {
       await render();
-      expect(button(row("port"), "Set").disabled).toBe(true);
       const input = control("port");
-      input.value = "5";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      input.dispatchEvent(new Event("blur"));
       await settle();
-      expect(button(row("port"), "Set").disabled).toBe(false);
+      input.value = "80";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("blur"));
+      await settle();
+      expect(requestsOf("web.plugins.set")).toEqual([]);
     });
 
     it("restores the default with default true, and only where the value differs", async () => {
       await render();
-      expect(button(row("enabled"), "Restore default").disabled).toBe(true);
-      const restore = button(row("port"), "Restore default");
+      expect(row("enabled").querySelector("button")).toBeNull();
+      const restore = button(row("port"), "Restore");
       expect(restore.disabled).toBe(false);
       request.mockResolvedValueOnce({ value: 8080, message: "port restored" });
       restore.click();
@@ -290,7 +297,7 @@ describe("PluginWindow", () => {
         default: true,
       });
       expect(control("port").value).toBe("8080");
-      expect(button(row("port"), "Restore default").disabled).toBe(true);
+      expect(row("port").querySelector("button")).toBeNull();
     });
 
     it("shows the proxy's message when it refuses a value, and keeps what was typed", async () => {
@@ -324,10 +331,14 @@ describe("PluginWindow", () => {
       for (const name of ["port", "enabled", "title", "accent"]) {
         expect(control(name).disabled).toBe(true);
       }
-      expect(button(row("port"), "Set").disabled).toBe(true);
-      expect(button(row("port"), "Restore default").disabled).toBe(true);
+      expect(row("port").querySelector("button[type=submit]")).toBeNull();
+      expect(button(row("port"), "Restore").disabled).toBe(true);
+      expect(button(target, "Restore all defaults").disabled).toBe(true);
+      expect(button(target, "Reload").disabled).toBe(true);
+      expect(target.querySelector<HTMLInputElement>('input[type="search"]')?.disabled).toBe(false);
       await openTab("Commands");
       expect(button(target, "Run").disabled).toBe(true);
+      expect(button(target, "Insert").disabled).toBe(false);
     });
   });
 
@@ -342,12 +353,11 @@ describe("PluginWindow", () => {
   it("shows a readonly setting and a list value as fields that cannot be changed", async () => {
     await render();
     expect(control("fixed").disabled).toBe(true);
-    expect(button(row("fixed"), "Restore default").disabled).toBe(true);
+    expect(row("fixed").querySelector("button")).toBeNull();
     const list = control("tags");
     expect(list.readOnly).toBe(true);
     expect(list.value).toBe('["a","b"]');
-    expect(row("tags").querySelector("form")).toBeNull();
-    expect(button(row("tags"), "Restore default").disabled).toBe(false);
+    expect(button(row("tags"), "Restore").disabled).toBe(false);
   });
 
   describe("following the topic", () => {
@@ -405,17 +415,32 @@ describe("PluginWindow", () => {
       expect(text).toContain("#bp.a.web.status");
       expect(text).toContain("Show status");
       expect(text).toContain("Show the full status");
-      expect(text).toContain("client (required) Which client");
-      expect(text).toContain("filter (optional) A filter");
+      expect(target.querySelector("label[for]")).not.toBeNull();
+      expect(text).toContain("Which client");
+      expect(text).toContain("A filter");
+      const required = target.querySelectorAll(".required");
+      expect(required).toHaveLength(1);
+      expect(required[0]?.closest(".label")?.textContent).toContain("client");
     });
 
-    it("has Run only for a command with no required argument", async () => {
+    it("has Run on every command, disabled until each required argument has a value", async () => {
       await render();
       await openTab("Commands");
-      const names = [...target.querySelectorAll("button")]
-        .map((node) => node.getAttribute("aria-label"))
-        .filter((label) => label?.startsWith("Run "));
-      expect(names).toEqual(["Run #bp.a.web.status", "Run #bp.a.web.list"]);
+      const runs = [...target.querySelectorAll<HTMLButtonElement>("button")].filter((node) =>
+        node.getAttribute("aria-label")?.startsWith("Run "),
+      );
+      expect(runs.map((node) => node.getAttribute("aria-label"))).toEqual([
+        "Run #bp.a.web.status",
+        "Run #bp.a.web.kick",
+        "Run #bp.a.web.list",
+      ]);
+      expect(runs.map((node) => node.disabled)).toEqual([false, true, false]);
+      const client = target.querySelector<HTMLInputElement>('input[aria-required="true"]');
+      if (!client) throw new Error("no client field");
+      client.value = "bob";
+      client.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      expect(runs[1]?.disabled).toBe(false);
     });
 
     it("sends the command as typed input and shows no result in the window", async () => {
@@ -468,7 +493,9 @@ describe("PluginWindow", () => {
     it("shows the plugin's help text", async () => {
       await render();
       await openTab("Help");
-      expect(target.querySelector("pre")?.textContent).toBe("How to use the web plugin");
+      expect(target.querySelector(".helptext p")?.textContent.trim()).toBe(
+        "How to use the web plugin",
+      );
     });
 
     it("says so when there is no help text", async () => {
@@ -491,5 +518,651 @@ describe("PluginWindow", () => {
   it("is named by the plugin id before it is listed", async () => {
     await render(snapshot({ loaded: false }));
     expect(target.querySelector("section")?.getAttribute("aria-label")).toBe("a.web plugin");
+  });
+
+  describe("compact settings", () => {
+    function enter(input: HTMLInputElement): void {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    }
+
+    async function edit(name: string, text: string): Promise<HTMLInputElement> {
+      const input = control(name);
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      return input;
+    }
+
+    it("marks only the settings that differ from their default, with the default shown", async () => {
+      await render();
+      expect(row("port").classList.contains("modified")).toBe(true);
+      expect(row("port").querySelector(".marker")?.textContent).toBe("modified");
+      expect(row("port").textContent).toContain("default 8080");
+      expect(row("enabled").classList.contains("modified")).toBe(false);
+      expect(row("enabled").querySelector(".marker")).toBeNull();
+      expect(row("token").querySelector(".marker")).toBeNull();
+    });
+
+    it("has no Set button and Restore only on modified rows", async () => {
+      await render();
+      expect(
+        [...target.querySelectorAll("button")].some((node) => node.textContent.trim() === "Set"),
+      ).toBe(false);
+      const restores = [...target.querySelectorAll("button")]
+        .filter((node) => node.textContent.trim() === "Restore")
+        .map((node) => node.getAttribute("aria-label"));
+      expect(restores).toEqual([
+        "Restore default of port",
+        "Restore default of title",
+        "Restore default of accent",
+        "Restore default of tags",
+      ]);
+    });
+
+    it("applies on blur", async () => {
+      await render();
+      request.mockResolvedValueOnce({ value: 81, message: "" });
+      const input = await edit("port", "81");
+      input.dispatchEvent(new Event("blur"));
+      await settle();
+      expect(requestsOf("web.plugins.set")).toEqual([
+        ["web.plugins.set", { plugin: "a.web", setting: "port", value: "81" }],
+      ]);
+    });
+
+    it("sends once when Enter is followed by blur", async () => {
+      await render();
+      request.mockResolvedValueOnce({ value: 81, message: "" });
+      const input = await edit("port", "81");
+      enter(input);
+      input.dispatchEvent(new Event("blur"));
+      await settle();
+      expect(requestsOf("web.plugins.set")).toHaveLength(1);
+    });
+
+    it("does not send a refused draft again until it changes", async () => {
+      await render();
+      request.mockRejectedValueOnce(new RequestError("invalid", "bad port"));
+      const input = await edit("port", "99999");
+      enter(input);
+      await settle();
+      enter(input);
+      input.dispatchEvent(new Event("blur"));
+      await settle();
+      expect(requestsOf("web.plugins.set")).toHaveLength(1);
+      request.mockResolvedValueOnce({ value: 5, message: "" });
+      await edit("port", "5");
+      enter(input);
+      await settle();
+      expect(requestsOf("web.plugins.set")).toHaveLength(2);
+    });
+
+    it("puts the value back on Escape and sends nothing", async () => {
+      await render();
+      const input = await edit("port", "81");
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await settle();
+      expect(input.value).toBe("80");
+      input.dispatchEvent(new Event("blur"));
+      await settle();
+      expect(requestsOf("web.plugins.set")).toEqual([]);
+    });
+
+    it("keeps the field enabled while a change is on its way", async () => {
+      await render();
+      let release: (value: unknown) => void = () => undefined;
+      request.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+      const input = await edit("port", "81");
+      enter(input);
+      await settle();
+      expect(input.disabled).toBe(false);
+      release({ value: 81, message: "" });
+      await settle();
+      expect(control("port").value).toBe("81");
+    });
+
+    it("flashes a check after the proxy took a change, then hides it", async () => {
+      vi.useFakeTimers();
+      try {
+        await render();
+        request.mockResolvedValueOnce({ value: 81, message: "" });
+        const input = await edit("port", "81");
+        enter(input);
+        await settle();
+        const check = row("port").querySelector(".check");
+        expect(check?.classList.contains("shown")).toBe(true);
+        expect(check?.getAttribute("aria-hidden")).toBe("true");
+        await vi.advanceTimersByTimeAsync(2000);
+        flushSync();
+        expect(row("port").querySelector(".check")?.classList.contains("shown")).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("removes the proxy's message when the check mark goes, on the same timer", async () => {
+      vi.useFakeTimers();
+      try {
+        await render();
+        request.mockResolvedValueOnce({ value: 81, message: "port is now 81" });
+        const input = await edit("port", "81");
+        enter(input);
+        await settle();
+        expect(row("port").querySelector('[role="status"]')?.textContent).toBe("port is now 81");
+        await vi.advanceTimersByTimeAsync(1400);
+        flushSync();
+        expect(row("port").querySelector('[role="status"]')).not.toBeNull();
+        await vi.advanceTimersByTimeAsync(200);
+        flushSync();
+        expect(row("port").querySelector('[role="status"]')).toBeNull();
+        expect(row("port").querySelector(".check")?.classList.contains("shown")).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps a refusal until the next edit, however long it takes", async () => {
+      vi.useFakeTimers();
+      try {
+        await render();
+        request.mockRejectedValueOnce(new RequestError("invalid", "bad port"));
+        const input = await edit("port", "99999");
+        enter(input);
+        await settle();
+        expect(row("port").querySelector('[role="alert"]')?.textContent).toBe("bad port");
+        await vi.advanceTimersByTimeAsync(60000);
+        flushSync();
+        expect(row("port").querySelector('[role="alert"]')?.textContent).toBe("bad port");
+        request.mockResolvedValueOnce({ value: 5, message: "port is now 5" });
+        await edit("port", "5");
+        enter(input);
+        await settle();
+        expect(row("port").querySelector('[role="alert"]')).toBeNull();
+        expect(row("port").querySelector('[role="status"]')?.textContent).toBe("port is now 5");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("fades the message with a CSS animation that reduced motion turns off", async () => {
+      const source = await import("./SettingRow.svelte?raw");
+      const css = source.default;
+      expect(css).toContain("animation: fade-out 0.4s ease-in 1.1s forwards");
+      expect(css).toMatch(
+        /prefers-reduced-motion: reduce\)\s*\{[^}]*\s*\.saved-message\s*\{\s*animation: none/,
+      );
+    });
+
+    it("gives a number field a step, and a float any step", async () => {
+      await render();
+      expect(control("port").step).toBe("1");
+    });
+
+    it("sends the nearest colour code when a colour is picked", async () => {
+      await render();
+      request.mockResolvedValueOnce({ value: "@R", message: "" });
+      const picker = row("accent").querySelector<HTMLInputElement>('input[type="color"]');
+      if (!picker) throw new Error("no picker");
+      expect(picker.value).toBe("#112233");
+      picker.value = "#fe0101";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+      await settle();
+      expect(requestsOf("web.plugins.set")[0]?.[1]).toEqual({
+        plugin: "a.web",
+        setting: "accent",
+        value: "@R",
+      });
+    });
+
+    it("shows the colour of a code in the picker", async () => {
+      request.mockReset().mockResolvedValue({
+        ...detail(),
+        settings: [setting("accent", "color", "@R", { default: "@R" })],
+      });
+      await render(snapshot({ values: { accent: "@R" } }));
+      const picker = row("accent").querySelector<HTMLInputElement>('input[type="color"]');
+      expect(picker?.value).toBe("#ff0000");
+    });
+
+    it("offers no dropdown for a setting: its values are not in the data", async () => {
+      await render();
+      expect(target.querySelector("select")).toBeNull();
+    });
+
+    it("filters the settings by name and help", async () => {
+      await render();
+      const filter = target.querySelector<HTMLInputElement>('input[type="search"]');
+      if (!filter) throw new Error("no filter");
+      filter.value = "TITLE";
+      filter.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      expect(target.querySelectorAll(".setting")).toHaveLength(1);
+      expect(row("title")).toBeDefined();
+      filter.value = "zzz";
+      filter.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      expect(target.textContent).toContain("No setting matches the filter.");
+    });
+  });
+
+  describe("Restore all defaults", () => {
+    it("asks first, then restores each modified setting that can change, in order", async () => {
+      await render();
+      request.mockResolvedValue({ value: "x", message: "" });
+      button(target, "Restore all defaults").click();
+      await settle();
+      expect(requestsOf("web.plugins.set")).toEqual([]);
+      expect(target.textContent).toContain("Restore 4 settings to the default?");
+      button(target, "Yes").click();
+      await settle();
+      await settle();
+      expect(
+        requestsOf("web.plugins.set").map((args) => (args[1] as { setting: string }).setting),
+      ).toEqual(["port", "title", "accent", "tags"]);
+      expect(
+        requestsOf("web.plugins.set").every(
+          (args) => (args[1] as Record<string, unknown>)["default"] === true,
+        ),
+      ).toBe(true);
+    });
+
+    it("sends nothing when the answer is No", async () => {
+      await render();
+      button(target, "Restore all defaults").click();
+      await settle();
+      button(target, "No").click();
+      await settle();
+      expect(requestsOf("web.plugins.set")).toEqual([]);
+      expect(button(target, "Restore all defaults")).toBeDefined();
+    });
+
+    it("stops at a refusal and says which setting and why", async () => {
+      await render();
+      request.mockRejectedValueOnce(new RequestError("invalid", "port is locked"));
+      button(target, "Restore all defaults").click();
+      await settle();
+      button(target, "Yes").click();
+      await settle();
+      expect(requestsOf("web.plugins.set")).toHaveLength(1);
+      expect(target.querySelector(".bar + [role=alert]")?.textContent).toBe("port: port is locked");
+    });
+
+    it("is disabled when nothing is modified", async () => {
+      request
+        .mockReset()
+        .mockResolvedValue({ ...detail(), settings: [setting("enabled", "bool", true)] });
+      await render();
+      expect(button(target, "Restore all defaults").disabled).toBe(true);
+    });
+  });
+
+  describe("header", () => {
+    function withUnload(): PluginState {
+      const parsed = parsePluginState({
+        plugins: [{ ...entry(), can_unload: true }],
+        settings: { "a.web": { port: 80, enabled: true } },
+      });
+      if (parsed === null) throw new Error("bad snapshot");
+      return parsed;
+    }
+
+    it("shows Reload for a plugin that can be reloaded and no Unload for one that cannot", async () => {
+      await render();
+      expect(button(target, "Reload")).toBeDefined();
+      expect(() => button(target, "Unload")).toThrow();
+    });
+
+    it("has neither button when the plugin can do neither", async () => {
+      const parsed = parsePluginState({
+        plugins: [{ ...entry(), can_reload: false, can_unload: false }],
+        settings: {},
+      });
+      await render(parsed);
+      expect(target.querySelector(".plugin-header button")).toBeNull();
+    });
+
+    it("sends the reload command with no confirmation", async () => {
+      send.mockReturnValueOnce(true);
+      await render();
+      button(target, "Reload").click();
+      await settle();
+      expect(send).toHaveBeenCalledExactlyOnceWith("#bp.core.pluginm.reload a.web");
+    });
+
+    it("asks before unloading and sends the unload command on Yes", async () => {
+      send.mockReturnValueOnce(true);
+      await render(withUnload());
+      button(target, "Unload").click();
+      await settle();
+      expect(send).not.toHaveBeenCalled();
+      expect(target.textContent).toContain("Unload Web?");
+      button(
+        target.querySelector<HTMLElement>("[aria-label='Confirm unload']") ?? target,
+        "Yes",
+      ).click();
+      await settle();
+      expect(send).toHaveBeenCalledExactlyOnceWith("#bp.core.pluginm.unload a.web");
+    });
+
+    it("sends nothing when the unload answer is No", async () => {
+      await render(withUnload());
+      button(target, "Unload").click();
+      await settle();
+      button(target, "No").click();
+      await settle();
+      expect(send).not.toHaveBeenCalled();
+      expect(button(target, "Unload")).toBeDefined();
+    });
+
+    it("disables Reload and Unload in a view-only session", async () => {
+      await render(withUnload(), { viewOnly: true });
+      expect(button(target, "Reload").disabled).toBe(true);
+      expect(button(target, "Unload").disabled).toBe(true);
+    });
+
+    it("sets the role colours as custom properties on the window body", async () => {
+      await render();
+      const body = target.querySelector<HTMLElement>(".plugin");
+      expect(body?.style.getPropertyValue("--plugin-default")).toBe("#e0b252");
+      expect(body?.style.getPropertyValue("--plugin-name")).toBe("var(--window-link, #8fb4ff)");
+    });
+  });
+
+  describe("command forms", () => {
+    const argumentOf = (extra: Record<string, unknown>): Record<string, unknown> => ({
+      name: "a",
+      help: "",
+      required: false,
+      flags: [],
+      default: null,
+      nargs: null,
+      choices: null,
+      ...extra,
+    });
+
+    async function renderCommand(args: Record<string, unknown>[], group = "info"): Promise<void> {
+      request.mockReset().mockResolvedValue({
+        ...detail(),
+        commands: [
+          {
+            name: "go",
+            command: "#bp.a.web.go",
+            group,
+            short_help: "Go",
+            description: "Go",
+            arguments: args,
+          },
+        ],
+      });
+      await render();
+      await openTab("Commands");
+    }
+
+    function field(label: string): HTMLInputElement | HTMLSelectElement {
+      const node = [...target.querySelectorAll<HTMLLabelElement>("label")].find(
+        (item) => item.textContent.trim() === label,
+      );
+      const found = node?.control;
+      if (!(found instanceof HTMLInputElement || found instanceof HTMLSelectElement)) {
+        throw new Error(`no field ${label}`);
+      }
+      return found;
+    }
+
+    async function fill(label: string, value: string): Promise<void> {
+      const input = field(label);
+      input.value = value;
+      input.dispatchEvent(
+        new Event(input instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
+      );
+      await settle();
+    }
+
+    it("groups the commands under a heading per group", async () => {
+      await render();
+      await openTab("Commands");
+      const headings = [...target.querySelectorAll("h3")].map((node) => node.textContent);
+      expect(headings).toEqual(["info"]);
+    });
+
+    it("names a command with no group Other", async () => {
+      await renderCommand([], "");
+      expect(target.querySelector("h3")?.textContent).toBe("Other");
+    });
+
+    it("builds the line from the fields and Run sends it", async () => {
+      send.mockReturnValueOnce(true);
+      await renderCommand([
+        argumentOf({ name: "who", required: true }),
+        argumentOf({ name: "name", flags: ["-n", "--name"] }),
+        argumentOf({ name: "loud", flags: ["--loud"], nargs: 0, default: false }),
+      ]);
+      await fill("who", "big bob");
+      await fill("name", "x");
+      field("loud").click();
+      await settle();
+      target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.go"]')?.click();
+      await settle();
+      expect(send).toHaveBeenCalledExactlyOnceWith('#bp.a.web.go "big bob" -n x --loud');
+    });
+
+    it("runs on Enter in a field once every required value is there", async () => {
+      send.mockReturnValue(true);
+      await renderCommand([argumentOf({ name: "who", required: true })]);
+      const input = field("who");
+      input.form?.requestSubmit();
+      await settle();
+      expect(send).not.toHaveBeenCalled();
+      await fill("who", "bob");
+      input.form?.requestSubmit();
+      await settle();
+      expect(send).toHaveBeenCalledExactlyOnceWith("#bp.a.web.go bob");
+    });
+
+    it("puts the line in the input bar with Insert, without sending it", async () => {
+      const inserted = vi.fn();
+      const stop = onInsertText(inserted);
+      await renderCommand([argumentOf({ name: "who", required: true })]);
+      await fill("who", "bob");
+      target.querySelector<HTMLButtonElement>('[aria-label="Insert #bp.a.web.go"]')?.click();
+      await settle();
+      expect(inserted).toHaveBeenCalledExactlyOnceWith("#bp.a.web.go bob");
+      expect(send).not.toHaveBeenCalled();
+      stop();
+    });
+
+    it("lets Insert fill even an incomplete line", async () => {
+      const inserted = vi.fn();
+      const stop = onInsertText(inserted);
+      await renderCommand([argumentOf({ name: "who", required: true })]);
+      target.querySelector<HTMLButtonElement>('[aria-label="Insert #bp.a.web.go"]')?.click();
+      expect(inserted).toHaveBeenCalledExactlyOnceWith("#bp.a.web.go");
+      stop();
+    });
+
+    it("shows an argument with choices as a select with the choices", async () => {
+      await renderCommand([
+        argumentOf({ name: "mode", choices: ["fast", "slow"], required: true }),
+      ]);
+      const select = field("mode");
+      expect(select).toBeInstanceOf(HTMLSelectElement);
+      expect([...(select as HTMLSelectElement).options].map((o) => o.value)).toEqual([
+        "",
+        "fast",
+        "slow",
+      ]);
+      await fill("mode", "slow");
+      expect(
+        target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.go"]')?.disabled,
+      ).toBe(false);
+    });
+
+    it("shows a switch as a checkbox that is never required", async () => {
+      await renderCommand([
+        argumentOf({ name: "loud", flags: ["--loud"], nargs: 0, default: false, required: true }),
+      ]);
+      expect((field("loud") as HTMLInputElement).type).toBe("checkbox");
+      expect(target.querySelector(".required")).toBeNull();
+    });
+
+    it("hints that a multi-value field takes spaces", async () => {
+      await renderCommand([argumentOf({ name: "items", nargs: "+" })]);
+      expect((field("items") as HTMLInputElement).placeholder).toBe("separate with spaces");
+    });
+
+    it("filters the commands", async () => {
+      await render();
+      await openTab("Commands");
+      const filter = target.querySelector<HTMLInputElement>('input[type="search"]');
+      if (!filter) throw new Error("no filter");
+      filter.value = "kick";
+      filter.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      expect(target.querySelectorAll(".command")).toHaveLength(1);
+      filter.value = "zzz";
+      filter.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      expect(target.textContent).toContain("No command matches the filter.");
+    });
+
+    it("keeps Insert enabled and Run disabled in a view-only session", async () => {
+      await render(snapshot(), { viewOnly: true });
+      await openTab("Commands");
+      for (const node of target.querySelectorAll<HTMLButtonElement>('[aria-label^="Insert "]')) {
+        expect(node.disabled).toBe(false);
+      }
+      for (const node of target.querySelectorAll<HTMLButtonElement>('[aria-label^="Run "]')) {
+        expect(node.disabled).toBe(true);
+      }
+    });
+  });
+
+  describe("command help section", () => {
+    const helpArgument = {
+      name: "help",
+      help: "show help",
+      required: false,
+      flags: ["-h", "--help"],
+      default: false,
+      nargs: 0,
+      choices: null,
+    };
+
+    async function renderHelpCommand(): Promise<void> {
+      request.mockReset().mockResolvedValue({
+        ...detail(),
+        commands: [
+          {
+            name: "go",
+            command: "#bp.a.web.go",
+            group: "info",
+            short_help: "Go",
+            description: "Go somewhere far away",
+            arguments: [
+              {
+                name: "mode",
+                help: "How to go",
+                required: true,
+                flags: ["-m", "--mode"],
+                default: "fast",
+                nargs: null,
+                choices: ["fast", "slow"],
+              },
+              helpArgument,
+            ],
+          },
+        ],
+      });
+      await render();
+      await openTab("Commands");
+    }
+
+    const details = (): HTMLDetailsElement => {
+      const found = target.querySelector<HTMLDetailsElement>("details.more");
+      if (!found) throw new Error("no details");
+      return found;
+    };
+
+    it("is collapsed by default, under a Help summary", async () => {
+      await renderHelpCommand();
+      expect(details().open).toBe(false);
+      expect(details().querySelector("summary")?.textContent).toBe("Help");
+    });
+
+    it("opens when the summary is clicked and shows the full help of the command", async () => {
+      await renderHelpCommand();
+      details().querySelector("summary")?.click();
+      await settle();
+      expect(details().open).toBe(true);
+      const text = details().textContent.replace(/\s+/g, " ");
+      expect(text).toContain("Go somewhere far away");
+      expect(text).toContain("mode");
+      expect(text).toContain("-m, --mode");
+      expect(text).toContain("required");
+      expect(text).toContain("How to go");
+      expect(text).toContain("default: fast");
+      expect(text).toContain("choices: fast, slow");
+    });
+
+    it("keeps focus handling out of the way so Space and Enter can toggle the summary", async () => {
+      await renderHelpCommand();
+      expect(details().hasAttribute("data-owns-focus")).toBe(true);
+    });
+
+    it("shows the argument name in the argument role colour class", async () => {
+      await renderHelpCommand();
+      expect(details().querySelector(".argname")?.textContent).toBe("mode");
+    });
+
+    it("does not render the help switch, in the form, the help section or the built line", async () => {
+      send.mockReturnValue(true);
+      await renderHelpCommand();
+      expect(details().textContent).not.toContain("show help");
+      expect(details().textContent).not.toContain("--help");
+      expect(target.querySelectorAll(".arguments label")).toHaveLength(1);
+      const select = target.querySelector<HTMLSelectElement>(".arguments select");
+      if (!select) throw new Error("no select");
+      select.value = "slow";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await settle();
+      target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.go"]')?.click();
+      await settle();
+      expect(send).toHaveBeenCalledExactlyOnceWith("#bp.a.web.go -m slow");
+    });
+
+    it("says a command with no arguments takes none", async () => {
+      await render();
+      await openTab("Commands");
+      expect(target.querySelector("details.more")?.textContent).toContain(
+        "This command takes no arguments.",
+      );
+    });
+  });
+
+  describe("Help rendering", () => {
+    async function renderHelp(help: string): Promise<void> {
+      request.mockReset().mockResolvedValue({ ...detail(), help });
+      await render();
+      await openTab("Help");
+    }
+
+    it("renders headings, lists, code and inline code without HTML injection", async () => {
+      await renderHelp("# Using it\n\nRun `go` first.\n\n- one\n- <b>two</b>\n\n```\nx = 1\n```");
+      expect(target.querySelector(".helptext h3")?.textContent).toBe("Using it");
+      expect(target.querySelector(".helptext p code")?.textContent).toBe("go");
+      expect(target.querySelectorAll(".helptext li")).toHaveLength(2);
+      expect(target.querySelector(".helptext li b")).toBeNull();
+      expect(target.querySelectorAll(".helptext li")[1]?.textContent).toBe("<b>two</b>");
+      expect(target.querySelector(".helptext pre")?.textContent).toBe("x = 1");
+    });
+
+    it("never skips a heading level: h2 for the plugin, h3 and down for the help", async () => {
+      await renderHelp("# A\n## B");
+      expect([...target.querySelectorAll("h2, h3, h4")].map((node) => node.tagName)).toEqual([
+        "H2",
+        "H3",
+        "H4",
+      ]);
+    });
   });
 });

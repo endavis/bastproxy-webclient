@@ -91,6 +91,15 @@ describe("clampRect", () => {
 });
 
 describe("defaultRect", () => {
+  it("opens at the size it is given, kept inside the viewport", () => {
+    expect(defaultRect(0, view, { width: 480, height: 400 })).toMatchObject({
+      width: 480,
+      height: 400,
+    });
+    const small = defaultRect(0, { width: 300, height: 200 }, { width: 480, height: 400 });
+    expect(small).toEqual({ x: 0, y: 0, width: 300, height: 200 });
+  });
+
   it("is right-aligned and cascades with the open count", () => {
     const first = defaultRect(0, view);
     const second = defaultRect(1, view);

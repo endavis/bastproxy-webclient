@@ -5,13 +5,18 @@ import {
   fetchPlugin,
   getPlugin,
   groupByPackage,
+  groupCommands,
+  isHelpArgument,
+  isModified,
+  matchesFilter,
+  pluginCommandLine,
   parsePluginState,
   pluginErrorText,
   restoreDefault,
-  runsWithoutArguments,
   setSetting,
   settingText,
   type PluginCommand,
+  type PluginSetting,
   type Requester,
 } from "./plugins";
 
@@ -158,7 +163,17 @@ describe("fetchPlugin", () => {
         group: "g",
         shortHelp: "Go",
         description: "Go far",
-        arguments: [{ name: "where", help: "To", required: true }],
+        arguments: [
+          {
+            name: "where",
+            help: "To",
+            required: true,
+            flags: [],
+            default: null,
+            nargs: null,
+            choices: null,
+          },
+        ],
       },
     ]);
   });
@@ -216,23 +231,161 @@ describe("setSetting and restoreDefault", () => {
   });
 });
 
-describe("runsWithoutArguments", () => {
-  const command = (required: boolean[]): PluginCommand => ({
-    name: "c",
-    command: "#bp.c",
-    group: "",
+describe("argument data", () => {
+  it("reads flags, default, nargs and choices as argparse describes them", async () => {
+    const { connection } = answering({
+      plugin: "a.b",
+      help: "",
+      settings: [],
+      commands: [
+        {
+          command: "#bp.a.b.go",
+          arguments: [
+            {
+              name: "mode",
+              flags: ["-m", "--mode", 3],
+              required: false,
+              default: "fast",
+              nargs: "*",
+              choices: ["fast", 2, true, {}],
+            },
+            { name: "none", flags: "x", nargs: {}, choices: [] },
+          ],
+        },
+      ],
+    });
+    const got = await fetchPlugin(connection, "a.b");
+    expect(got.commands[0]?.arguments).toEqual([
+      {
+        name: "mode",
+        help: "",
+        required: false,
+        flags: ["-m", "--mode"],
+        default: "fast",
+        nargs: "*",
+        choices: ["fast", "2", "true"],
+      },
+      {
+        name: "none",
+        help: "",
+        required: true,
+        flags: [],
+        default: null,
+        nargs: null,
+        choices: null,
+      },
+    ]);
+  });
+});
+
+describe("the help switch core sends by mistake (bastproxy#1018)", () => {
+  const argumentOf = (name: string, flags: string[]): Record<string, unknown> => ({
+    name,
+    flags,
+    required: false,
+  });
+
+  it("knows -h and --help", () => {
+    const base = {
+      name: "h",
+      help: "",
+      required: false,
+      default: null,
+      nargs: null,
+      choices: null,
+    };
+    expect(isHelpArgument({ ...base, flags: ["-h", "--help"] })).toBe(true);
+    expect(isHelpArgument({ ...base, flags: ["--help"] })).toBe(true);
+    expect(isHelpArgument({ ...base, flags: ["-h"] })).toBe(true);
+    expect(isHelpArgument({ ...base, flags: ["--hello", "-x"] })).toBe(false);
+    expect(isHelpArgument({ ...base, flags: [] })).toBe(false);
+  });
+
+  it("is dropped from a fetched command's arguments, the others kept in order", async () => {
+    const { connection } = answering({
+      plugin: "a.b",
+      help: "",
+      settings: [],
+      commands: [
+        {
+          command: "#bp.a.b.go",
+          arguments: [
+            argumentOf("who", []),
+            argumentOf("help", ["-h", "--help"]),
+            argumentOf("loud", ["--loud"]),
+          ],
+        },
+      ],
+    });
+    const got = await fetchPlugin(connection, "a.b");
+    expect(got.commands[0]?.arguments.map((entry) => entry.name)).toEqual(["who", "loud"]);
+  });
+});
+
+describe("isModified", () => {
+  const setting = (value: unknown, def: unknown, secret = false): PluginSetting => ({
+    name: "n",
+    type: "str",
+    value,
+    default: def,
+    help: "",
+    readonly: false,
+    secret,
+  });
+
+  it("compares the value with the default as text", () => {
+    expect(isModified(setting(80, 80), 80)).toBe(false);
+    expect(isModified(setting(80, 8080), 80)).toBe(true);
+    expect(isModified(setting(["a"], []), ["a"])).toBe(true);
+    expect(isModified(setting([], []), [])).toBe(false);
+  });
+
+  it("is never true for a secret setting", () => {
+    expect(isModified(setting(undefined, undefined, true), "x")).toBe(false);
+  });
+});
+
+describe("matchesFilter", () => {
+  it("matches every word, in any of the texts, ignoring case", () => {
+    expect(matchesFilter("", "anything")).toBe(true);
+    expect(matchesFilter("  ", "anything")).toBe(true);
+    expect(matchesFilter("PORT", "the port", "help")).toBe(true);
+    expect(matchesFilter("port help", "the port", "help")).toBe(true);
+    expect(matchesFilter("port nope", "the port", "help")).toBe(false);
+  });
+});
+
+describe("groupCommands", () => {
+  const command = (name: string, group: string): PluginCommand => ({
+    name,
+    command: `#bp.${name}`,
+    group,
     shortHelp: "",
     description: "",
-    arguments: required.map((flag, index) => ({ name: `a${index}`, help: "", required: flag })),
+    arguments: [],
   });
 
-  it("is true with no arguments or only optional ones", () => {
-    expect(runsWithoutArguments(command([]))).toBe(true);
-    expect(runsWithoutArguments(command([false, false]))).toBe(true);
+  it("groups by the group name in order of first appearance", () => {
+    const groups = groupCommands([command("a", "x"), command("b", "y"), command("c", "x")]);
+    expect(groups.map((entry) => [entry.group, entry.commands.map((c) => c.name)])).toEqual([
+      ["x", ["a", "c"]],
+      ["y", ["b"]],
+    ]);
   });
 
-  it("is false when any argument is required", () => {
-    expect(runsWithoutArguments(command([false, true]))).toBe(false);
+  it("has no groups for no commands", () => {
+    expect(groupCommands([])).toEqual([]);
+  });
+});
+
+describe("pluginCommandLine", () => {
+  it("builds the reload and unload commands of a plugin", () => {
+    expect(pluginCommandLine("reload", "plugins.core.web")).toBe(
+      "#bp.core.pluginm.reload plugins.core.web",
+    );
+    expect(pluginCommandLine("unload", "plugins.core.web")).toBe(
+      "#bp.core.pluginm.unload plugins.core.web",
+    );
   });
 });
 

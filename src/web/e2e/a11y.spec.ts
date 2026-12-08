@@ -590,3 +590,18 @@ test("axe finds nothing with a plugin window open on each tab", async ({ page })
   await expect(box).toContainText("serves the web client");
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with a command's Help section open", async ({ page }) => {
+  await pluginProxy(page);
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Plugins" }).click();
+  await page.getByRole("menuitem", { name: "plugins.core ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Web" }).click();
+  const box = page.getByRole("region", { name: "Web plugin" });
+  await box.getByRole("tab", { name: "Commands" }).click();
+  await box.locator("details.more summary").first().click();
+  await box.locator("details.more summary").nth(1).click();
+  await expect(box.locator("details.more[open]")).toHaveCount(2);
+  expect(await violations(page)).toEqual([]);
+});

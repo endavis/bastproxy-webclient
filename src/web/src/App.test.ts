@@ -2521,10 +2521,7 @@ describe("App plugins", () => {
     input.value = text;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
-    const set = [...window_().querySelectorAll<HTMLButtonElement>("button")].find(
-      (node) => node.textContent.trim() === "Set",
-    );
-    set?.click();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await settle();
   }
 
@@ -2562,6 +2559,28 @@ describe("App plugins", () => {
       expect(last().sent).toContainEqual({ v: 1, type: "input", text: "#bp.c.web.status" });
       expect(last().sent.some((m) => m["type"] === "call")).toBe(false);
       expect(window_().querySelector('[role="status"]')).toBeNull();
+    });
+
+    it("puts a command in the input bar with Insert and sends nothing", async () => {
+      await openWithCommand(false);
+      window_().querySelector<HTMLButtonElement>('[aria-label="Insert #bp.c.web.status"]')?.click();
+      await settle();
+      expect(target.querySelector<HTMLInputElement>("#mud-input")?.value).toBe("#bp.c.web.status");
+      expect(last().sent.some((m) => m["type"] === "input")).toBe(false);
+    });
+
+    it("reloads the plugin by sending the reload command as typed input", async () => {
+      await openWithCommand(false);
+      const reload = [...window_().querySelectorAll<HTMLButtonElement>("button")].find(
+        (node) => node.textContent.trim() === "Reload",
+      );
+      reload?.click();
+      await settle();
+      expect(last().sent).toContainEqual({
+        v: 1,
+        type: "input",
+        text: "#bp.core.pluginm.reload c.web",
+      });
     });
 
     it("is disabled in a view-only session and sends nothing", async () => {
