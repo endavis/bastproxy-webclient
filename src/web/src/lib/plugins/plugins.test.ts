@@ -6,6 +6,7 @@ import {
   getPlugin,
   groupByPackage,
   groupCommands,
+  isHelpArgument,
   isModified,
   matchesFilter,
   pluginCommandLine,
@@ -274,6 +275,50 @@ describe("argument data", () => {
         choices: null,
       },
     ]);
+  });
+});
+
+describe("the help switch core sends by mistake (bastproxy#1018)", () => {
+  const argumentOf = (name: string, flags: string[]): Record<string, unknown> => ({
+    name,
+    flags,
+    required: false,
+  });
+
+  it("knows -h and --help", () => {
+    const base = {
+      name: "h",
+      help: "",
+      required: false,
+      default: null,
+      nargs: null,
+      choices: null,
+    };
+    expect(isHelpArgument({ ...base, flags: ["-h", "--help"] })).toBe(true);
+    expect(isHelpArgument({ ...base, flags: ["--help"] })).toBe(true);
+    expect(isHelpArgument({ ...base, flags: ["-h"] })).toBe(true);
+    expect(isHelpArgument({ ...base, flags: ["--hello", "-x"] })).toBe(false);
+    expect(isHelpArgument({ ...base, flags: [] })).toBe(false);
+  });
+
+  it("is dropped from a fetched command's arguments, the others kept in order", async () => {
+    const { connection } = answering({
+      plugin: "a.b",
+      help: "",
+      settings: [],
+      commands: [
+        {
+          command: "#bp.a.b.go",
+          arguments: [
+            argumentOf("who", []),
+            argumentOf("help", ["-h", "--help"]),
+            argumentOf("loud", ["--loud"]),
+          ],
+        },
+      ],
+    });
+    const got = await fetchPlugin(connection, "a.b");
+    expect(got.commands[0]?.arguments.map((entry) => entry.name)).toEqual(["who", "loud"]);
   });
 });
 

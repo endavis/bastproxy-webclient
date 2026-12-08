@@ -179,6 +179,16 @@ function parseArgument(value: unknown): PluginArgument | null {
   };
 }
 
+/**
+ * Whether an argument is the `-h` / `--help` switch. Core sends it in a command's arguments by
+ * mistake (endavis/bastproxy#1018, not fixed yet): it would show as a form field that prints help
+ * instead of running the command. `parseCommand` drops it, the one place that does; this can go
+ * once #1018 lands.
+ */
+export function isHelpArgument(argument: PluginArgument): boolean {
+  return argument.flags.some((flag) => flag === "-h" || flag === "--help");
+}
+
 function parseCommand(value: unknown): PluginCommand | null {
   if (!isRecord(value) || typeof value["command"] !== "string") return null;
   const args = Array.isArray(value["arguments"]) ? value["arguments"] : [];
@@ -188,7 +198,9 @@ function parseCommand(value: unknown): PluginCommand | null {
     group: text(value["group"]),
     shortHelp: text(value["short_help"]),
     description: text(value["description"]),
-    arguments: args.flatMap((entry: unknown) => parseArgument(entry) ?? []),
+    arguments: args
+      .flatMap((entry: unknown) => parseArgument(entry) ?? [])
+      .filter((argument) => !isHelpArgument(argument)),
   };
 }
 

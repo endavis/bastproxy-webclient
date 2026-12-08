@@ -206,9 +206,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0 0.5rem;
-    padding: 0.125rem 0.25rem;
-    border-bottom: 1px solid var(--window-cell-border, #3a4560);
+    padding: 0.375rem 0.5rem 0.375rem 0.375rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid var(--plugin-rule, #4d4d4d);
     border-left: 3px solid transparent;
+  }
+  .setting:nth-child(even) {
+    background: var(--plugin-stripe, #262626);
   }
   .setting.modified {
     border-left-color: var(--plugin-default, #e0b252);

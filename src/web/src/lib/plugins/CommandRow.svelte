@@ -6,7 +6,7 @@
     missingRequired,
     type ArgumentValues,
   } from "./commandLine";
-  import type { PluginArgument, PluginCommand } from "./plugins";
+  import { settingText, type PluginArgument, type PluginCommand } from "./plugins";
 
   let {
     command,
@@ -70,9 +70,6 @@
     {#if command.shortHelp !== ""}
       <p class="help">{command.shortHelp}</p>
     {/if}
-    {#if command.description !== "" && command.description !== command.shortHelp}
-      <p class="help">{command.description}</p>
-    {/if}
     {#if command.arguments.length > 0}
       <div class="arguments">
         {#each command.arguments as argument, index (index)}
@@ -128,13 +125,45 @@
         {/each}
       </div>
     {/if}
+    <details class="more" data-owns-focus>
+      <summary>Help</summary>
+      {#if command.description !== ""}
+        <p class="help">{command.description}</p>
+      {/if}
+      {#if command.arguments.length === 0}
+        <p class="help">This command takes no arguments.</p>
+      {:else}
+        <ul class="argdoc">
+          {#each command.arguments as argument, index (index)}
+            <li>
+              <span class="argname">{argument.name}</span>
+              {#if argument.flags.length > 0}
+                <code class="flags">{argument.flags.join(", ")}</code>
+              {/if}
+              <span class="required-text">{argument.required ? "required" : "optional"}</span>
+              {#if argument.help !== ""}<span class="help">{argument.help}</span>{/if}
+              {#if argument.default !== null && argument.default !== ""}
+                <span class="help">default: {settingText(argument.default)}</span>
+              {/if}
+              {#if argument.choices !== null}
+                <span class="help">choices: {argument.choices.join(", ")}</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </details>
   </form>
 </li>
 
 <style>
   .command {
-    padding: 0.25rem;
-    border-bottom: 1px solid var(--window-cell-border, #3a4560);
+    padding: 0.375rem 0.5rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid var(--plugin-rule, #4d4d4d);
+  }
+  .command:nth-child(even) {
+    background: var(--plugin-stripe, #262626);
   }
   .head {
     display: flex;
@@ -153,6 +182,32 @@
     margin: 0;
     font-size: 0.85em;
     color: var(--plugin-help, #c9c9c9);
+  }
+  .more {
+    margin-top: 0.125rem;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 0.85em;
+    color: var(--plugin-help, #c9c9c9);
+  }
+  .argdoc {
+    margin: 0.125rem 0 0;
+    padding-left: 1rem;
+    list-style: none;
+  }
+  .argdoc li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    font-size: 0.85em;
+  }
+  .argname,
+  .flags {
+    color: var(--plugin-argument, #8fd18f);
+  }
+  .required-text {
+    color: var(--plugin-argument, #8fd18f);
   }
   .arguments {
     display: grid;

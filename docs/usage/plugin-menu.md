@@ -78,6 +78,9 @@ separate them with spaces. A value with a space in it is quoted for you.
 
 - **Run** sends the command as if you had typed it and pressed Enter. It is disabled until every
   required field has a value. Its reply shows in the main output.
+- **Help**, under each command, opens (it starts closed) to show the command's full help: its
+  description and, for each argument, its name, options, help, whether it is required, its default
+  and its choices. You never need to tick a help box and press Run to read it.
 - **Insert** puts the command, with what you filled in, in the input line without sending it, so you
   can change it first. It works in a view-only session, where the input line itself is disabled.
 

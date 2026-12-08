@@ -203,3 +203,30 @@ test("names, types, help, defaults, argument names and the header have colours o
   const values = Object.values(colours);
   expect(new Set(values).size, JSON.stringify(colours)).toBe(values.length);
 });
+
+test("each command has a collapsed Help section that Enter and Space open, without the -h switch", async ({
+  page,
+}) => {
+  await pluginProxy(page);
+  await ready(page);
+  await openWeb(page);
+  const box = windowOf(page);
+  await box.getByRole("tab", { name: "Commands" }).click();
+  const kick = box.locator(".command").filter({ hasText: "#bp.plugins.core.web.kick" });
+  const more = kick.locator("details.more");
+  await expect(more).not.toHaveAttribute("open", "");
+  const summary = more.locator("summary");
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveAttribute("open", "");
+  await expect(more).toContainText("Which client");
+  await expect(more).toContainText("--how");
+  await expect(more).toContainText("choices: soft, hard");
+  await page.keyboard.press("Space");
+  await expect(more).not.toHaveAttribute("open", "");
+  await page.keyboard.press("Space");
+  await expect(more).toHaveAttribute("open", "");
+  await expect(summary).toBeFocused();
+  await expect(box.getByLabel("help", { exact: true })).toHaveCount(0);
+  await expect(more).not.toContainText("show this help message");
+});

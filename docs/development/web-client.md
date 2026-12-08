@@ -798,6 +798,11 @@ with a dash. **Run** is disabled until `missingRequired` is empty; it sends the 
 the path of the input bar, so the reply shows in the main output and nothing is shown in the window.
 **Insert** calls `insertText`, and `InputLine` puts the line in the input without sending it; it works
 in a view-only session. The Commands tab has the same filter.
+Each command also has a native `<details>` **Help** section, closed by default, with its
+description and, per argument, the name (in the `argument` role colour), flags, help, required
+marker, default and choices; `data-owns-focus` on it keeps `keepFocus` from stealing the focus on
+Space. Core sends a `-h` / `--help` argument by mistake (endavis/bastproxy#1018, not fixed yet), so
+`parseCommand` drops it through `isHelpArgument`; the filter can go once #1018 lands.
 
 **Help.** `helpBlocks` turns the help text into blocks (`#` headings from `h3` down, `-` or `*` lists,
 fenced or indented code, paragraphs that keep their line breaks) and `inlineCode` splits a line at
@@ -813,7 +818,11 @@ the window body through the CSSOM, so a `style-src` without `'unsafe-inline'` al
 `applyColors` does for the window colours). `name` follows the window's link colour and `value` its
 text colour (`--window-link`, `--window-text`), with the fixed colour as a fallback. `roles.test.ts`
 checks every fallback is at least 4.5:1 against the default window background `#1a1a1a` and that the
-seven are distinct; `e2e/plugins.spec.ts` checks their computed colours differ in the real window. A plugin window
+seven are distinct; `e2e/plugins.spec.ts` checks their computed colours differ in the real window. Every second setting row and command entry has a stripe background and each has a rule under it,
+both mixed from the window's own text and background colours with `color-mix` (`STRIPE_CSS` and
+`RULE_CSS` in `roles.ts`, set as `--plugin-stripe` and `--plugin-rule`), so a colour chosen for the
+window carries through; `roles.test.ts` checks every role is at least 4.5:1 on the stripe of the
+default theme too. A plugin window
 opens at 480 by 400 (`defaultRect` takes a size), larger than a data window, so a row's name, field
 and Restore fit side by side.
 

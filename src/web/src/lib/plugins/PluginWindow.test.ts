@@ -984,6 +984,108 @@ describe("PluginWindow", () => {
     });
   });
 
+  describe("command help section", () => {
+    const helpArgument = {
+      name: "help",
+      help: "show help",
+      required: false,
+      flags: ["-h", "--help"],
+      default: false,
+      nargs: 0,
+      choices: null,
+    };
+
+    async function renderHelpCommand(): Promise<void> {
+      request.mockReset().mockResolvedValue({
+        ...detail(),
+        commands: [
+          {
+            name: "go",
+            command: "#bp.a.web.go",
+            group: "info",
+            short_help: "Go",
+            description: "Go somewhere far away",
+            arguments: [
+              {
+                name: "mode",
+                help: "How to go",
+                required: true,
+                flags: ["-m", "--mode"],
+                default: "fast",
+                nargs: null,
+                choices: ["fast", "slow"],
+              },
+              helpArgument,
+            ],
+          },
+        ],
+      });
+      await render();
+      await openTab("Commands");
+    }
+
+    const details = (): HTMLDetailsElement => {
+      const found = target.querySelector<HTMLDetailsElement>("details.more");
+      if (!found) throw new Error("no details");
+      return found;
+    };
+
+    it("is collapsed by default, under a Help summary", async () => {
+      await renderHelpCommand();
+      expect(details().open).toBe(false);
+      expect(details().querySelector("summary")?.textContent).toBe("Help");
+    });
+
+    it("opens when the summary is clicked and shows the full help of the command", async () => {
+      await renderHelpCommand();
+      details().querySelector("summary")?.click();
+      await settle();
+      expect(details().open).toBe(true);
+      const text = details().textContent.replace(/\s+/g, " ");
+      expect(text).toContain("Go somewhere far away");
+      expect(text).toContain("mode");
+      expect(text).toContain("-m, --mode");
+      expect(text).toContain("required");
+      expect(text).toContain("How to go");
+      expect(text).toContain("default: fast");
+      expect(text).toContain("choices: fast, slow");
+    });
+
+    it("keeps focus handling out of the way so Space and Enter can toggle the summary", async () => {
+      await renderHelpCommand();
+      expect(details().hasAttribute("data-owns-focus")).toBe(true);
+    });
+
+    it("shows the argument name in the argument role colour class", async () => {
+      await renderHelpCommand();
+      expect(details().querySelector(".argname")?.textContent).toBe("mode");
+    });
+
+    it("does not render the help switch, in the form, the help section or the built line", async () => {
+      send.mockReturnValue(true);
+      await renderHelpCommand();
+      expect(details().textContent).not.toContain("show help");
+      expect(details().textContent).not.toContain("--help");
+      expect(target.querySelectorAll(".arguments label")).toHaveLength(1);
+      const select = target.querySelector<HTMLSelectElement>(".arguments select");
+      if (!select) throw new Error("no select");
+      select.value = "slow";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await settle();
+      target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.go"]')?.click();
+      await settle();
+      expect(send).toHaveBeenCalledExactlyOnceWith("#bp.a.web.go -m slow");
+    });
+
+    it("says a command with no arguments takes none", async () => {
+      await render();
+      await openTab("Commands");
+      expect(target.querySelector("details.more")?.textContent).toContain(
+        "This command takes no arguments.",
+      );
+    });
+  });
+
   describe("Help rendering", () => {
     async function renderHelp(help: string): Promise<void> {
       request.mockReset().mockResolvedValue({ ...detail(), help });
