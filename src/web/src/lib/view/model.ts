@@ -8,7 +8,7 @@ import { COUNTDOWN_FORMATS, type CountdownFormat } from "../windows/countdown";
 /** The view format version this client renders; schema.test.ts checks it against the schema. */
 export const VIEW_VERSION = 1;
 /** The body node types this client renders; schema.test.ts checks them against the schema. */
-export const NODE_TYPES = ["text", "table", "tabs"] as const;
+export const NODE_TYPES = ["text", "table", "tabs", "details"] as const;
 /** The alignments of a line or column; schema.test.ts checks them against the schema. */
 export const ALIGNS = ["left", "center", "right"] as const;
 /** The keys of a view span; schema.test.ts checks them against the schema. */
@@ -20,6 +20,7 @@ export const SPAN_KEYS = [
   "italic",
   "underline",
   "link",
+  "copy",
   "countdown",
   "format",
 ] as const;
@@ -68,6 +69,8 @@ export interface ViewSpan {
   italic: boolean;
   underline: boolean;
   link?: ViewLink;
+  /** Text a click puts on the clipboard; never set together with `link`. */
+  copy?: string;
   /** End time in epoch seconds: the time left is shown in place of the text, which shows at the end. */
   countdown?: number;
   format?: CountdownFormat;
@@ -117,7 +120,16 @@ export interface TabsNode {
   tabs: ViewTab[];
 }
 
-export type ViewNode = TextNode | TableNode | TabsNode;
+/** A collapsible section: a one-line summary that is always shown and a body shown when open. */
+interface DetailsNode {
+  type: "details";
+  summary: ViewLine;
+  body: ViewNode[];
+  /** The initial state only; the user's toggling is the client's own. */
+  open: boolean;
+}
+
+export type ViewNode = TextNode | TableNode | TabsNode | DetailsNode;
 
 export interface View {
   title?: string;
@@ -151,6 +163,19 @@ function palette(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 255
     ? value
     : null;
+}
+
+/** The most code points a span's copy text may hold; schema.test.ts checks it against the schema. */
+export const MAX_COPY_TEXT = 4096;
+
+// Every control character but \n, as the schema's copy pattern does.
+// eslint-disable-next-line no-control-regex
+const COPY_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
+
+/** The copy text of a span, or undefined when it is not a usable one. */
+function parseCopy(value: unknown): string | undefined {
+  if (typeof value !== "string" || value === "" || COPY_CONTROL.test(value)) return undefined;
+  return [...value].length <= MAX_COPY_TEXT ? value : undefined;
 }
 
 /** The longest hint the schema allows. */
@@ -259,6 +284,10 @@ function parseSpan(value: unknown): ViewSpan | null {
   };
   const link = parseLink(value["link"]);
   if (link !== undefined) span.link = link;
+  else {
+    const copy = parseCopy(value["copy"]);
+    if (copy !== undefined) span.copy = copy;
+  }
   const countdown = value["countdown"];
   if (
     typeof countdown === "number" &&
@@ -385,6 +414,20 @@ function parseTabs(value: Fields): TabsNode | null {
   return { type: "tabs", tabs };
 }
 
+function parseDetails(value: Fields): DetailsNode | null {
+  const summary = isRecord(value["summary"]) ? parseLine(value["summary"]) : null;
+  if (summary === null) {
+    warn("skipped a details node without a summary");
+    return null;
+  }
+  return {
+    type: "details",
+    summary,
+    body: parseNodes(value["body"]),
+    open: value["open"] === true,
+  };
+}
+
 function parseNode(value: unknown): ViewNode | null {
   if (!isRecord(value)) {
     warn("skipped a node that is not an object");
@@ -397,7 +440,8 @@ function parseNode(value: unknown): ViewNode | null {
   }
   if (type === "text") return parseText(value);
   if (type === "table") return parseTable(value);
-  return parseTabs(value);
+  if (type === "tabs") return parseTabs(value);
+  return parseDetails(value);
 }
 
 function parseNodes(value: unknown): ViewNode[] {

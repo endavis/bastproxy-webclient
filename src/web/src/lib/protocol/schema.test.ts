@@ -9,6 +9,7 @@ import { COUNTDOWN_FORMATS } from "../windows/countdown";
 import {
   ALIGNS,
   BADGE_SPAN_KEYS,
+  MAX_COPY_TEXT,
   MAX_MENU_ITEMS,
   MENU_ITEM_KEYS,
   NODE_TYPES,
@@ -171,6 +172,8 @@ const VIEW_FILES = [
   "views/countdown",
   "views/menu",
   "views/badge",
+  "views/details",
+  "views/copy",
 ];
 
 function viewFile(name: string): string {
@@ -260,6 +263,12 @@ describe("the view renderer", () => {
   it("allows as many menu items as the client keeps", () => {
     const props = viewSchema["properties"] as Record<string, Json>;
     expect(props["menu"]?.["maxItems"]).toBe(MAX_MENU_ITEMS);
+  });
+
+  it("allows as much copy text as the client keeps", () => {
+    const props = viewDef("vspan")["properties"] as Record<string, Json>;
+    expect(props["copy"]?.["maxLength"]).toBe(MAX_COPY_TEXT);
+    expect(props["copy"]?.["minLength"]).toBe(1);
   });
 });
 

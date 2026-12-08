@@ -623,3 +623,368 @@ describe("link tooltips", () => {
     expect(button()?.getAttribute("title")).toBe("demo.go");
   });
 });
+
+describe("details", () => {
+  const details = (
+    summary: string,
+    body: unknown[],
+    extra: Record<string, unknown> = {},
+  ): Record<string, unknown> => ({
+    type: "details",
+    summary: { spans: [span(summary)] },
+    body,
+    ...extra,
+  });
+
+  const sections = (): HTMLDetailsElement[] => [
+    ...target.querySelectorAll<HTMLDetailsElement>("details.details"),
+  ];
+
+  it("renders collapsed by default, with the summary and the body in the document", () => {
+    show(view([details("More", [text("inside")])]));
+    const [section] = sections();
+    expect(section?.open).toBe(false);
+    expect(section?.querySelector("summary")?.textContent).toBe("More");
+    expect(section?.textContent).toContain("inside");
+  });
+
+  it("is open when the node says open", () => {
+    show(view([details("More", [text("inside")], { open: true })]));
+    expect(sections()[0]?.open).toBe(true);
+  });
+
+  it("toggles when the summary is clicked", () => {
+    show(view([details("More", [text("inside")])]));
+    const section = sections()[0];
+    section?.querySelector("summary")?.click();
+    flushSync();
+    expect(section?.open).toBe(true);
+    section?.querySelector("summary")?.click();
+    flushSync();
+    expect(section?.open).toBe(false);
+  });
+
+  it("keeps the user's toggling when the same view arrives again", async () => {
+    show(view([details("More", [text("inside")])]));
+    const section = sections()[0];
+    section?.querySelector("summary")?.click();
+    flushSync();
+    await tick();
+    expect(sections()[0]?.open).toBe(true);
+  });
+
+  it("owns focus, so a key on the summary is not sent to the input", () => {
+    show(view([details("More", [])]));
+    expect(sections()[0]?.hasAttribute("data-owns-focus")).toBe(true);
+  });
+
+  it("renders nested details", () => {
+    show(
+      view([details("Outer", [details("Inner", [text("deep")], { open: true })], { open: true })]),
+    );
+    const [outer, inner] = sections();
+    expect(outer?.contains(inner ?? null)).toBe(true);
+    expect(inner?.open).toBe(true);
+    expect(inner?.textContent).toContain("deep");
+  });
+
+  it("renders tabs and tables in a body", () => {
+    show(
+      view([
+        details("More", [
+          { type: "tabs", tabs: [tab("One", [text("first")])] },
+          {
+            type: "table",
+            columns: [{ id: "c", header: [span("Col")] }],
+            rows: [{ cells: [[span("cell")]] }],
+          },
+        ]),
+      ]),
+    );
+    expect(target.querySelector("details table")).not.toBeNull();
+    expect(target.querySelector("details [role=tablist]")).not.toBeNull();
+  });
+
+  it("draws the summary with colours and bold, and with no buttons", () => {
+    show(
+      view([
+        {
+          type: "details",
+          summary: {
+            spans: [
+              span("Hot", { fg: 9, bold: true }),
+              span("go", { link: { command: "go" } }),
+              span("cp", { copy: "x" }),
+            ],
+          },
+          body: [],
+        },
+      ]),
+    );
+    const summary = target.querySelector("summary");
+    expect(summary?.querySelector(".fg-9.bold")?.textContent).toBe("Hot");
+    expect(summary?.querySelector("button")).toBeNull();
+    expect(summary?.textContent).toBe("Hotgocp");
+  });
+
+  it("keeps a countdown running in the summary", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    try {
+      show(
+        view([
+          {
+            type: "details",
+            summary: { spans: [span("t", { countdown: 1065 })] },
+            body: [],
+          },
+        ]),
+      );
+      expect(target.querySelector("summary")?.textContent).toBe("1:05");
+    } finally {
+      if (app) void unmount(app);
+      app = undefined;
+      vi.useRealTimers();
+    }
+  });
+
+  it("puts a link in the body to work as usual", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    show(view([details("More", [link("go", "ping")], { open: true })]), { call });
+    target.querySelector<HTMLButtonElement>("details button.link")?.click();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("ping", undefined);
+    });
+  });
+
+  it("renders the vendored example: the first section open, the others collapsed, one nested", () => {
+    show(example("details"));
+    expect(sections().map((section) => section.open)).toEqual([true, false, false, false]);
+    expect(sections()[0]?.textContent).toContain("Uptime: 3 days");
+    expect(sections()[1]?.contains(sections()[2] ?? null)).toBe(true);
+    expect(sections()[3]?.querySelector("summary")?.textContent).toBe("Empty section");
+  });
+
+  it("writes no style attribute", () => {
+    show(view([details("More", [text("inside")], { open: true })]));
+    expect(target.querySelectorAll("details [style], details[style], summary[style]")).toHaveLength(
+      0,
+    );
+  });
+
+  it("still skips an unknown node, with one warning", () => {
+    show(view([{ type: "mystery" }, text("kept")]));
+    expect(target.textContent).toContain("kept");
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockClear();
+  });
+});
+
+describe("copy spans", () => {
+  const copySpan = (label: string, copy: string, extra: Record<string, unknown> = {}): unknown =>
+    view([
+      {
+        type: "text",
+        lines: [{ spans: [span("pre "), span(label, { copy, ...extra }), span(" post")] }],
+      },
+    ]);
+
+  const writeText = vi.fn<(value: string) => Promise<void>>();
+
+  beforeEach(() => {
+    writeText.mockReset();
+    writeText.mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const copyButton = (): HTMLButtonElement | null =>
+    target.querySelector<HTMLButtonElement>("button.copy");
+  const copied = (): string => target.querySelector(".copied")?.textContent ?? "";
+
+  it("renders a button with the text, a cue, a tooltip and no stray whitespace", () => {
+    show(copySpan("addr", "localhost:9999", { underline: true }));
+    const button = copyButton();
+    expect(button?.textContent).toBe("addr");
+    expect(button?.getAttribute("title")).toBe("Copy to clipboard");
+    expect(button?.getAttribute("aria-description")).toBe("Copy to clipboard");
+    expect(button?.querySelector(".underline")?.textContent).toBe("addr");
+    expect(target.querySelector(".line")?.textContent).toBe("pre addr post");
+    expect(button?.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("writes the copy value, not the shown text, and shows Copied", async () => {
+    show(copySpan("Sample", "host = x\nport = 1"));
+    expect(copied()).toBe("");
+    copyButton()?.click();
+    await vi.waitFor(() => {
+      expect(copied()).toBe("Copied");
+    });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith("host = x\nport = 1");
+    expect(target.querySelector(".copied")?.getAttribute("aria-live")).toBe("polite");
+    expect(target.querySelector("textarea")).toBeNull();
+  });
+
+  it("clears Copied after a moment and restarts the wait on a second click", async () => {
+    vi.useFakeTimers();
+    try {
+      show(copySpan("addr", "a"));
+      copyButton()?.click();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(copied()).toBe("Copied");
+      copyButton()?.click();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(copied()).toBe("Copied");
+      await vi.advanceTimersByTimeAsync(600);
+      expect(copied()).toBe("");
+    } finally {
+      if (app) void unmount(app);
+      app = undefined;
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves no timer behind when the view goes away", async () => {
+    vi.useFakeTimers();
+    try {
+      show(copySpan("addr", "a"));
+      copyButton()?.click();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      if (app) void unmount(app);
+      app = undefined;
+      flushSync();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("works with no connection: it calls nothing on the proxy", async () => {
+    const call = vi.fn<Call>();
+    show(copySpan("addr", "a"), { call });
+    copyButton()?.click();
+    await vi.waitFor(() => {
+      expect(copied()).toBe("Copied");
+    });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("shows the text selected in a read-only box when the clipboard refuses", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    show(copySpan("Sample", "line one\nline two"));
+    copyButton()?.click();
+    await vi.waitFor(() => {
+      expect(target.querySelector("textarea")).not.toBeNull();
+    });
+    const box = target.querySelector("textarea");
+    expect(box?.readOnly).toBe(true);
+    expect(box?.value).toBe("line one\nline two");
+    expect(box?.getAttribute("aria-label")).toBe("Text to copy");
+    expect(box?.rows).toBe(2);
+    expect(box?.hasAttribute("style")).toBe(false);
+    expect(document.activeElement).toBe(box);
+    expect(box?.selectionStart).toBe(0);
+    expect(box?.selectionEnd).toBe("line one\nline two".length);
+    expect(copied()).toBe("");
+  });
+
+  it("falls back the same way when there is no Clipboard API", async () => {
+    vi.stubGlobal("navigator", {});
+    show(copySpan("addr", "a"));
+    copyButton()?.click();
+    await vi.waitFor(() => {
+      expect(target.querySelector("textarea")).not.toBeNull();
+    });
+  });
+
+  it("limits the fallback box to eight rows", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    show(copySpan("big", Array.from({ length: 20 }, (_, i) => String(i)).join("\n")));
+    copyButton()?.click();
+    await vi.waitFor(() => {
+      expect(target.querySelector("textarea")?.rows).toBe(8);
+    });
+  });
+
+  it("removes the fallback box on Escape and on blur", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    show(copySpan("addr", "a"));
+    for (const dismiss of ["escape", "blur"]) {
+      copyButton()?.click();
+      await vi.waitFor(() => {
+        expect(target.querySelector("textarea")).not.toBeNull();
+      });
+      const box = target.querySelector("textarea");
+      if (dismiss === "escape") {
+        box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      } else {
+        box?.dispatchEvent(new FocusEvent("blur"));
+      }
+      flushSync();
+      expect(target.querySelector("textarea")).toBeNull();
+    }
+  });
+
+  it("copies from a table cell and from inside an open details body", async () => {
+    show(
+      view([
+        {
+          type: "table",
+          columns: [{ id: "c", header: [span("Col")] }],
+          rows: [{ cells: [[span("cell", { copy: "from table" })]] }],
+        },
+        {
+          type: "details",
+          summary: { spans: [span("More")] },
+          body: [{ type: "text", lines: [{ spans: [span("in", { copy: "from details" })] }] }],
+          open: true,
+        },
+      ]),
+    );
+    const buttons = target.querySelectorAll<HTMLButtonElement>("button.copy");
+    expect(buttons).toHaveLength(2);
+    buttons[1]?.click();
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("from details");
+    });
+  });
+
+  it("shows the countdown inside a copy button and copies the value", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    try {
+      show(copySpan("end", "the end", { countdown: 1065 }));
+      expect(copyButton()?.textContent).toBe("1:05");
+      copyButton()?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(writeText).toHaveBeenCalledWith("the end");
+    } finally {
+      if (app) void unmount(app);
+      app = undefined;
+      vi.useRealTimers();
+    }
+  });
+
+  it("renders a span with both link and copy as a link only", () => {
+    show(copySpan("both", "c", { link: { command: "go" } }));
+    expect(target.querySelector("button.link")).not.toBeNull();
+    expect(copyButton()).toBeNull();
+  });
+
+  it("writes no style attribute", () => {
+    show(copySpan("addr", "a"));
+    expect(target.querySelectorAll(".body [style]")).toHaveLength(0);
+  });
+
+  it("renders the vendored example: two copy buttons, the shown text unchanged", () => {
+    show(example("copy"));
+    const buttons = [...target.querySelectorAll<HTMLButtonElement>("button.copy")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["localhost:9999", "Sample config"]);
+    expect(buttons[0]?.querySelector(".underline")).not.toBeNull();
+  });
+});

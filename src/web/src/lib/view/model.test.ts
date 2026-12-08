@@ -645,3 +645,133 @@ describe("parseLink hint", () => {
     expect(view?.menu).toEqual([{ label: "Go", command: "a", hint: "#bp.a" }]);
   });
 });
+
+describe("parseView details", () => {
+  const details = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    type: "details",
+    summary: { spans: [span("More")] },
+    body: [text("inside")],
+    ...extra,
+  });
+
+  it("parses a collapsed details node with its summary and body", () => {
+    const [node] = parsed(view([details()])).body;
+    expect(node).toMatchObject({ type: "details", open: false });
+    if (node?.type !== "details") throw new Error("not details");
+    expect(node.summary.spans.map((s) => s.text)).toEqual(["More"]);
+    expect(node.summary.align).toBe("left");
+    expect(node.body).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps open only when it is exactly true", () => {
+    const opens = [true, false, "true", 1, null].map((open) => {
+      const [node] = parsed(view([details({ open })])).body;
+      return node?.type === "details" ? node.open : undefined;
+    });
+    expect(opens).toEqual([true, false, false, false, false]);
+  });
+
+  it("parses nested details", () => {
+    const [outer] = parsed(view([details({ body: [details({ open: true })] })])).body;
+    if (outer?.type !== "details") throw new Error("not details");
+    expect(outer.body[0]).toMatchObject({ type: "details", open: true });
+  });
+
+  it("makes a non-array body empty", () => {
+    const [node] = parsed(view([details({ body: "nope" })])).body;
+    expect(node).toMatchObject({ type: "details", body: [] });
+  });
+
+  it.each([undefined, "text", 5, null, ["a"]])(
+    "skips a details node whose summary is %s, with one warning",
+    (summary) => {
+      expect(parsed(view([details({ summary }), text("kept")])).body).toHaveLength(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("skips an unknown node inside a body and keeps the rest", () => {
+    const [node] = parsed(view([details({ body: [{ type: "mystery" }, text("a")] })])).body;
+    if (node?.type !== "details") throw new Error("not details");
+    expect(node.body).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("parses the vendored details example without warnings", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const example = JSON.parse(readFileSync(join(dir, "details.json"), "utf8")) as unknown;
+    const body = parsed(example).body;
+    expect(body.map((node) => node.type)).toEqual(["details", "details", "details"]);
+    expect(body.map((node) => (node.type === "details" ? node.open : null))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseView copy", () => {
+  const copyOf = (value: unknown, extra: Record<string, unknown> = {}): string | undefined => {
+    const [node] = parsed(
+      view([{ type: "text", lines: [{ spans: [span("x", { copy: value, ...extra })] }] }]),
+    ).body;
+    return (node as TextNode).lines[0]?.spans[0]?.copy;
+  };
+
+  it("keeps a string, newlines included", () => {
+    expect(copyOf("a\nb")).toBe("a\nb");
+  });
+
+  it("keeps 4096 code points and drops 4097", () => {
+    expect(copyOf("a".repeat(4096))).toHaveLength(4096);
+    expect(copyOf("a".repeat(4097))).toBeUndefined();
+  });
+
+  it("counts code points, not UTF-16 units", () => {
+    expect(copyOf("\u{1F600}".repeat(4096))).toBeDefined();
+    expect(copyOf("\u{1F600}".repeat(4097))).toBeUndefined();
+  });
+
+  it.each([
+    undefined,
+    "",
+    5,
+    true,
+    null,
+    ["a"],
+    { a: 1 },
+    "a\tb",
+    "a\rb",
+    "a\u0000b",
+    "a\u007fb",
+    "a\u0085b",
+  ])("drops %j without a warning", (value) => {
+    expect(copyOf(value)).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("lets link win over copy", () => {
+    const [node] = parsed(
+      view([
+        {
+          type: "text",
+          lines: [{ spans: [span("x", { copy: "c", link: { command: "go" } })] }],
+        },
+      ]),
+    ).body;
+    const kept = (node as TextNode).lines[0]?.spans[0];
+    expect(kept?.link).toEqual({ command: "go" });
+    expect(kept?.copy).toBeUndefined();
+  });
+
+  it("parses the vendored copy example without warnings", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const example = JSON.parse(readFileSync(join(dir, "copy.json"), "utf8")) as unknown;
+    const [node] = parsed(example).body;
+    const copies = (node as TextNode).lines.flatMap((line) => line.spans.map((s) => s.copy));
+    expect(copies).toEqual([undefined, "localhost:9999", "host = localhost\nport = 9999"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

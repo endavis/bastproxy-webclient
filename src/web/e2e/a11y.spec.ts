@@ -267,6 +267,51 @@ test("axe finds nothing with a centred view open", async ({ page }) => {
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing with an open details section and a copy span", async ({ page }) => {
+  const plain = { fg: null, bg: null, bold: false };
+  const view = {
+    v: 1,
+    type: "view",
+    title: "Sections",
+    body: [
+      {
+        type: "details",
+        summary: { spans: [{ text: "Server status", ...plain, bold: true }] },
+        body: [
+          { type: "text", lines: [{ spans: [{ text: "Uptime: 3 days", ...plain }] }] },
+          {
+            type: "details",
+            summary: { spans: [{ text: "Inner section", ...plain }] },
+            body: [{ type: "text", lines: [{ spans: [{ text: "deep text", ...plain }] }] }],
+            open: true,
+          },
+        ],
+        open: true,
+      },
+      {
+        type: "text",
+        lines: [{ spans: [{ text: "localhost:9999", ...plain, copy: "localhost:9999" }] }],
+      },
+    ],
+  };
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as { type: string; topic?: string };
+      if (message.type === "subscribe" && message.topic !== undefined) {
+        ws.send(snapshot(message.topic, view));
+      }
+    });
+    ws.send(hello("9.9", ["test.alpha"]));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await toggleWindow(page, "test.alpha");
+  const box = page.getByRole("region", { name: "Sections" });
+  await expect(box).toContainText("deep text");
+  await expect(box.getByRole("button", { name: "localhost:9999" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with a view's items in an open window menu", async ({ page }) => {
   const view = {
     v: 1,
