@@ -134,6 +134,7 @@ class TestWriteProfile:
         assert json.loads(text)["pluginstoload"] == [
             "plugins.test.cookbook",
             "plugins.bpwce2e.menuview",
+            "plugins.web.plugins",
         ]
 
     def test_passwords_are_distinct_and_stored(self, tmp_path: Path) -> None:

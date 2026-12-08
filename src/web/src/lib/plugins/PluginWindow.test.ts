@@ -201,6 +201,12 @@ describe("PluginWindow", () => {
     expect(target.textContent).toContain("Serves the web client (version 1.0)");
   });
 
+  it("leaves out the version when the plugin has none", async () => {
+    await render(snapshot({ version: "" }));
+    expect(target.textContent).toContain("Serves the web client");
+    expect(target.textContent).not.toContain("(version");
+  });
+
   it("waits for the first snapshot and then for the detail", async () => {
     await render(null);
     expect(target.textContent).toContain("Waiting for plugins");

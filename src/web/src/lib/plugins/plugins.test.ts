@@ -52,6 +52,18 @@ describe("parsePluginState", () => {
     expect(state?.settings).toEqual({ "a.b": { port: 80 } });
   });
 
+  it("reads a numeric version as text and a missing or odd one as empty", () => {
+    const state = parsePluginState({
+      plugins: [
+        { ...summary("a.one", "core"), version: 1 },
+        { ...summary("a.two", "core"), version: null },
+        { ...summary("a.three", "core"), version: Number.NaN },
+      ],
+      settings: {},
+    });
+    expect(state?.plugins.map((plugin) => plugin.version)).toEqual(["1", "", ""]);
+  });
+
   it("leaves out an entry that is not a plugin and a settings entry that is not a table", () => {
     const state = parsePluginState({
       plugins: [summary("a.b", "core"), { name: "no id" }, 3],

@@ -76,6 +76,12 @@ function text(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
+/** A plugin's version: core sends a number, a string is taken as is, anything else is empty. */
+function versionText(value: unknown): string {
+  if (typeof value === "string") return value;
+  return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+}
+
 function parseSummary(value: unknown): PluginSummary | null {
   if (!isRecord(value) || typeof value["id"] !== "string") return null;
   const id = value["id"];
@@ -84,7 +90,7 @@ function parseSummary(value: unknown): PluginSummary | null {
     name: text(value["name"], id),
     shortName: text(value["short_name"], id),
     package: text(value["package"]),
-    version: text(value["version"]),
+    version: versionText(value["version"]),
     purpose: text(value["purpose"]),
     canReload: value["can_reload"] === true,
     canUnload: value["can_unload"] === true,

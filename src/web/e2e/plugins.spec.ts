@@ -91,6 +91,10 @@ test("a view-only session sees the settings but cannot change them", async ({ pa
   const box = windowOf(page);
   await expect(box.getByLabel("port", { exact: true })).toBeDisabled();
   await expect(box.getByRole("button", { name: "Set" }).first()).toBeDisabled();
+  // A disabled input looks inactive, not like an editable one.
+  const port = box.getByLabel("port", { exact: true });
+  await expect(port).toHaveCSS("opacity", "0.5");
+  await expect(port).toHaveCSS("border-top-style", "dashed");
   expect(proxy.requests.filter((r) => r["name"] === "web.plugins.set")).toEqual([]);
 });
 

@@ -140,7 +140,9 @@
   {/if}
 {:else}
   {#if summary.purpose !== ""}
-    <p class="purpose">{summary.purpose} (version {summary.version})</p>
+    <p class="purpose">
+      {summary.purpose}{summary.version === "" ? "" : ` (version ${summary.version})`}
+    </p>
   {/if}
   {#if loadError !== null}
     <p class="note error" role="alert">{loadError}</p>

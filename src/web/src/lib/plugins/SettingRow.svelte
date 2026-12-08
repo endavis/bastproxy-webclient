@@ -185,4 +185,12 @@
     opacity: 0.5;
     cursor: default;
   }
+  /* A disabled control (a view-only session, a readonly setting) reads as inactive. */
+  input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: #1a1a1a;
+    border-style: dashed;
+    border-color: #666;
+  }
 </style>
