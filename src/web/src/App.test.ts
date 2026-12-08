@@ -2367,3 +2367,269 @@ describe("output font", () => {
     expect(target.querySelector("section")).toBeNull();
   });
 });
+
+describe("App plugins", () => {
+  const TOPIC = "web.plugins.state";
+  const answered = new Set<unknown>();
+
+  const plugin = (id: string, name: string, pkg: string, version = "1.0"): unknown => ({
+    id,
+    name,
+    short_name: name,
+    package: pkg,
+    version,
+    purpose: `${name} purpose`,
+    can_reload: true,
+    can_unload: true,
+  });
+
+  const state = (values: Record<string, unknown> = { port: 80 }, loaded = true): unknown => ({
+    plugins: loaded
+      ? [plugin("c.web", "Web", "plugins.core"), plugin("t.one", "One", "plugins.test")]
+      : [plugin("t.one", "One", "plugins.test")],
+    settings: { "c.web": values },
+  });
+
+  const detail = (port = 80): unknown => ({
+    plugin: "c.web",
+    help: "Web help",
+    settings: [
+      {
+        name: "port",
+        type: "int",
+        value: port,
+        default: 8080,
+        help: "The port",
+        readonly: false,
+        secret: false,
+      },
+    ],
+    commands: [],
+  });
+
+  function requests(name: string): Record<string, unknown>[] {
+    return last().sent.filter((m) => m["type"] === "request" && m["name"] === name);
+  }
+
+  function pending(name: string): Record<string, unknown> {
+    const found = requests(name).find((m) => !answered.has(m["id"]));
+    if (found === undefined) throw new Error(`no pending ${name}`);
+    return found;
+  }
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 6; round += 1) {
+      await tick();
+      flushSync();
+    }
+  }
+
+  async function ok(name: string, data: unknown): Promise<void> {
+    const request = pending(name);
+    answered.add(request["id"]);
+    last().receive({ type: "response", id: request["id"], name, ok: true, data });
+    await settle();
+  }
+
+  async function fail(name: string, code: string, message: string): Promise<void> {
+    const request = pending(name);
+    answered.add(request["id"]);
+    last().receive({ type: "response", id: request["id"], name, ok: false, code, message });
+    await settle();
+  }
+
+  async function snapshot(data: unknown): Promise<void> {
+    last().receive({ type: "snapshot", topic: TOPIC, data });
+    await settle();
+  }
+
+  async function update(data: unknown): Promise<void> {
+    last().receive({ type: "update", topic: TOPIC, data });
+    await settle();
+  }
+
+  function hello(topics: string[], viewOnly = false): void {
+    answered.clear();
+    last().receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics,
+      view_only: viewOnly,
+    });
+  }
+
+  function barLabels(): string[] {
+    return [...target.querySelectorAll("nav button[aria-haspopup]")].map((node) =>
+      node.textContent.trim(),
+    );
+  }
+
+  function menuItem(label: string): HTMLButtonElement {
+    const found = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === label,
+    );
+    if (!found) throw new Error(`no menu item ${label}`);
+    return found;
+  }
+
+  function menuLabels(): string[] {
+    return [...target.querySelectorAll('[role^="menuitem"]')].map((n) => n.textContent.trim());
+  }
+
+  async function openPlugins(): Promise<void> {
+    const button = [
+      ...target.querySelectorAll<HTMLButtonElement>("nav button[aria-haspopup]"),
+    ].find((node) => node.textContent.trim() === "Plugins");
+    if (!button) throw new Error("no Plugins menu");
+    button.click();
+    await settle();
+  }
+
+  async function choosePlugin(pkg: string, name: string): Promise<void> {
+    await openPlugins();
+    menuItem(pkg).click();
+    await settle();
+    menuItem(name).click();
+    await settle();
+  }
+
+  /** The proxy lists the topic and sends its snapshot; the Web plugin's window is open and loaded. */
+  async function openWeb(viewOnly = false): Promise<void> {
+    render(makeConnection());
+    hello([TOPIC], viewOnly);
+    await snapshot(state());
+    await choosePlugin("plugins.core", "Web");
+    await ok("web.plugins.get", detail());
+  }
+
+  function window_(): HTMLElement {
+    const found = target.querySelector<HTMLElement>('[data-window="plugin:c.web"]');
+    if (!found) throw new Error("no plugin window");
+    return found;
+  }
+
+  function port(): HTMLInputElement {
+    const found = window_().querySelector<HTMLInputElement>('input[type="number"]');
+    if (!found) throw new Error("no port field");
+    return found;
+  }
+
+  async function setPort(text: string): Promise<void> {
+    const input = port();
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    const set = [...window_().querySelectorAll<HTMLButtonElement>("button")].find(
+      (node) => node.textContent.trim() === "Set",
+    );
+    set?.click();
+    await settle();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("has no Plugins menu while the proxy does not list the topic", () => {
+    render(makeConnection());
+    hello(["test.alpha"]);
+    expect(barLabels()).toEqual(["Window", "View", "Help"]);
+    expect(last().sent.some((m) => m["type"] === "subscribe" && m["topic"] === TOPIC)).toBe(false);
+  });
+
+  it("watches the topic and shows a waiting item until the snapshot", async () => {
+    render(makeConnection());
+    hello([TOPIC]);
+    expect(barLabels()).toEqual(["Window", "Plugins", "View", "Help"]);
+    expect(last().sent.some((m) => m["type"] === "subscribe" && m["topic"] === TOPIC)).toBe(true);
+    await openPlugins();
+    expect(menuLabels()).toEqual(["Waiting for plugins..."]);
+  });
+
+  it("lists the plugins grouped by package once the snapshot arrives", async () => {
+    render(makeConnection());
+    hello([TOPIC]);
+    await snapshot(state());
+    await openPlugins();
+    expect(menuLabels()).toEqual(["plugins.core", "plugins.test"]);
+    menuItem("plugins.core").click();
+    await settle();
+    expect(menuLabels()).toContain("Web");
+  });
+
+  it("does not offer the plugins topic as a data window", async () => {
+    render(makeConnection());
+    hello([TOPIC, "test.alpha"]);
+    const window = [...target.querySelectorAll<HTMLButtonElement>("button[aria-haspopup]")].find(
+      (node) => node.textContent.trim() === "Window",
+    );
+    window?.click();
+    await settle();
+    menuItem("Windows").click();
+    await settle();
+    expect(menuLabels()).toContain("test.alpha");
+    expect(menuLabels()).not.toContain(TOPIC);
+  });
+
+  it("opens a window for the chosen plugin and fetches its detail", async () => {
+    await openWeb();
+    expect(requests("web.plugins.get")[0]?.["data"]).toEqual({ plugin: "c.web" });
+    expect(window_().getAttribute("aria-label")).toBe("Web plugin");
+    expect(port().value).toBe("80");
+  });
+
+  it("opens one window per plugin", async () => {
+    await openWeb();
+    await choosePlugin("plugins.core", "Web");
+    expect(target.querySelectorAll('[data-window="plugin:c.web"]')).toHaveLength(1);
+    expect(requests("web.plugins.get")).toHaveLength(1);
+  });
+
+  it("sends a change and shows the new value, then the topic's update", async () => {
+    await openWeb();
+    await setPort("81");
+    expect(pending("web.plugins.set")["data"]).toEqual({
+      plugin: "c.web",
+      setting: "port",
+      value: "81",
+    });
+    await ok("web.plugins.set", { plugin: "c.web", setting: "port", value: 81, message: "ok" });
+    expect(port().value).toBe("81");
+    await update(state({ port: 81 }));
+    expect(port().value).toBe("81");
+    await update(state({ port: 90 }));
+    expect(port().value).toBe("90");
+  });
+
+  it("shows a refused value's message in the row", async () => {
+    await openWeb();
+    await setPort("99999");
+    await fail("web.plugins.set", "invalid", "port must be 1 to 65535");
+    expect(window_().querySelector('[role="alert"]')?.textContent).toBe("port must be 1 to 65535");
+    expect(port().value).toBe("99999");
+  });
+
+  it("disables the controls for a view-only session", async () => {
+    await openWeb(true);
+    expect(port().disabled).toBe(true);
+  });
+
+  it("says the plugin is not loaded after an unload, and fetches again after a reload", async () => {
+    await openWeb();
+    await update(state({}, false));
+    expect(window_().textContent).toContain("This plugin is not loaded.");
+    await update(state());
+    await ok("web.plugins.get", detail(5000));
+    expect(requests("web.plugins.get")).toHaveLength(2);
+    expect(window_().textContent).not.toContain("not loaded");
+  });
+
+  it("closes the window with its close button", async () => {
+    await openWeb();
+    window_().querySelector<HTMLButtonElement>('button[aria-label="Close Web plugin"]')?.click();
+    await settle();
+    expect(target.querySelector('[data-window="plugin:c.web"]')).toBeNull();
+  });
+});

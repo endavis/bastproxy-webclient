@@ -6,6 +6,7 @@ import {
   layoutProxy,
   linkedOutput,
   output,
+  pluginProxy,
   snapshot,
   viewOnlyError,
 } from "./socket";
@@ -569,5 +570,23 @@ test("axe finds nothing with the Appearance dialog on a window with Use global u
   await expect(dialog.getByLabel("Scope")).toHaveValue("window:test.alpha");
   await dialog.getByLabel("Use global Text colour").uncheck();
   await expect(dialog.getByLabel("Text colour", { exact: true })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with a plugin window open on each tab", async ({ page }) => {
+  await pluginProxy(page);
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await page.getByRole("button", { name: "Plugins" }).click();
+  await page.getByRole("menuitem", { name: "plugins.core ▸", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Web" }).click();
+  const box = page.getByRole("region", { name: "Web plugin" });
+  await expect(box.getByLabel("port", { exact: true })).toHaveValue("80");
+  expect(await violations(page)).toEqual([]);
+  await box.getByRole("tab", { name: "Commands" }).click();
+  await expect(box).toContainText("#bp.plugins.core.web.status");
+  expect(await violations(page)).toEqual([]);
+  await box.getByRole("tab", { name: "Help" }).click();
+  await expect(box).toContainText("serves the web client");
   expect(await violations(page)).toEqual([]);
 });

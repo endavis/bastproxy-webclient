@@ -716,6 +716,57 @@ the way the plugin does): save then load, loading closes other windows, rename, 
 error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, a saved layout restoring a window's colours and transparency, and a layout's global appearance recolouring windows and a layout without one clearing it.
 `e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
 
+## Plugin menu
+
+The menu bar has a **Plugins** menu that lists the plugins the proxy has loaded, grouped by package, and
+opens a window for one of them with its settings, commands and help. The proxy side is core's
+`plugins.web.plugins` plugin, which answers `web.plugins.get` and `web.plugins.set` and publishes the
+`web.plugins.state` topic ([core docs](https://github.com/endavis/bastproxy/blob/main/docs/web/plugins.md));
+this section is the client. The menu is hidden while the hello's `topics` lack `web.plugins.state`
+(as Layouts is while the proxy has no layouts plugin), so a proxy without the plugin looks as before.
+
+| File                                | Holds                                                                                                                                                                      |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/plugins/plugins.ts`            | The types, `parsePluginState`, `getPlugin`, `groupByPackage`, `fetchPlugin`, `setSetting`, `restoreDefault`, `runsWithoutArguments`, `settingText` and `pluginErrorText`     |
+| `lib/plugins/menu.ts`               | `pluginMenuItems(state, open)`: one group per package, one item per plugin                                                                                                 |
+| `lib/plugins/PluginWindow.svelte`   | A `WindowShell` named `<plugin name> plugin`, with the tabs Settings, Commands and Help                                                                                    |
+| `lib/plugins/PluginContent.svelte`  | The tab contents, the fetch of the plugin's detail and the Run button (a child of the shell, because only a child can declare the tabs)                                      |
+| `lib/plugins/SettingRow.svelte`     | One setting: its control, Restore default, the refusal and the answer                                                                                                      |
+
+**Data.** `App.svelte` follows `web.plugins.state` with `connection.watch`, whose snapshot and updates
+both hold `{plugins, settings}`. The topic is not offered as a data window under Window > Windows. Before
+the first snapshot the menu shows one disabled "Waiting for plugins..." item. A plugin window fetches
+`web.plugins.get` when it opens and again when its plugin comes back after an unload or reports a new
+version; between those, the live values come from the topic, so a change made by another client or the
+`set` command shows at once. The answer to a change is shown until the next snapshot.
+
+**Windows.** One window per plugin, kept in `App.svelte` state and not saved to `localStorage` or in
+layouts (a layout holds topic windows). Choosing a plugin that is open raises it. A plugin that is
+unloaded leaves its window open saying it is not loaded.
+
+**Settings.** A `bool` is a checkbox that sends `"true"` or `"false"`; an `int` or `float` is a number
+input; any other scalar (str, colour) is a text field. Each has **Set**, and **Restore default**, which
+sends `default: true` and is disabled when the value is the default. The value is always sent as a
+string; the proxy checks it as the `set` command does, and a refused value shows the proxy's own message
+in a `role="alert"` under the row. A list or table value, and a `readonly` setting, cannot be changed
+here. A `secret` setting shows "not viewable" with no value and no control. In a view-only session
+(`ConnectionState.viewOnly`) every control and every Run button is disabled; the proxy also refuses the
+request with `view_only`.
+
+**Commands.** Each command shows its full command line, its help and its arguments. A command with no
+required argument has a **Run** button, which sends the command through `callLink`, the path a view link
+takes, and shows the reply lines under the list (cleared by the next command you send, or with its ×).
+A command with a required argument has no button: type it in the input line.
+
+Tests: `plugins.test.ts`, `menu.test.ts`, `PluginWindow.test.ts` (with `testing/PluginHarness.svelte`,
+which lets a test send the window a new snapshot) and the "App plugins" cases in `App.test.ts`.
+`e2e/plugins.spec.ts` drives a mocked proxy (`pluginProxy` in `e2e/socket.ts`): the grouped menu, the
+three tabs, changing a number and a toggle, Restore default, a refused value, Run, view-only, an unload
+and reload, and closing. `e2e/a11y.spec.ts` runs axe on each tab. `e2e-integration/plugins.spec.ts`
+changes a setting of the cookbook plugin on a real proxy and puts the default back; it skips itself
+when `/data/` does not list `web.plugins.state`, as a core checkout without `plugins.web.plugins`
+(endavis/bastproxy#919) does.
+
 ## Focus
 
 The input line keeps the keyboard unless text is being selected. `lib/terminal/focus.ts` holds all of
@@ -816,6 +867,9 @@ The specs log in through the real login form (`e2e-integration/proxy.ts`) and co
 - `view-menu.spec.ts`: the window menu of a view from the fixture plugin
   (`e2e-integration/proxy-plugins/bpwce2e`, which the task copies into the profile's `plugins/`; its files are stored as `*.py.tmpl` so no tracked `.py` file sits under `src/web`, where bandit does not look, and the copy drops the suffix)
   has a checked item, an item that runs a command, a display-only checked item and a badge;
+- `plugins.spec.ts`: Plugins > the cookbook plugin opens a window whose `greeting` setting changes
+  and is restored to its default, and whose Commands and Help tabs show; it skips when the proxy lacks
+  `web.plugins.state`;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the

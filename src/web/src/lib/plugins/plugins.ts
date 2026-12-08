@@ -1,0 +1,242 @@
+import { RequestError, type Connection } from "../protocol/connection";
+
+/** The data topic that carries the loaded plugins and their visible setting values. */
+export const PLUGINS_TOPIC = "web.plugins.state";
+
+const PREFIX = "web.plugins.";
+
+/** The part of a connection the plugin requests use. */
+export type Requester = Pick<Connection, "request">;
+
+/** One loaded plugin, as the proxy lists it. */
+export interface PluginSummary {
+  id: string;
+  name: string;
+  shortName: string;
+  package: string;
+  version: string;
+  purpose: string;
+  canReload: boolean;
+  canUnload: boolean;
+}
+
+/** The topic's snapshot: the loaded plugins and the values of their visible, non-secret settings. */
+export interface PluginState {
+  plugins: PluginSummary[];
+  settings: Record<string, Record<string, unknown>>;
+}
+
+/** One setting of a plugin. A secret one has no value and no default. */
+export interface PluginSetting {
+  name: string;
+  type: string;
+  value: unknown;
+  default: unknown;
+  help: string;
+  readonly: boolean;
+  secret: boolean;
+}
+
+interface PluginArgument {
+  name: string;
+  help: string;
+  required: boolean;
+}
+
+export interface PluginCommand {
+  name: string;
+  /** The full command to type. */
+  command: string;
+  group: string;
+  shortHelp: string;
+  description: string;
+  arguments: PluginArgument[];
+}
+
+export interface PluginDetail {
+  plugin: string;
+  help: string;
+  settings: PluginSetting[];
+  commands: PluginCommand[];
+}
+
+/** The packages of the listed plugins, each with its plugins; both sorted by name. */
+export interface PackageGroup {
+  package: string;
+  plugins: PluginSummary[];
+}
+
+type Json = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function parseSummary(value: unknown): PluginSummary | null {
+  if (!isRecord(value) || typeof value["id"] !== "string") return null;
+  const id = value["id"];
+  return {
+    id,
+    name: text(value["name"], id),
+    shortName: text(value["short_name"], id),
+    package: text(value["package"]),
+    version: text(value["version"]),
+    purpose: text(value["purpose"]),
+    canReload: value["can_reload"] === true,
+    canUnload: value["can_unload"] === true,
+  };
+}
+
+/** The snapshot of the plugins topic, or null when the data is not one. */
+export function parsePluginState(data: unknown): PluginState | null {
+  if (!isRecord(data) || !Array.isArray(data["plugins"])) return null;
+  const plugins = data["plugins"].flatMap((entry: unknown) => parseSummary(entry) ?? []);
+  const settings: Record<string, Record<string, unknown>> = {};
+  const raw = data["settings"];
+  if (isRecord(raw)) {
+    for (const [plugin, values] of Object.entries(raw)) {
+      if (isRecord(values)) settings[plugin] = values;
+    }
+  }
+  return { plugins, settings };
+}
+
+/** The listed plugin with this id, if it is loaded. */
+export function getPlugin(state: PluginState | null, id: string): PluginSummary | undefined {
+  return state?.plugins.find((plugin) => plugin.id === id);
+}
+
+export function groupByPackage(plugins: readonly PluginSummary[]): PackageGroup[] {
+  const groups = new Map<string, PluginSummary[]>();
+  for (const plugin of plugins) {
+    const list = groups.get(plugin.package) ?? [];
+    list.push(plugin);
+    groups.set(plugin.package, list);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, list]) => ({
+      package: name,
+      plugins: [...list].sort((a, b) => a.name.localeCompare(b.name)),
+    }));
+}
+
+function parseSetting(value: unknown): PluginSetting | null {
+  if (!isRecord(value) || typeof value["name"] !== "string") return null;
+  return {
+    name: value["name"],
+    type: text(value["type"]),
+    value: value["value"],
+    default: value["default"],
+    help: text(value["help"]),
+    readonly: value["readonly"] === true,
+    secret: value["secret"] === true,
+  };
+}
+
+function parseArgument(value: unknown): PluginArgument | null {
+  if (!isRecord(value) || typeof value["name"] !== "string") return null;
+  return { name: value["name"], help: text(value["help"]), required: value["required"] !== false };
+}
+
+function parseCommand(value: unknown): PluginCommand | null {
+  if (!isRecord(value) || typeof value["command"] !== "string") return null;
+  const args = Array.isArray(value["arguments"]) ? value["arguments"] : [];
+  return {
+    name: text(value["name"], value["command"]),
+    command: value["command"],
+    group: text(value["group"]),
+    shortHelp: text(value["short_help"]),
+    description: text(value["description"]),
+    arguments: args.flatMap((entry: unknown) => parseArgument(entry) ?? []),
+  };
+}
+
+function badAnswer(name: string): RequestError {
+  return new RequestError("bad_response", `The proxy's answer to ${name} was not understood.`);
+}
+
+/** Fetch one plugin's help, settings and commands. */
+export async function fetchPlugin(connection: Requester, plugin: string): Promise<PluginDetail> {
+  const data = await connection.request(`${PREFIX}get`, { plugin });
+  if (!isRecord(data) || !Array.isArray(data["settings"]) || !Array.isArray(data["commands"])) {
+    throw badAnswer(`${PREFIX}get`);
+  }
+  return {
+    plugin: text(data["plugin"], plugin),
+    help: text(data["help"]),
+    settings: data["settings"].flatMap((entry: unknown) => parseSetting(entry) ?? []),
+    commands: data["commands"].flatMap((entry: unknown) => parseCommand(entry) ?? []),
+  };
+}
+
+/** What a successful change answers: the setting's new value and the proxy's message. */
+export interface SettingChange {
+  value: unknown;
+  message: string;
+}
+
+async function change(connection: Requester, data: Json): Promise<SettingChange> {
+  const answer = await connection.request(`${PREFIX}set`, data);
+  if (!isRecord(answer)) throw badAnswer(`${PREFIX}set`);
+  return { value: answer["value"], message: text(answer["message"]) };
+}
+
+/** Set a setting to a value. The proxy checks it as the `set` command does. */
+export function setSetting(
+  connection: Requester,
+  plugin: string,
+  setting: string,
+  value: string,
+): Promise<SettingChange> {
+  return change(connection, { plugin, setting, value });
+}
+
+/** Put a setting back to its default. */
+export function restoreDefault(
+  connection: Requester,
+  plugin: string,
+  setting: string,
+): Promise<SettingChange> {
+  return change(connection, { plugin, setting, default: true });
+}
+
+/** A command can be run from a button when no argument of it is required. */
+export function runsWithoutArguments(command: PluginCommand): boolean {
+  return command.arguments.every((argument) => !argument.required);
+}
+
+/** A value as the text a field shows: a string as is, a list or object as JSON. */
+export function settingText(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return JSON.stringify(value);
+}
+
+const ERROR_TEXT: Readonly<Record<string, string>> = {
+  bad_request: "The proxy did not understand the request.",
+  unknown_plugin: "The plugin is not loaded.",
+  view_only: "This session is view only and cannot change settings.",
+  unknown_request: "The proxy has no plugin menu support.",
+  timeout: "The proxy did not answer in time.",
+  disconnected: "The connection to the proxy is not open.",
+  error: "The proxy failed to handle the request.",
+  bad_response: "The proxy's answer was not understood.",
+};
+
+/**
+ * What to tell the user about a failed plugin request. A refused value (`invalid`) carries the
+ * proxy's own message, which says why; the other codes get a fixed text.
+ */
+export function pluginErrorText(error: unknown): string {
+  if (error instanceof RequestError) {
+    if (error.code === "invalid" && error.message !== "") return error.message;
+    return ERROR_TEXT[error.code] ?? `The proxy refused the request (${error.code}).`;
+  }
+  return "The plugin request failed.";
+}

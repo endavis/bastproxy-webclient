@@ -26,6 +26,9 @@
     type LayoutWindows,
   } from "./lib/layouts/layouts";
   import { layoutMenuItems } from "./lib/layouts/menu";
+  import { pluginMenuItems } from "./lib/plugins/menu";
+  import PluginWindow from "./lib/plugins/PluginWindow.svelte";
+  import { parsePluginState, PLUGINS_TOPIC, type PluginState } from "./lib/plugins/plugins";
   import { loginUrl, RequestError } from "./lib/protocol";
 
   import { focusInput } from "./lib/terminal/focus";
@@ -146,7 +149,8 @@
   let defaultTried = false;
   let layoutRun = 0;
 
-  const topics = $derived(connState?.topics ?? []);
+  // The plugins topic feeds the Plugins menu; it is not offered as a data window.
+  const topics = $derived((connState?.topics ?? []).filter((topic) => topic !== PLUGINS_TOPIC));
   const topicHints = $derived(connState?.topicHints ?? {});
   const titleOf = (topic: string): string => topicHints[topic]?.title ?? topic;
   const openTopics = $derived(topics.filter((topic) => windows[topic]?.open === true));
@@ -547,6 +551,82 @@
     if (noticeTimer !== null) clearTimeout(noticeTimer);
   });
 
+  // The Plugins menu and its windows. The menu shows while the proxy lists the plugins topic; the
+  // windows are not saved, one per plugin, and follow the topic's snapshots.
+  interface PluginWin {
+    rect: Rect;
+    shaded: boolean;
+    activeTab: string | null;
+    layer: number | undefined;
+  }
+  let pluginState: PluginState | null = $state.raw(null);
+  let pluginWindows: Record<string, PluginWin> = $state({});
+  const hasPluginTopic = $derived(connState?.topics.includes(PLUGINS_TOPIC) ?? false);
+  const pluginIds = $derived(Object.keys(pluginWindows));
+  const pluginItems = $derived(
+    pluginMenuItems(pluginState, (id: string) => {
+      void openPlugin(id);
+    }),
+  );
+
+  const pluginSource = {
+    request: (name: string, data?: Record<string, unknown>): Promise<unknown> =>
+      connection.request(name, data),
+    call: (command: string, args?: string | string[] | null) => connection.call(command, args),
+  };
+
+  function nextLayer(): number {
+    const used = [
+      ...Object.values(windows).map((state) => state.layer ?? 0),
+      ...Object.values(pluginWindows).map((win) => win.layer ?? 0),
+    ];
+    return Math.max(0, ...used) + 1;
+  }
+
+  async function openPlugin(id: string): Promise<void> {
+    const existing = pluginWindows[id];
+    if (existing === undefined) {
+      const rect = defaultRect(openTopics.length + pluginIds.length, {
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+      pluginWindows[id] = { rect, shaded: false, activeTab: null, layer: nextLayer() };
+    } else {
+      existing.shaded = false;
+      existing.layer = nextLayer();
+    }
+    await tick();
+    focusInput();
+  }
+
+  function patchPlugin(id: string, change: Partial<PluginWin>): void {
+    const existing = pluginWindows[id];
+    if (existing !== undefined) Object.assign(existing, change);
+  }
+
+  function raisePlugin(id: string): void {
+    const top = nextLayer() - 1;
+    if (top > 0 && pluginWindows[id]?.layer === top) return;
+    patchPlugin(id, { layer: top + 1 });
+  }
+
+  function closePlugin(id: string): void {
+    Reflect.deleteProperty(pluginWindows, id);
+  }
+
+  $effect(() => {
+    if (!hasPluginTopic) return;
+    const take = (data: unknown): void => {
+      const parsed = parsePluginState(data);
+      if (parsed !== null) pluginState = parsed;
+    };
+    const stop = connection.watch(PLUGINS_TOPIC, take, take);
+    return () => {
+      stop();
+      pluginState = null;
+    };
+  });
+
   // After a hello, the windows saved as open come back, for the topics the proxy announces.
   $effect(() => {
     windowStore.restore(topics);
@@ -672,6 +752,9 @@
           void refreshLayouts();
         }}
       />
+      {#if hasPluginTopic}
+        <Menu label="Plugins" items={pluginItems} />
+      {/if}
       <Menu bind:this={viewMenu} label="View" items={viewItems} />
       <Menu bind:this={help} label="Help" items={helpItems} />
     </nav>
@@ -694,8 +777,39 @@
   {#if connState}
     <StatusBar state={connState} {helloSeen} {loginHref} />
   {/if}
-  {#if openTopics.length > 0}
+  {#if openTopics.length > 0 || pluginIds.length > 0}
     <div class="windows">
+      {#each pluginIds as id (id)}
+        {@const win = pluginWindows[id]}
+        {#if win}
+          <PluginWindow
+            plugin={id}
+            source={pluginSource}
+            snapshot={pluginState}
+            viewOnly={connState?.viewOnly ?? false}
+            rect={win.rect}
+            shaded={win.shaded}
+            activeTab={win.activeTab}
+            layer={win.layer}
+            defaults={appearance}
+            onmove={(rect: Rect) => {
+              patchPlugin(id, { rect });
+            }}
+            onshade={(shaded: boolean) => {
+              patchPlugin(id, { shaded });
+            }}
+            ontab={(tab: string) => {
+              patchPlugin(id, { activeTab: tab });
+            }}
+            onraise={() => {
+              raisePlugin(id);
+            }}
+            onclose={() => {
+              closePlugin(id);
+            }}
+          />
+        {/if}
+      {/each}
       {#each openTopics as topic (topic)}
         {@const win = windows[topic]}
         {#if win}
