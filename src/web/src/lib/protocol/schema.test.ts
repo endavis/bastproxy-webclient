@@ -215,6 +215,13 @@ describe("the view renderer", () => {
     expect((viewSchema["properties"] as Record<string, Json>)["v"]?.["const"]).toBe(VIEW_VERSION);
   });
 
+  it("declares header_rows as an integer of 1 or more that needs a header", () => {
+    const rows = (viewSchema["properties"] as Record<string, Json>)["header_rows"];
+    expect(rows?.["type"]).toBe("integer");
+    expect(rows?.["minimum"]).toBe(1);
+    expect(viewSchema["dependentRequired"]).toEqual({ header_rows: ["header"] });
+  });
+
   it("knows the node types the schema lists", () => {
     const refs = (viewDef("node")["oneOf"] as { $ref: string }[]).map((item) =>
       item.$ref.replace("#/$defs/", ""),
