@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796915670558,
+  "lastUpdate": 1796919260975,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4071,6 +4071,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7932022270213672e-7",
             "extra": "mean: 1.7035471045954105 usec\nrounds: 61943"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a1794fc828476f4e06f82f559183de869aade122",
+          "message": "feat: render a view's header as a fixed-height band when it sets header_rows (merges PR #150, addresses #149)\n\n* feat: render a view's header as a fixed-height band when it sets header_rows\n\nParse a view's header_rows field (a root-only integer of 1 or more that\nneeds a header; invalid values are dropped) and render the header in a\nbox exactly that many text rows tall. Text wraps inside the box and is\ncut with an ellipsis beyond the last row; the box shows even when the\nheader is empty. The band background is mixed from the window's own text\nand background colours, so it differs from the body in light and dark\nthemes. The row count is set through the CSSOM, so the CSP is unchanged,\nand the window's autosize counts the fixed box. Views without\nheader_rows render as before.\n\nAddresses #149\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: vendor core's header_rows schema fields\n\nRe-vendor view-v1.schema.json from core commit 975bd4dd, which adds\nheader_rows (an integer of 1 or more) and a root dependentRequired\nthat makes it need a header. Update the source file's commit and\nsha256, and add a schema test for the field.\n\nAddresses #149\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* chore: pin the vendored view schema to the merged core commit\n\nCore PR #1039 merged as adb681b6; the vendored view-v1 schema is\nbyte-identical, so only the recorded commit changes.\n\nAddresses #149\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-10T16:13:38Z",
+          "tree_id": "dd5943af3436406ab42f99ea7f9ecb11f99e6f8c",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/a1794fc828476f4e06f82f559183de869aade122"
+        },
+        "date": 1796919260510,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8166846.206489925,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2045624176535804e-8",
+            "extra": "mean: 122.44628767532475 nsec\nrounds: 84804"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8450750.143947048,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0883844132895828e-8",
+            "extra": "mean: 118.33269034894636 nsec\nrounds: 87405"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5449330.601636198,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4037133993441225e-8",
+            "extra": "mean: 183.50877806895093 nsec\nrounds: 56108"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2070969.5484254975,
+            "unit": "iter/sec",
+            "range": "stddev: 6.581274874011975e-8",
+            "extra": "mean: 482.86562241355654 nsec\nrounds: 196851"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 456884.4080547944,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8795565583875935e-7",
+            "extra": "mean: 2.188737418852931 usec\nrounds: 47150"
           }
         ]
       }
