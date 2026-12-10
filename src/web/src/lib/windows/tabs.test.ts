@@ -1,6 +1,70 @@
 import { describe, expect, it } from "vitest";
 
-import { pickActive } from "./tabs";
+import { pickActive, pickTab, sameTabs, savedTab, type WindowTab } from "./tabs";
+
+const declared: WindowTab[] = [
+  { id: "one", label: "First" },
+  { id: "two", label: "Second" },
+];
+
+describe("savedTab", () => {
+  it("matches a saved id", () => {
+    expect(savedTab(declared, "two")).toBe("two");
+  });
+
+  it("matches a legacy saved label to the tab's id", () => {
+    expect(savedTab(declared, "Second")).toBe("two");
+  });
+
+  it("prefers an id over a label", () => {
+    const tabs = [
+      { id: "a", label: "b" },
+      { id: "b", label: "a" },
+    ];
+    expect(savedTab(tabs, "b")).toBe("b");
+  });
+
+  it("is null for nothing saved or a choice no tab names", () => {
+    expect(savedTab(declared, null)).toBeNull();
+    expect(savedTab(declared, "gone")).toBeNull();
+  });
+});
+
+describe("pickTab", () => {
+  it("shows the saved tab by id or legacy label, else the first", () => {
+    expect(pickTab(declared, "two")).toBe("two");
+    expect(pickTab(declared, "Second")).toBe("two");
+    expect(pickTab(declared, "gone")).toBe("one");
+    expect(pickTab(declared, null)).toBe("one");
+    expect(pickTab([], "two")).toBeNull();
+  });
+});
+
+describe("sameTabs", () => {
+  it("is true for equal ids, labels and spans", () => {
+    expect(
+      sameTabs(
+        declared,
+        declared.map((tab) => ({ ...tab })),
+      ),
+    ).toBe(true);
+  });
+
+  it("is false for a different id, label, span, length or order", () => {
+    const [first] = declared as [WindowTab, WindowTab];
+    expect(sameTabs(declared, [{ id: "one", label: "First" }])).toBe(false);
+    expect(sameTabs(declared, [first, { id: "x", label: "Second" }])).toBe(false);
+    expect(sameTabs(declared, [first, { id: "two", label: "Other" }])).toBe(false);
+    expect(sameTabs(declared, [...declared].reverse())).toBe(false);
+    const span = { text: "A", fg: 1, bg: null, bold: false, italic: false, underline: false };
+    expect(
+      sameTabs(
+        [{ id: "a", label: "A", spans: [span] }],
+        [{ id: "a", label: "A", spans: [{ ...span, fg: 2 }] }],
+      ),
+    ).toBe(false);
+  });
+});
 
 describe("pickActive", () => {
   it("keeps the saved tab when it is declared", () => {

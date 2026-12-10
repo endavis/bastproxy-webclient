@@ -2,21 +2,71 @@
  * The tab contract between a window's shell and its content.
  *
  * `WindowShell` passes a `WindowTabs` to its content snippet. The content calls
- * `tabs.declare([...])` from an `$effect` whenever its list of tab names changes, and renders the
- * section named by `tabs.active`. The shell draws the tab bar only when more than one name is
+ * `tabs.declare([...])` from an `$effect` whenever its list of tabs changes, and renders the
+ * section whose id is `tabs.active`. The shell draws the tab bar only when more than one tab is
  * declared, keeps the user's choice (and reports it through `ontab`, so it is saved), and falls
- * back to the first name when the saved one is no longer listed. Content with no tabs never calls
+ * back to the first tab when the saved one is no longer listed. Content with no tabs never calls
  * `declare`, and nothing changes for it.
  */
+
+import type { ViewSpan } from "../view/model";
+
+/** A tab: the id that identifies it, and the label drawn on it (spans carry its colours). */
+export interface WindowTab {
+  id: string;
+  label: string;
+  spans?: readonly ViewSpan[];
+}
+
 export interface WindowTabs {
-  /** The tab to show: the saved one if it is declared, else the first; null with none declared. */
+  /** The id of the tab to show: the saved one if it is declared, else the first; null with none. */
   readonly active: string | null;
   /** Say which tabs the content has, in order. */
-  declare(names: readonly string[]): void;
+  declare(tabs: readonly WindowTab[]): void;
+  /**
+   * Switch to the tab with this id and save the choice, as a click does; an id that is not
+   * declared is ignored. With `first`, it applies only when no saved choice names a declared tab.
+   */
+  follow(id: string, first: boolean): void;
 }
 
 /** The tab to show given the declared names and the saved choice. */
 export function pickActive(names: readonly string[], saved: string | null): string | null {
   if (saved !== null && names.includes(saved)) return saved;
   return names[0] ?? null;
+}
+
+/**
+ * The declared tab a saved choice names: by id, else (a choice saved before tabs had ids) by the
+ * label's text. Null when it names none.
+ */
+export function savedTab(tabs: readonly WindowTab[], saved: string | null): string | null {
+  if (saved === null) return null;
+  const byId = tabs.find((tab) => tab.id === saved);
+  if (byId !== undefined) return byId.id;
+  return tabs.find((tab) => tab.label === saved)?.id ?? null;
+}
+
+/** The tab to show given the declared tabs and the saved choice (an id, or a legacy label). */
+export function pickTab(tabs: readonly WindowTab[], saved: string | null): string | null {
+  return pickActive(
+    tabs.map((tab) => tab.id),
+    savedTab(tabs, saved),
+  );
+}
+
+/** True when two tab lists are the same ids, labels and label spans in the same order. */
+export function sameTabs(a: readonly WindowTab[], b: readonly WindowTab[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((tab, at) => {
+      const other = b[at];
+      return (
+        other !== undefined &&
+        tab.id === other.id &&
+        tab.label === other.label &&
+        JSON.stringify(tab.spans ?? null) === JSON.stringify(other.spans ?? null)
+      );
+    })
+  );
 }

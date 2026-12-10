@@ -400,6 +400,38 @@ describe("WindowShell tabs", () => {
     expect(tabs()).toHaveLength(0);
   });
 
+  describe("following a tab", () => {
+    it("switches to the followed tab and reports its id", () => {
+      render({ follow: { id: "Two", first: false } }, ["One", "Two"]);
+      expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section Two");
+      expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
+      expect(ontab).toHaveBeenCalledWith("Two");
+    });
+
+    it("ignores an id no declared tab has", () => {
+      render({ follow: { id: "Gone", first: false } }, ["One", "Two"]);
+      expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section One");
+      expect(ontab).not.toHaveBeenCalled();
+    });
+
+    it("on first sight yields to a saved choice that names a declared tab", () => {
+      render({ activeTab: "One", follow: { id: "Two", first: true } }, ["One", "Two"]);
+      expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section One");
+      expect(ontab).not.toHaveBeenCalled();
+    });
+
+    it("on first sight applies when the saved choice names no declared tab", () => {
+      render({ activeTab: "Gone", follow: { id: "Two", first: true } }, ["One", "Two"]);
+      expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section Two");
+      expect(ontab).toHaveBeenCalledWith("Two");
+    });
+
+    it("on a later sight overrides a saved choice", () => {
+      render({ activeTab: "One", follow: { id: "Two", first: false } }, ["One", "Two"]);
+      expect(target.querySelector('[role="tabpanel"]')?.textContent).toContain("Section Two");
+    });
+  });
+
   describe("layering", () => {
     async function menuLabels(): Promise<HTMLButtonElement[]> {
       target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();

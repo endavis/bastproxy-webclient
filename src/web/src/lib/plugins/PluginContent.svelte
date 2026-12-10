@@ -142,11 +142,14 @@
   const extraTabs = $derived(summary === undefined ? [] : (detailOf()?.tabs ?? []));
 
   $effect(() => {
-    tabs.declare([...BUILT_IN_TABS, ...extraTabs.map((tab) => tab.label)]);
+    tabs.declare([
+      ...BUILT_IN_TABS.map((name) => ({ id: name, label: name })),
+      ...extraTabs.map((tab) => ({ id: tab.id, label: tab.label, spans: tab.spans })),
+    ]);
   });
 
   const call = $derived(source.call === undefined ? undefined : source.call.bind(source));
-  const extra = $derived(extraTabs.find((tab) => tab.label === tabs.active));
+  const extra = $derived(extraTabs.find((tab) => tab.id === tabs.active));
 
   $effect(() => () => {
     untrack(() => {

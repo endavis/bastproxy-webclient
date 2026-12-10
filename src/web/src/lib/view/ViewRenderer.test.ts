@@ -10,6 +10,7 @@ import type { Reply } from "../protocol/types";
 import { noteInputSent } from "../terminal/activity";
 import InputLine from "../terminal/InputLine.svelte";
 import { parseView } from "./model";
+import LiveViewShell from "./testing/LiveViewShell.svelte";
 import ViewShell from "./testing/ViewShell.svelte";
 
 type Call = (command: string, args?: string | string[] | null) => Promise<Reply>;
@@ -140,7 +141,7 @@ describe("the vendored example views", () => {
     buttons[1]?.click();
     flushSync();
     expect(target.querySelector(".body")?.textContent).not.toBe(first);
-    expect(ontab).toHaveBeenCalledWith(buttons[1]?.textContent?.trim());
+    expect(ontab).toHaveBeenCalledWith("details");
   });
 
   it("renders a header centred and bold and a footer right-aligned", () => {
@@ -481,6 +482,150 @@ describe("tabs", () => {
     show(view([{ type: "tabs", tabs: [] }, text("rest")]));
     expect(contentTabButtons()).toHaveLength(0);
     expect(target.textContent).toContain("rest");
+  });
+});
+
+describe("tab ids, selected and coloured labels", () => {
+  const labelled = (id: string, label: unknown, body: unknown[]): Record<string, unknown> => ({
+    type: "tab",
+    id,
+    label,
+    body,
+  });
+  const tabsView = (
+    labels: Record<string, unknown>,
+    selected?: string,
+    ids: string[] = ["one", "two", "three"],
+  ): Record<string, unknown> =>
+    view([
+      {
+        type: "tabs",
+        ...(selected === undefined ? {} : { selected }),
+        tabs: ids.map((id) => labelled(id, labels[id] ?? id, [text(`body ${id}`)])),
+      },
+    ]);
+  const body = (): string => target.querySelector(".body")?.textContent ?? "";
+  const selectedIds = (): string[] =>
+    windowTabButtons()
+      .filter((b) => b.getAttribute("aria-selected") === "true")
+      .map((b) => b.textContent?.trim() ?? "");
+
+  let live: { setView(value: unknown): void } | undefined;
+
+  function showLive(value: Record<string, unknown>, extra: Record<string, unknown> = {}): void {
+    const parsed = parseView(value);
+    if (parsed === null) throw new Error("not a view");
+    app = mount(LiveViewShell, {
+      target,
+      props: {
+        view: parsed,
+        title: "T",
+        name: "test.view",
+        rect,
+        onmove: vi.fn(),
+        onclose: vi.fn(),
+        ontab,
+        ...extra,
+      },
+    });
+    live = app as unknown as { setView(value: unknown): void };
+    flushSync();
+  }
+
+  function update(value: Record<string, unknown>): void {
+    live?.setView(parseView(value));
+    flushSync();
+  }
+
+  it("keeps the selection when only a label changes", () => {
+    showLive(tabsView({}));
+    windowTabButtons()[1]?.click();
+    flushSync();
+    update(tabsView({ two: "Two:12m" }));
+    expect(windowTabButtons()[1]?.textContent?.trim()).toBe("Two:12m");
+    expect(selectedIds()).toEqual(["Two:12m"]);
+    expect(body()).toContain("body two");
+  });
+
+  it("switches to the selected tab on first sight and saves it", () => {
+    showLive(tabsView({}, "two"));
+    expect(body()).toContain("body two");
+    expect(ontab).toHaveBeenCalledWith("two");
+  });
+
+  it("yields to a saved choice on first sight", () => {
+    showLive(tabsView({}, "two"), { activeTab: "three" });
+    expect(body()).toContain("body three");
+    expect(ontab).not.toHaveBeenCalled();
+  });
+
+  it("switches when selected changes, even over a saved choice", () => {
+    showLive(tabsView({}, "one"));
+    update(tabsView({}, "three"));
+    expect(body()).toContain("body three");
+    expect(ontab).toHaveBeenLastCalledWith("three");
+  });
+
+  it("leaves a click standing until selected changes", () => {
+    showLive(tabsView({}, "three"));
+    windowTabButtons()[0]?.click();
+    flushSync();
+    expect(body()).toContain("body one");
+    update(tabsView({ three: "Three:11m" }, "three"));
+    expect(body()).toContain("body one");
+    update(tabsView({}, "two"));
+    expect(body()).toContain("body two");
+  });
+
+  it("keeps a selection when the label changes and selected stays the same", () => {
+    showLive(tabsView({}, "three"));
+    update(tabsView({ three: "Three:12m" }, "three"));
+    expect(body()).toContain("body three");
+    expect(selectedIds()).toEqual(["Three:12m"]);
+  });
+
+  it("restores a saved choice stored as the old label text", () => {
+    showLive(tabsView({ two: "Second" }), { activeTab: "Second" });
+    expect(body()).toContain("body two");
+  });
+
+  it("draws span labels with their colours in the window's tab bar", () => {
+    const spans = [span("Quest ", { fg: 10 }), span("12m", { fg: 11, bold: true })];
+    show(tabsView({ one: spans }));
+    const first = windowTabButtons()[0];
+    expect(first?.textContent?.trim()).toBe("Quest 12m");
+    expect(first?.querySelector(".fg-10")?.textContent).toBe("Quest ");
+    expect(first?.querySelector(".fg-11.bold")?.textContent).toBe("12m");
+  });
+
+  it("draws span labels and follows selected in an in-content strip", () => {
+    const spans = [span("Quest ", { fg: 10 }), span("12m", { fg: 11 })];
+    const nested = (selected?: string): Record<string, unknown> =>
+      view([
+        text("above"),
+        {
+          type: "tabs",
+          ...(selected === undefined ? {} : { selected }),
+          tabs: [labelled("a", spans, [text("body a")]), labelled("b", "B", [text("body b")])],
+        },
+      ]);
+    showLive(nested("b"));
+    expect(contentTabButtons()[0]?.querySelector(".fg-10")?.textContent).toBe("Quest ");
+    expect(body()).toContain("body b");
+    contentTabButtons()[0]?.click();
+    flushSync();
+    expect(body()).toContain("body a");
+    update(nested("b"));
+    expect(body()).toContain("body a");
+    update(nested("a"));
+    update(nested("b"));
+    expect(body()).toContain("body b");
+    expect(ontab).not.toHaveBeenCalled();
+  });
+
+  it("starts an in-content strip on its first tab without selected", () => {
+    show(view([text("x"), { type: "tabs", tabs: [tab("A", [text("a")]), tab("B", [text("b")])] }]));
+    expect(contentTabButtons()[0]?.getAttribute("aria-selected")).toBe("true");
   });
 });
 

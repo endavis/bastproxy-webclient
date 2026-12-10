@@ -1,10 +1,23 @@
 <script lang="ts">
   import type { WindowTabs } from "../tabs";
 
-  let { tabs, names }: { tabs: WindowTabs; names: readonly string[] } = $props();
+  let {
+    tabs,
+    names,
+    follow,
+  }: {
+    tabs: WindowTabs;
+    names: readonly string[];
+    /** Ask the shell to follow a tab after declaring, as a view's `selected` does. */
+    follow?: { id: string; first: boolean };
+  } = $props();
 
   $effect(() => {
-    tabs.declare(names);
+    tabs.declare(names.map((name) => ({ id: name, label: name })));
+  });
+
+  $effect(() => {
+    if (follow !== undefined) tabs.follow(follow.id, follow.first);
   });
 </script>
 

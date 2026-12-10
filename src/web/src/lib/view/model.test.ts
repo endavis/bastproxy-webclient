@@ -14,6 +14,7 @@ import {
   parseLink,
   parseView,
   viewSpanClass,
+  spansText,
   windowTabs,
   type TableNode,
   type TabsNode,
@@ -409,6 +410,88 @@ describe("viewSpanClass", () => {
     expect(
       viewSpanClass({ ...base, fg: 10, bg: 4, bold: true, italic: true, underline: true }),
     ).toBe("fg-10 bg-4 bold italic underline");
+  });
+});
+
+describe("tab labels and selected", () => {
+  const labelSpans = [span("Quest: ", { fg: 10 }), span("12m", { fg: 11, bold: true })];
+  const tabsOf = (tabs: unknown[], extra: Record<string, unknown> = {}): TabsNode =>
+    parsed(view([{ type: "tabs", tabs, ...extra }])).body[0] as TabsNode;
+
+  it("reads a span label with its colours and joins its text", () => {
+    const [first] = tabsOf([{ type: "tab", id: "q", label: labelSpans, body: [] }]).tabs;
+    expect(first?.label).toBe("Quest: 12m");
+    expect(first?.spans.map((s) => s.fg)).toEqual([10, 11]);
+    expect(first?.spans[1]?.bold).toBe(true);
+  });
+
+  it("reads a string label as one unstyled span", () => {
+    const [first] = tabsOf([{ type: "tab", id: "a", label: "Alpha", body: [] }]).tabs;
+    expect(first?.label).toBe("Alpha");
+    expect(first?.spans).toEqual([
+      { text: "Alpha", fg: null, bg: null, bold: false, italic: false, underline: false },
+    ]);
+  });
+
+  it("skips a tab whose label has no spans or only empty text, with a warning", () => {
+    const result = tabsOf([
+      { type: "tab", id: "a", label: [], body: [] },
+      { type: "tab", id: "b", label: [span("")], body: [] },
+      { type: "tab", id: "c", label: "C", body: [] },
+    ]);
+    expect(result.tabs.map((t) => t.id)).toEqual(["c"]);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips a tab whose id is already used, with a warning", () => {
+    const result = tabsOf([
+      { type: "tab", id: "a", label: "One", body: [text("first")] },
+      { type: "tab", id: "a", label: "Two", body: [text("second")] },
+    ]);
+    expect(result.tabs.map((t) => t.label)).toEqual(["One"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a selected id that names a kept tab", () => {
+    expect(tabsOf([tab("One"), tab("Two")], { selected: "two" }).selected).toBe("two");
+  });
+
+  it("drops a selected id that names no kept tab, or is not a string, silently", () => {
+    expect(tabsOf([tab("One")], { selected: "gone" }).selected).toBeUndefined();
+    expect(tabsOf([tab("One")], { selected: 1 }).selected).toBeUndefined();
+    expect(tabsOf([tab("One")]).selected).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("leaves a view with string labels and no selected as it was", () => {
+    const result = tabsOf([tab("One"), tab("Two")]);
+    expect(result.tabs.map((t) => [t.id, t.label])).toEqual([
+      ["one", "One"],
+      ["two", "Two"],
+    ]);
+    expect("selected" in result).toBe(false);
+  });
+
+  it("joins span text", () => {
+    expect(spansText([])).toBe("");
+    const [first] = tabsOf([{ type: "tab", id: "q", label: labelSpans, body: [] }]).tabs;
+    expect(spansText(first?.spans ?? [])).toBe("Quest: 12m");
+  });
+});
+
+describe("windowTabs tabs and selected", () => {
+  it("carries each tab's id and label, and the selected id only when there is one", () => {
+    const result = windowTabs(
+      parsed(view([{ type: "tabs", selected: "b", tabs: [tab("A", [text("1")]), tab("B")] }])),
+    );
+    expect(result?.tabs.map((t) => [t.id, t.label])).toEqual([
+      ["a", "A"],
+      ["b", "B"],
+    ]);
+    expect(result?.selected).toBe("b");
+    const plain = windowTabs(parsed(view([{ type: "tabs", tabs: [tab("A")] }])));
+    expect(plain).not.toBeNull();
+    expect(plain !== null && "selected" in plain).toBe(false);
   });
 });
 

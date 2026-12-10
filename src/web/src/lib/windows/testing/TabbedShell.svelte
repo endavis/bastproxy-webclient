@@ -6,12 +6,16 @@
 
   let {
     names,
+    follow,
     ...rest
-  }: { names: readonly string[] } & Omit<ComponentProps<typeof WindowShell>, "children"> = $props();
+  }: { names: readonly string[]; follow?: { id: string; first: boolean } } & Omit<
+    ComponentProps<typeof WindowShell>,
+    "children"
+  > = $props();
 </script>
 
 <WindowShell {...rest}>
   {#snippet children(tabs)}
-    <TabbedContent {tabs} {names} />
+    <TabbedContent {tabs} {names} {follow} />
   {/snippet}
 </WindowShell>

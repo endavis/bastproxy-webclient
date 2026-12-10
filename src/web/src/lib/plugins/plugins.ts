@@ -62,7 +62,7 @@ export interface PluginCommand {
   arguments: PluginArgument[];
 }
 
-/** The tabs the window draws itself, in order; an extra tab with one of these labels is skipped. */
+/** The tabs the window draws itself, in order; an extra tab with one of these ids or labels is skipped. */
 export const BUILT_IN_TABS: readonly string[] = ["Settings", "Commands", "Help"];
 
 export interface PluginDetail {
@@ -219,7 +219,7 @@ function badAnswer(name: string): RequestError {
 
 /**
  * The extra tabs of a `web.plugins.get` answer. A missing field is null; a field that is not a
- * view `tabs` node gives an empty list, and a tab whose label is a built-in one or an earlier
+ * view `tabs` node gives an empty list, and a tab whose id or label is a built-in one, or whose id is an earlier
  * extra one is skipped. Each case that drops something warns.
  */
 function parseExtraTabs(raw: unknown): ViewTab[] | null {
@@ -232,11 +232,11 @@ function parseExtraTabs(raw: unknown): ViewTab[] | null {
   const seen = new Set<string>(BUILT_IN_TABS);
   const kept: ViewTab[] = [];
   for (const tab of node.tabs) {
-    if (seen.has(tab.label)) {
-      console.warn(`plugins: skipped the tab ${tab.label}, its label is already in use`);
+    if (seen.has(tab.id) || BUILT_IN_TABS.includes(tab.label)) {
+      console.warn(`plugins: skipped the tab ${tab.id}, its id or label is already in use`);
       continue;
     }
-    seen.add(tab.label);
+    seen.add(tab.id);
     kept.push(tab);
   }
   return kept;
