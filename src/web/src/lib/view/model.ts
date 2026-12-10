@@ -134,6 +134,8 @@ export type ViewNode = TextNode | TableNode | TabsNode | DetailsNode;
 export interface View {
   title?: string;
   header: ViewLine[];
+  /** The header is a fixed band this many rows tall; set only with a header, as a whole number >= 1. */
+  headerRows?: number;
   footer: ViewLine[];
   body: ViewNode[];
   /** The body is centred as one block in the window's content area. */
@@ -464,6 +466,15 @@ export function parseView(value: unknown): View | null {
   };
   if (typeof value["title"] === "string" && value["title"] !== "") view.title = value["title"];
   if (value["center"] === true) view.center = true;
+  const rows = value["header_rows"];
+  if (
+    Array.isArray(value["header"]) &&
+    typeof rows === "number" &&
+    Number.isSafeInteger(rows) &&
+    rows >= 1
+  ) {
+    view.headerRows = rows;
+  }
   if (Array.isArray(value["menu"])) view.menu = parseMenu(value["menu"] as unknown[]);
   if (Array.isArray(value["badge"])) {
     const badge = parseBadge(value["badge"] as unknown[]);
@@ -500,4 +511,9 @@ export function windowTabs(view: View): { labels: string[]; bodies: ViewNode[][]
 export function applyWidth(element: HTMLElement, width: number | undefined): void {
   if (width === undefined) element.style.removeProperty("width");
   else element.style.setProperty("width", `${width}ch`);
+}
+
+/** Set the header band's row count as a custom property through CSSOM, which a strict `style-src` allows. */
+export function applyHeaderRows(element: HTMLElement, rows: number): void {
+  element.style.setProperty("--view-header-rows", String(rows));
 }

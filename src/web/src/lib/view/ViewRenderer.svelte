@@ -7,7 +7,7 @@
   import { spanClass } from "../terminal/spans";
   import type { WindowTabs } from "../windows/tabs";
   import { callLink } from "./links";
-  import { windowTabs, type View, type ViewLink } from "./model";
+  import { applyHeaderRows, windowTabs, type View, type ViewLink } from "./model";
   import ViewLines from "./ViewLines.svelte";
   import ViewNodes from "./ViewNodes.svelte";
 
@@ -97,19 +97,35 @@
   </div>
 {/snippet}
 
+{#snippet header()}
+  {#if view.headerRows !== undefined}
+    {@const rows = view.headerRows}
+    <div
+      class="headerband"
+      {@attach (element) => {
+        applyHeaderRows(element, rows);
+      }}
+    >
+      <ViewLines lines={view.header} {onlink} />
+    </div>
+  {:else}
+    <ViewLines lines={view.header} {onlink} />
+  {/if}
+{/snippet}
+
 {#snippet body()}
   <ViewNodes nodes={shown} {onlink} />
 {/snippet}
 
 {#if view.center === true}
   <div class="center" use:middle>
-    <ViewLines lines={view.header} {onlink} />
+    {@render header()}
     <div class="fill"><div class="block">{@render body()}</div></div>
     <ViewLines lines={view.footer} {onlink} />
     {@render statusLine()}
   </div>
 {:else}
-  <ViewLines lines={view.header} {onlink} />
+  {@render header()}
   {@render body()}
   <ViewLines lines={view.footer} {onlink} />
   {@render statusLine()}
@@ -133,6 +149,25 @@
   }
   .block {
     margin: auto;
+  }
+  /* A header of exactly --view-header-rows rows: the box never grows or shrinks with its text, and
+     wrapped text is clamped to the rows. contain keeps long header text from widening an auto-sized
+     window; flex none keeps the height in centre mode. */
+  .headerband {
+    box-sizing: border-box;
+    flex: none;
+    contain: inline-size;
+    overflow: hidden;
+    line-height: 1.3;
+    height: calc(var(--view-header-rows) * 1.3em);
+    background: color-mix(in srgb, var(--window-text, #e5e5e5) 8%, var(--window-bg, #1a1a1a));
+  }
+  .headerband :global(.line) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--view-header-rows);
+    line-clamp: var(--view-header-rows);
+    overflow: hidden;
   }
   .statuswrap {
     position: relative;

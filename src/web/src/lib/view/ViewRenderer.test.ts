@@ -595,6 +595,47 @@ describe("center", () => {
   });
 });
 
+describe("header rows", () => {
+  const head = (...texts: string[]): unknown[] => texts.map((t) => ({ spans: [span(t)] }));
+  const band = (): HTMLElement | null => target.querySelector<HTMLElement>(".headerband");
+
+  it.each([
+    ["short", ["Room"], 1],
+    ["long", ["A very long room name, ".repeat(20)], 1],
+  ])("wraps a %s header in a band with the row count", (_name, texts, lines) => {
+    show(view([text("body")], { header: head(...texts), header_rows: 2 }));
+    expect(band()?.style.getPropertyValue("--view-header-rows")).toBe("2");
+    expect(band()?.querySelectorAll(".line").length).toBe(lines);
+  });
+
+  it("shows an empty band with no lines", () => {
+    show(view([text("body")], { header: [], header_rows: 3 }));
+    expect(band()?.style.getPropertyValue("--view-header-rows")).toBe("3");
+    expect(band()?.querySelectorAll(".line").length).toBe(0);
+  });
+
+  it("keeps the span classes in the band", () => {
+    show(
+      view([text("body")], {
+        header: [{ spans: [span("Hot", { fg: 9, bold: true })] }],
+        header_rows: 1,
+      }),
+    );
+    expect(band()?.querySelector(".fg-9.bold")?.textContent).toBe("Hot");
+  });
+
+  it("puts the band first in centre mode too", () => {
+    show(view([text("body")], { header: head("Room"), header_rows: 2, center: true }));
+    expect(target.querySelector(".center > .headerband")).not.toBeNull();
+  });
+
+  it("draws no band without the field", () => {
+    show(view([text("body")], { header: head("Room") }));
+    expect(band()).toBeNull();
+    expect(target.textContent).toContain("Room");
+  });
+});
+
 describe("link tooltips", () => {
   const hinted = (extra: Record<string, unknown>): Record<string, unknown> => ({
     type: "text",

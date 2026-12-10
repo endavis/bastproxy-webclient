@@ -427,6 +427,13 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   row, rows, a footer, column alignment and `width` in characters) nodes, and `tabs`, is rendered; the
   view's `header` and `footer` lines sit above and below the body, outside the tab panels. Text is only
   interpolated, never `{@html}`, also in tab labels and column headers.
+  - **Header rows.** A view root with `"header_rows": N` (a whole number of 1 or more with a
+    `header`, core #1038; anything else is dropped silently) draws the header as a `.headerband`
+    exactly N rows tall (`calc(var(--view-header-rows) * 1.3em)`), shown even when the header is
+    empty, with wrapped text clamped to the rows. `ViewRenderer` sets `--view-header-rows` through
+    an `{@attach}` (CSSOM, so a strict `style-src` allows it). The band's background mixes 8 percent of
+    the window text colour into the window background, so it differs from the body in a dark and a
+    light window; `contain: inline-size` keeps long header text from widening an auto-sized window.
   - **Centre.** A view root with `"center": true` (core #945; any other value is ignored) is drawn
     as one block centred horizontally and vertically in the window's content area: `ViewRenderer`
     wraps the header, body, footer and status line in a `.center` box (`min-width` and `min-height`
@@ -734,7 +741,7 @@ Tests: `layouts.test.ts`, `menu.test.ts`, `LayoutDialog.test.ts`, the `request` 
 `e2e/layouts.spec.ts` drives a mocked proxy (`layoutProxy` in `e2e/socket.ts`, which stores layouts
 the way the plugin does): save then load, loading closes other windows, rename, default and delete, an
 error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, a saved layout restoring a window's colours and transparency, and a layout's global appearance recolouring windows and a layout without one clearing it.
-`e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
+`e2e/header-rows.spec.ts` drives a mocked view with `header_rows` and checks the band's height, clipping, colours and width. `e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
 
 ## Plugin menu
 
@@ -971,6 +978,8 @@ The specs log in through the real login form (`e2e-integration/proxy.ts`) and co
 - `view-menu.spec.ts`: the window menu of a view from the fixture plugin
   (`e2e-integration/proxy-plugins/bpwce2e`, which the task copies into the profile's `plugins/`; its files are stored as `*.py.tmpl` so no tracked `.py` file sits under `src/web`, where bandit does not look, and the copy drops the suffix)
   has a checked item, an item that runs a command, a display-only checked item and a badge;
+- `header-rows.spec.ts`: the "Cookbook header" window, cycled with `#bp.test.cookbook.header
+  empty|short|long`, keeps its header band the same height and clips long text;
 - `plugins.spec.ts`: Plugins > the cookbook plugin opens a window whose `greeting` setting changes
   and is restored to its default, and whose Commands and Help tabs show; it skips when the proxy lacks
   `web.plugins.state`;
