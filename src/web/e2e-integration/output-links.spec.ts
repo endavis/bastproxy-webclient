@@ -89,3 +89,20 @@ test("a click on a link keeps the caret in the input so typing continues", async
   await expect(input).toHaveValue("abcd");
   expect(problems).toEqual([]);
 });
+
+test("Escape in the input clears a link's result and keeps the typed text", async ({ page }) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await runCommand(page, "#bp.test.cookbook.links");
+  const result = page.getByRole("status", { name: "Link result" });
+  await page.getByRole("log").getByRole("button", { name: "Ann" }).first().click();
+  await expect(result).toContainText("Hello, Ann!");
+  const input = page.getByLabel("Command");
+  await input.focus();
+  await page.keyboard.type("abc");
+  await page.keyboard.press("Escape");
+  await expect(result).toHaveCount(0);
+  await expect(input).toHaveValue("abc");
+  await expect(input).toBeFocused();
+  expect(problems).toEqual([]);
+});

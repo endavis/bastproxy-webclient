@@ -41,12 +41,18 @@ export function takesKeys(target: EventTarget | null): boolean {
   );
 }
 
+/** True when the target is the input line. */
+export function isInputLine(target: EventTarget | null): boolean {
+  return registered !== null && target === registered;
+}
+
 /** True when the target is inside a region that keeps its own focus (the menu bar, a dialog). */
 export function ownsFocus(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-owns-focus]") !== null;
 }
 
-function overlayOpen(): boolean {
+/** True when a dialog or a menu is open. */
+export function overlayOpen(): boolean {
   return document.querySelector('dialog[open], [role="menu"]') !== null;
 }
 
