@@ -6,7 +6,7 @@
   import { parseLink, type ViewLink } from "../view/model";
   import { onInputSent } from "./activity";
   import { applyFont } from "../windows/font";
-  import { focusInput } from "./focus";
+  import { focusInput, isInputLine, overlayOpen } from "./focus";
   import { gridSize, type GridSize } from "./size";
   import { spanClass } from "./spans";
 
@@ -46,6 +46,15 @@
       lastLine = latest;
     });
   });
+
+  // Escape in the input line clears the result. A press another component already handled
+  // (a menu, a dialog, the copy box, a window: each calls preventDefault or stops it) is not ours.
+  function onwindowkeydown(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || event.defaultPrevented || status.length === 0) return;
+    if (!isInputLine(event.target) || overlayOpen()) return;
+    event.preventDefault();
+    status = [];
+  }
 
   async function run(link: ViewLink): Promise<void> {
     status = await callLink(call, link);
@@ -172,7 +181,7 @@
   });
 </script>
 
-<svelte:window onresize={measure} />
+<svelte:window onresize={measure} onkeydown={onwindowkeydown} />
 
 <div class="wrap">
   <!-- A scrollable region must be reachable by keyboard so it can be scrolled without a mouse. -->

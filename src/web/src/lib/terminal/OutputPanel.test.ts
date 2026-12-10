@@ -578,6 +578,90 @@ describe("OutputPanel links", () => {
       expect(target.querySelector('[role="status"]')).toBeNull();
     });
   });
+
+  describe("clearing the result with Escape", () => {
+    let inputApp: ReturnType<typeof mount> | undefined;
+    afterEach(() => {
+      if (inputApp) void unmount(inputApp);
+      inputApp = undefined;
+    });
+
+    const shown = async (): Promise<HTMLInputElement> => {
+      inputApp = mount(InputLine, { target, props: { send: vi.fn() } });
+      const call = vi.fn<Call>().mockResolvedValue(ok);
+      render({ lines: [linked()], call });
+      button()?.click();
+      await vi.waitFor(() => {
+        expect(target.querySelector('[role="status"]')?.textContent).toContain("ran it");
+      });
+      await tick();
+      const input = target.querySelector("input");
+      if (!input) throw new Error("no input");
+      input.value = "look";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      return input;
+    };
+
+    const escape = (from: Element): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      from.dispatchEvent(event);
+      flushSync();
+      return event;
+    };
+
+    it("clears in the input and keeps its text and focus", async () => {
+      const input = await shown();
+      escape(input);
+      expect(target.querySelector('[role="status"]')).toBeNull();
+      expect(input.value).toBe("look");
+      expect(document.activeElement).toBe(input);
+    });
+
+    it("leaves the result when another component already handled the press", async () => {
+      const input = await shown();
+      input.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+      escape(input);
+      expect(target.querySelector('[role="status"]')).not.toBeNull();
+    });
+
+    it("leaves the result when the press is in the copy box or a menu", async () => {
+      await shown();
+      const area = document.createElement("textarea");
+      target.append(area);
+      area.addEventListener("keydown", (event) => event.stopPropagation());
+      escape(area);
+      const menu = document.createElement("ul");
+      menu.setAttribute("role", "menu");
+      target.append(menu);
+      escape(menu);
+      expect(target.querySelector('[role="status"]')).not.toBeNull();
+    });
+
+    it("leaves the result while a menu or a dialog is open", async () => {
+      const input = await shown();
+      const menu = document.createElement("ul");
+      menu.setAttribute("role", "menu");
+      target.append(menu);
+      const event = escape(input);
+      expect(event.defaultPrevented).toBe(false);
+      expect(target.querySelector('[role="status"]')).not.toBeNull();
+      menu.remove();
+    });
+
+    it("does nothing without a result and does not prevent the press", () => {
+      inputApp = mount(InputLine, { target, props: { send: vi.fn() } });
+      render({ lines: [linked()] });
+      const input = target.querySelector("input");
+      if (!input) throw new Error("no input");
+      input.focus();
+      expect(escape(input).defaultPrevented).toBe(false);
+    });
+  });
 });
 
 describe("OutputPanel link tooltips", () => {

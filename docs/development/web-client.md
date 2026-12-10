@@ -345,6 +345,10 @@ below the output, present only once a link has run: the reply lines on success; 
 reply lines, else its message. A view-only session is not disabled, so the proxy's own refusal shows
 there. Without a `call` it says "Links need a connection." Afterwards the focus returns to the input.
 
+Escape pressed in the input line clears the result (`OutputPanel` listens on the window and acts only
+when the target is the input line, no overlay is open and the press is not already `defaultPrevented`);
+the input keeps its text and focus. With no result shown Escape is left alone.
+
 The result clears on the next activity: when the user sends a command (`InputLine` calls
 `noteInputSent()` from `terminal/activity.ts` after a successful send; a refused send does not
 clear it) and when a different last line arrives in the panel (a re-render with the same last line
