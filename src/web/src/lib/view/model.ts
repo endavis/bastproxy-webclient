@@ -4,6 +4,7 @@
 // costs the window the parts that are fine.
 
 import { COUNTDOWN_FORMATS, type CountdownFormat } from "../windows/countdown";
+import type { WindowTab } from "../windows/tabs";
 
 /** The view format version this client renders; schema.test.ts checks it against the schema. */
 export const VIEW_VERSION = 1;
@@ -111,13 +112,18 @@ export interface TableNode {
 
 export interface ViewTab {
   id: string;
+  /** The label's plain text: the spans joined, the label's text for a string label. */
   label: string;
+  /** The label as drawn: one unstyled span for a string label. */
+  spans: ViewSpan[];
   body: ViewNode[];
 }
 
 export interface TabsNode {
   type: "tabs";
   tabs: ViewTab[];
+  /** The id of the tab the view asks to show; only ever the id of a kept tab. */
+  selected?: string;
 }
 
 /** A collapsible section: a one-line summary that is always shown and a body shown when open. */
@@ -390,17 +396,33 @@ function parseTable(value: Fields): TableNode | null {
   return table;
 }
 
+/** The plain text of spans, joined. */
+export function spansText(spans: readonly ViewSpan[]): string {
+  return spans.map((span) => span.text).join("");
+}
+
+/** The label spans of a tab: a non-empty string is one unstyled span, a span list is parsed. */
+function parseTabLabel(value: unknown): ViewSpan[] {
+  if (typeof value === "string") {
+    return value === ""
+      ? []
+      : [{ text: value, fg: null, bg: null, bold: false, italic: false, underline: false }];
+  }
+  return parseSpans(value);
+}
+
 function parseTab(value: unknown): ViewTab | null {
-  if (
-    !isRecord(value) ||
-    typeof value["id"] !== "string" ||
-    typeof value["label"] !== "string" ||
-    value["label"] === ""
-  ) {
+  if (!isRecord(value) || typeof value["id"] !== "string") {
     warn("skipped a tab without an id and a label");
     return null;
   }
-  return { id: value["id"], label: value["label"], body: parseNodes(value["body"]) };
+  const spans = parseTabLabel(value["label"]);
+  const label = spansText(spans);
+  if (label === "") {
+    warn("skipped a tab without an id and a label");
+    return null;
+  }
+  return { id: value["id"], label, spans, body: parseNodes(value["body"]) };
 }
 
 function parseTabs(value: Fields): TabsNode | null {
@@ -411,9 +433,19 @@ function parseTabs(value: Fields): TabsNode | null {
   const tabs: ViewTab[] = [];
   for (const item of value["tabs"] as unknown[]) {
     const tab = parseTab(item);
-    if (tab !== null) tabs.push(tab);
+    if (tab === null) continue;
+    if (tabs.some((kept) => kept.id === tab.id)) {
+      warn(`skipped a tab whose id ${tab.id} is already used`);
+      continue;
+    }
+    tabs.push(tab);
   }
-  return { type: "tabs", tabs };
+  const node: TabsNode = { type: "tabs", tabs };
+  const selected = value["selected"];
+  if (typeof selected === "string" && tabs.some((tab) => tab.id === selected)) {
+    node.selected = selected;
+  }
+  return node;
 }
 
 function parseDetails(value: Fields): DetailsNode | null {
@@ -495,16 +527,27 @@ export function viewSpanClass(span: ViewSpan): string {
 }
 
 /**
- * The window tabs a view asks for: the labels of its tabs when its whole body is one tabs node
- * with at least one tab and no two the same label, else null. Any other tabs node is drawn inside
- * the content, because the window's tab bar is one level deep and holds one set of names.
+ * The window tabs a view asks for: its tabs (id and label) with their bodies, and the id it asks
+ * to show, when its whole body is one tabs node with at least one tab and no two the same label,
+ * else null. Any other tabs node is drawn inside the content, because the window's tab bar is one
+ * level deep and holds one set of names.
  */
-export function windowTabs(view: View): { labels: string[]; bodies: ViewNode[][] } | null {
+export function windowTabs(view: View): {
+  tabs: WindowTab[];
+  labels: string[];
+  bodies: ViewNode[][];
+  selected?: string;
+} | null {
   const [only, ...rest] = view.body;
   if (only?.type !== "tabs" || rest.length > 0 || only.tabs.length === 0) return null;
   const labels = only.tabs.map((tab) => tab.label);
   if (new Set(labels).size !== labels.length) return null;
-  return { labels, bodies: only.tabs.map((tab) => tab.body) };
+  const found = {
+    tabs: only.tabs.map((tab) => ({ id: tab.id, label: tab.label, spans: tab.spans })),
+    labels,
+    bodies: only.tabs.map((tab) => tab.body),
+  };
+  return only.selected === undefined ? found : { ...found, selected: only.selected };
 }
 
 /** Set a column's width in characters through CSSOM, which a strict `style-src` allows. */

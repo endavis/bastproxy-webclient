@@ -30,7 +30,8 @@
     type Viewport,
   } from "./geometry";
   import { windowMenu } from "./menu";
-  import { pickActive, type WindowTabs } from "./tabs";
+  import ViewSpans from "../view/ViewSpans.svelte";
+  import { pickTab, sameTabs, savedTab, type WindowTab, type WindowTabs } from "./tabs";
 
   let {
     title,
@@ -125,16 +126,24 @@
 
   // The saved tab follows the prop, and a click sets it at once, before the owner passes it back.
   let saved: string | null = $derived(activeTab);
-  let names: readonly string[] = $state.raw([]);
-  const active = $derived(pickActive(names, saved));
-  const tabbed = $derived(names.length > 1);
+  let declared: readonly WindowTab[] = $state.raw([]);
+  const names = $derived(declared.map((tab) => tab.id));
+  const active = $derived(pickTab(declared, saved));
+  const tabbed = $derived(declared.length > 1);
   const tabs: WindowTabs = {
     get active() {
       return active;
     },
     declare(next) {
-      if (next.length === names.length && next.every((entry, at) => entry === names[at])) return;
-      names = [...next];
+      if (sameTabs(next, declared)) return;
+      declared = [...next];
+    },
+    follow(wanted, first) {
+      if (!declared.some((tab) => tab.id === wanted)) return;
+      // On first sight a saved choice that names a declared tab stands.
+      if (first && savedTab(declared, saved) !== null) return;
+      if (active === wanted && saved === wanted) return;
+      choose(wanted);
     },
   };
 
@@ -592,20 +601,26 @@
   </div>
   {#if tabbed}
     <div class="tabs" role="tablist" aria-label="{title} tabs">
-      {#each names as tab (tab)}
+      {#each declared as tab (tab.id)}
         <button
           type="button"
           role="tab"
-          id={tabId(tab)}
-          aria-selected={tab === active}
+          id={tabId(tab.id)}
+          aria-selected={tab.id === active}
           aria-controls={panelId}
-          tabindex={tab === active ? 0 : -1}
+          tabindex={tab.id === active ? 0 : -1}
           onclick={(event) => {
-            void onTabClick(event, tab);
+            void onTabClick(event, tab.id);
           }}
           onkeydown={ontabkeydown}
         >
-          {tab}
+          <ViewSpans
+            spans={tab.spans ?? [
+              { text: tab.label, fg: null, bg: null, bold: false, italic: false, underline: false },
+            ]}
+            onlink={() => undefined}
+            plain
+          />
         </button>
       {/each}
     </div>

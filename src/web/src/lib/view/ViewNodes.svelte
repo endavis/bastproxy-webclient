@@ -16,7 +16,7 @@
   {:else if node.type === "table"}
     <ViewTable table={node} {onlink} />
   {:else if node.type === "tabs"}
-    <ViewTabs tabs={node.tabs}>
+    <ViewTabs tabs={node.tabs} selected={node.selected} {onlink}>
       {#snippet panel(tab)}
         <Self nodes={tab.body} {onlink} />
       {/snippet}

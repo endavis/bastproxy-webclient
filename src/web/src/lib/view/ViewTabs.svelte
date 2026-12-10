@@ -1,13 +1,34 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
 
-  import type { ViewTab } from "./model";
+  import type { ViewLink, ViewTab } from "./model";
+  import ViewSpans from "./ViewSpans.svelte";
 
-  let { tabs, panel }: { tabs: readonly ViewTab[]; panel: Snippet<[ViewTab]> } = $props();
+  let {
+    tabs,
+    selected,
+    onlink,
+    panel,
+  }: {
+    tabs: readonly ViewTab[];
+    /** The id of the tab the view asks to show; followed when it changes. */
+    selected?: string | undefined;
+    onlink: (link: ViewLink) => void;
+    panel: Snippet<[ViewTab]>;
+  } = $props();
 
-  // The choice lives here and is not saved: only the window's own tab bar is.
-  let chosen = $state(0);
-  const at = $derived(chosen < tabs.length ? chosen : 0);
+  // The choice is a tab id and lives here, unsaved: only the window's own tab bar is. A change of
+  // `selected` replaces it; a re-render with the same `selected` leaves a click standing.
+  let chosen: string | undefined = $state();
+  let seen: string | undefined;
+  $effect.pre(() => {
+    if (selected === seen) return;
+    seen = selected;
+    if (selected !== undefined) chosen = selected;
+  });
+  const wanted = $derived(chosen ?? selected);
+  const found = $derived(tabs.findIndex((tab) => tab.id === wanted));
+  const at = $derived(found === -1 ? 0 : found);
   const current = $derived(tabs[at]);
 
   const id = $props.id();
@@ -33,7 +54,7 @@
         return;
     }
     event.preventDefault();
-    chosen = next;
+    chosen = tabs[next]?.id;
     void tick().then(() => {
       document.getElementById(tabId(next))?.focus();
     });
@@ -51,11 +72,11 @@
         aria-controls={panelId}
         tabindex={index === at ? 0 : -1}
         onclick={() => {
-          chosen = index;
+          chosen = tab.id;
         }}
         {onkeydown}
       >
-        {tab.label}
+        <ViewSpans spans={tab.spans} {onlink} plain />
       </button>
     {/each}
   </div>

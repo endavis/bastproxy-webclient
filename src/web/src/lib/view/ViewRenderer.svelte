@@ -24,16 +24,32 @@
 
   // A view that is one tabs node drives the window's tab bar; any other tabs are drawn inside.
   const split = $derived(windowTabs(view));
-  const shown = $derived(
-    split === null
-      ? view.body
-      : (split.bodies[Math.max(0, split.labels.indexOf(tabs.active ?? ""))] ?? []),
-  );
+  const shown = $derived.by(() => {
+    if (split === null) return view.body;
+    const ids = split.tabs.map((tab) => tab.id);
+    const at = Math.max(0, ids.indexOf(tabs.active ?? ""));
+    return split.bodies[at] ?? [];
+  });
 
   $effect(() => {
-    const labels = split?.labels ?? [];
+    const declared = split?.tabs ?? [];
     untrack(() => {
-      tabs.declare(labels);
+      tabs.declare(declared);
+    });
+  });
+
+  // The tab the view asks to show is followed when it changes, not on every render: a click on
+  // another tab stands until the view asks for a different one. The first sight of one yields to
+  // a saved choice.
+  let seenSelected: string | undefined;
+  $effect(() => {
+    const wanted = split?.selected;
+    const first = seenSelected === undefined;
+    if (wanted === seenSelected) return;
+    seenSelected = wanted;
+    if (wanted === undefined) return;
+    untrack(() => {
+      tabs.follow(wanted, first);
     });
   });
 

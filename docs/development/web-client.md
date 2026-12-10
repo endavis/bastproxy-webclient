@@ -248,7 +248,7 @@ over the copy, update `commit` and `sha256` in the source file, then update `typ
 pass.
 
 The view format (core ADR-0028) is vendored the same way: `view-v1.schema.json` and the example views
-`views/{text,table,tabs,header-footer,full,countdown,menu,badge,details,copy}.json`, each with a `*.source.json` holding the core
+`views/{text,table,tabs,tabs-selected,header-footer,full,countdown,menu,badge,details,copy}.json`, each with a `*.source.json` holding the core
 repository, path, full commit and sha256. `.prettierignore` skips the schema and the examples but not
 the `.source.json` files. `schema.test.ts` checks each file's sha256 and, with `BASTPROXY_CORE_DIR`
 set, its bytes against core. It also checks the renderer's constants in `view/model.ts`
@@ -395,7 +395,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `menu.ts`                 | `windowMenu(input)`: a window's whole menu as items, the plugin's items first and then the Layer, Auto and Appearance groups; `WindowShell` builds its menu with it                                                                                                                                                                                                                                                                                     |
 | `font.ts`                 | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont`                                                                                                                                                                                                                                                                                    |
 | `autosize.ts`             | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size                                                                                                                                                                                                                                             |
-| `tabs.ts`                 | `WindowTabs` (the content's side of the tab contract) and `pickActive`                                                                                                                                                                                                                                                                                                                                                                                  |
+| `tabs.ts`                 | `WindowTabs` (the content's side of the tab contract: `declare` and `follow`), `WindowTab` (`id`, `label`, `spans`), `pickActive`, `savedTab`, `pickTab` and `sameTabs`                                                                                                                                                                                                                                                                                                                                                                                  |
 | `WindowShell.svelte`      | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar, the hidden colour input and the CSSOM geometry, font and colours. Content goes in its `children` snippet, which receives a `WindowTabs`                                                                                                                                                                                   |
 | `testing/`                | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests                                                                                                                                                                                                                                                                         |
 | `DataView.svelte`         | The recursive renderer                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -407,7 +407,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 
 | File (`src/lib/view/`)                 | Holds                                                                                                                                                                                                                                                                                                                                      |
 | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model.ts`                             | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`, `MAX_COPY_TEXT`, and `DetailsNode`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `windowTabs` and `applyWidth` |
+| `model.ts`                             | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`, `MAX_COPY_TEXT`, and `DetailsNode`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `spansText`, `windowTabs` and `applyWidth` |
 | `contrast.ts`                          | Pure WCAG helpers (`luminance`, `contrastRatio`, `pickText`) and `badgeChip(fg, bg)`, the fill and text colour of a badge chip                                                                                                                                                                                                             |
 | `ViewRenderer.svelte`                  | Header, body and footer, the window tab declaration and the link status line; `runLink(link)` runs a link's call the way a click does, for the window menu's items                                                                                                                                                                         |
 | `ViewNodes.svelte`                     | The recursive dispatcher over `text`, `table`, `tabs` and `details` nodes (a `details` is a native `<details>` with `data-owns-focus`)                                                                                                                                                                                                     |
@@ -415,7 +415,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
 | `ViewCopy.svelte`, `copy.ts`           | A copy span's button, its "Copied" live confirmation and the selected-text fallback box; `writeClipboard(text)`, which reports whether the Clipboard API wrote it                                                                                                                                                                          |
 | `ViewCountdown.svelte`                 | A span's countdown: the time left, ticking from the shared `clock`, then the span's text                                                                                                                                                                                                                                                   |
 | `ViewTable.svelte`                     | A table: column headers, optional header row, rows, footer, alignment and widths                                                                                                                                                                                                                                                           |
-| `ViewTabs.svelte`                      | An in-content tab strip (`role="tablist"`; Left, Right, Home, End)                                                                                                                                                                                                                                                                         |
+| `ViewTabs.svelte`                      | An in-content tab strip (`role="tablist"`; Left, Right, Home, End), keyed by tab id, following `selected` when it changes, with span labels                                                                                                                                                                                                                                                                         |
 | `testing/`                             | `ViewShell.svelte`, a `WindowShell` around a `ViewRenderer` for the tests                                                                                                                                                                                                                                                                  |
 
 - **Views.** A topic whose value is an object with `type: "view"` and `v: 1` (`isView`) is rendered
@@ -442,11 +442,19 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
     grows the box and scrolls from its start edge; it is scrolled to its middle once when it first
     appears, and later updates do not move the scroll. Auto-size measures the block as usual. A view
     without the flag renders as before.
-  - **Tabs.** When the whole body is exactly one `tabs` node with unique labels, the labels go to the
-    window's tab bar through `tabs.declare`, so the choice is saved as `activeTab`; the declaration is
-    cleared when the view goes away. Every other `tabs` node (nested, next to other nodes, repeated
-    labels) gets its own in-content strip (`ViewTabs.svelte`), because the window bar is one level
-    deep and flattening would lose "one shown at a time". Those choices are not saved.
+  - **Tabs.** Tabs are keyed by `id` (core #1043); the label is display text only. A label is a string
+    (one unstyled span) or a list of spans, kept as `spans` with the joined text in `label`; a tab
+    whose label has no text, or whose `id` repeats an earlier one, is skipped with a warning. When
+    the whole body is exactly one `tabs` node with unique labels, the tabs go to the window's tab bar
+    through `tabs.declare`, so the choice is saved as `activeTab` (an id; a choice saved before ids
+    existed holds the label text, which still matches); the declaration is cleared when the view goes
+    away. Every other `tabs` node (nested, next to other nodes, repeated labels) gets its own
+    in-content strip (`ViewTabs.svelte`), because the window bar is one level deep and flattening
+    would lose "one shown at a time". Those choices are not saved. A label that changes keeps the
+    selected tab. The node's optional `selected` (the id of one of its tabs, else dropped) is
+    followed when its value changes, not on every render, so a click stands until the view asks for
+    another tab. On first sight a saved choice that names a declared tab wins. In the window's tab
+    bar a followed switch is saved through `ontab`. Both strips draw the label with its colours.
   - **Details.** A `details` node (core #1020) is a native `<details>` and `<summary>`, collapsed unless
     `open` is exactly `true`; `open` is the initial state only, so the user's toggling is the client's own.
     Enter and Space toggle it and `data-owns-focus` keeps the keys off the command line (the same as a
@@ -660,13 +668,15 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   wrapper (fixed, `z-index: 5`, `pointer-events: none`, rendered only while a window is open), so
   any number of layers stays above the output panel and below the menu bar popups and the dialog;
   each `.window` gets its layer as an inline `z-index`, set through the CSSOM.
-- **Tabs.** Content calls `tabs.declare([...names])` on the `WindowTabs` its snippet receives, from an
-  `$effect` whenever its list changes, and renders the section for `tabs.active` (the contract is
+- **Tabs.** Content calls `tabs.declare([{id, label, spans?}])` on the `WindowTabs` its snippet receives, from an
+  `$effect` whenever its list changes, and renders the section whose id is `tabs.active` (the contract is
   documented in `tabs.ts`). The shell shows a tab bar (`role="tablist"`, buttons with `role="tab"`
   and `aria-selected`, one tab stop with Left, Right, Home and End moving between them) under the title
   bar only when more than one name is declared, and then gives the body `role="tabpanel"` labelled by
-  the active tab. A click or key calls `ontab(name)`; the choice is saved as `activeTab`, and a saved
-  name that is no longer declared falls back to the first tab (`pickActive`). A press on the tab bar
+  the active tab. A click or key calls `ontab(id)`; the choice is saved as `activeTab`, and a saved
+  choice that names no declared tab (by id, or by label for one saved before ids) falls back to the
+  first tab (`pickTab`). `tabs.follow(id, first)` switches and saves as a click does; an undeclared
+  id is ignored, and with `first` a saved choice that names a declared tab stands. A press on the tab bar
   does not start a drag. A view that is one `tabs` node declares its labels (see Views).
 - **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded`, `autoWidth`, `activeTab`,
   `fontFamily`, `fontSize`, `layer`, `colors` and `transparency` once set; `autoWidth` (the name is kept so saved windows keep the setting) is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional

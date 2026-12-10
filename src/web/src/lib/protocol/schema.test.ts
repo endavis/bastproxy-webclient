@@ -167,6 +167,7 @@ const VIEW_FILES = [
   "views/text",
   "views/table",
   "views/tabs",
+  "views/tabs-selected",
   "views/header-footer",
   "views/full",
   "views/countdown",
@@ -270,6 +271,16 @@ describe("the view renderer", () => {
   it("allows as many menu items as the client keeps", () => {
     const props = viewSchema["properties"] as Record<string, Json>;
     expect(props["menu"]?.["maxItems"]).toBe(MAX_MENU_ITEMS);
+  });
+
+  it("types a tab label as text or a list of spans, and a tabs node's selected as a string", () => {
+    const label = (viewDef("tab")["properties"] as Record<string, Json>)["label"] as Json;
+    const kinds = (label["oneOf"] as Json[]).map((item) => item["type"]);
+    expect(kinds).toEqual(["string", "array"]);
+    const items = (label["oneOf"] as Json[])[1]?.["items"] as Json;
+    expect(items["$ref"]).toBe("#/$defs/vspan");
+    const props = viewDef("tabs")["properties"] as Record<string, Json>;
+    expect(props["selected"]?.["type"]).toBe("string");
   });
 
   it("allows as much copy text as the client keeps", () => {
