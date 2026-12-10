@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796919260975,
+  "lastUpdate": 1796936625008,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4130,6 +4130,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.8795565583875935e-7",
             "extra": "mean: 2.188737418852931 usec\nrounds: 47150"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ac4ff963c7b572c6ac103c9e58d1e48571c223ef",
+          "message": "feat: key view tabs by id, follow a view's selected tab and colour tab labels (merges PR #152, addresses #151)\n\nRender the tab fields core added in endavis/bastproxy#1043.\n\n- Tabs are keyed by their id: the window tab bar, the in-content strip and\n  the saved choice use the id, so a label that changes with status keeps\n  its selection. A saved choice that is an old label still resolves by\n  label, so no stored data is rewritten.\n- A tabs node's selected is applied only when it changes, so the user's\n  clicks stand in between. A selected naming a missing tab is ignored.\n- A tab label given as spans is drawn with its colours; the joined text is\n  used as plain text.\n- Re-vendor view-v1.schema.json and the tabs-selected example from core\n  cabed9c7.\n- Add unit tests and an e2e-integration spec run against a live proxy.\n\nThe one existing assertion that changed is in ViewRenderer.test.ts: ontab\nnow receives the tab id, not its label.\n\nAddresses #151\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-10T21:03:09Z",
+          "tree_id": "6a32539ac8aef22e835928e25c76d9ccaf9cacd4",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/ac4ff963c7b572c6ac103c9e58d1e48571c223ef"
+        },
+        "date": 1796936624590,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10175303.479460973,
+            "unit": "iter/sec",
+            "range": "stddev: 9.32218170385702e-9",
+            "extra": "mean: 98.27716706617325 nsec\nrounds: 101792"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10346389.112007253,
+            "unit": "iter/sec",
+            "range": "stddev: 9.473239827579347e-9",
+            "extra": "mean: 96.65207727780837 nsec\nrounds: 104998"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8320660.70971604,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4192242845638122e-8",
+            "extra": "mean: 120.18276371157634 nsec\nrounds: 84126"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2903790.07473944,
+            "unit": "iter/sec",
+            "range": "stddev: 4.667436954280254e-8",
+            "extra": "mean: 344.37751154918834 nsec\nrounds: 192013"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 626198.9105296677,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3008271177933932e-7",
+            "extra": "mean: 1.596936665306802 usec\nrounds: 65907"
           }
         ]
       }
