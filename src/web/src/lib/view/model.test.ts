@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BADGE_SPAN_KEYS,
   MAX_MENU_ITEMS,
+  applyHeaderRows,
   applyWidth,
   badgeText,
   isView,
@@ -773,5 +774,52 @@ describe("parseView copy", () => {
     const copies = (node as TextNode).lines.flatMap((line) => line.spans.map((s) => s.copy));
     expect(copies).toEqual([undefined, "localhost:9999", "host = localhost\nport = 9999"]);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseView header_rows", () => {
+  const base = (extra: Record<string, unknown>): unknown => ({
+    v: 1,
+    type: "view",
+    body: [],
+    ...extra,
+  });
+  const line = { spans: [{ text: "Room", fg: null, bg: null, bold: false }] };
+
+  it("keeps a whole number of 1 or more with a header", () => {
+    expect(parseView(base({ header: [line], header_rows: 2 }))?.headerRows).toBe(2);
+  });
+
+  it("keeps it for an empty header", () => {
+    expect(parseView(base({ header: [], header_rows: 3 }))?.headerRows).toBe(3);
+  });
+
+  it("drops it without a header", () => {
+    expect(parseView(base({ header_rows: 2 }))?.headerRows).toBeUndefined();
+  });
+
+  it.each([0, -1, 1.5, "2", true, null, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 60])(
+    "drops %s silently",
+    (rows) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const view = parseView(base({ header: [line], header_rows: rows }));
+      expect(view).not.toBeNull();
+      expect(view?.headerRows).toBeUndefined();
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    },
+  );
+
+  it("has no headerRows key without the field", () => {
+    expect(parseView(base({ header: [line] }))).not.toHaveProperty("headerRows");
+  });
+});
+
+describe("applyHeaderRows", () => {
+  it("sets the custom property through CSSOM", () => {
+    const div = document.createElement("div");
+    applyHeaderRows(div, 3);
+    expect(div.style.getPropertyValue("--view-header-rows")).toBe("3");
+    expect(div.getAttribute("style")).toBe("--view-header-rows: 3;");
   });
 });
