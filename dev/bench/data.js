@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796768380708,
+  "lastUpdate": 1796915670558,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4012,6 +4012,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.8432063112118144e-7",
             "extra": "mean: 1.3249655370391817 usec\nrounds: 82210"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9b420cc7767d711a3ba1d8a248a25aa8643ed678",
+          "message": "feat: close the link result box on Escape (merges PR #148, addresses #147)\n\nEscape pressed in the input line now clears the \"Link result\" box when\none is shown. The input keeps its text and focus. A press that a menu,\ndialog, copy box or data window already handled (defaultPrevented, or an\noverlay open) is left to it, and Escape with no result shown is\nuntouched. Adds unit tests, an integration spec and a docs paragraph.\n\nAddresses #147\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-10T15:13:47Z",
+          "tree_id": "9b33a6f44ceecf6706acc2a03061d6663175ce3b",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/9b420cc7767d711a3ba1d8a248a25aa8643ed678"
+        },
+        "date": 1796915670119,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10233672.575032912,
+            "unit": "iter/sec",
+            "range": "stddev: 9.583246343937005e-9",
+            "extra": "mean: 97.71663033657141 nsec\nrounds: 102945"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10508725.746490613,
+            "unit": "iter/sec",
+            "range": "stddev: 9.69976743808925e-9",
+            "extra": "mean: 95.15901586202779 nsec\nrounds: 105219"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8210661.54136025,
+            "unit": "iter/sec",
+            "range": "stddev: 2.876720203552016e-8",
+            "extra": "mean: 121.79286589303636 nsec\nrounds: 86528"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2868503.944954702,
+            "unit": "iter/sec",
+            "range": "stddev: 9.135969809410624e-8",
+            "extra": "mean: 348.61377888598 nsec\nrounds: 190840"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 587010.4779036904,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7932022270213672e-7",
+            "extra": "mean: 1.7035471045954105 usec\nrounds: 61943"
           }
         ]
       }
