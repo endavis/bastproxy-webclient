@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797003110615,
+  "lastUpdate": 1797012275331,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4248,6 +4248,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.8457453669967532e-7",
             "extra": "mean: 2.1230025081245265 usec\nrounds: 49240"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2114731db75792d0cb5a6db204bfc543be0a5399",
+          "message": "feat: pop any window out into its own browser tab or window (merges PR #159, addresses #158)\n\n* feat: pop any window out into its own browser tab or window\n\nEvery window's menu gets Pop out (Layer group). The window opens alone\nin a new tab at ?window=<topic> (or ?plugin=<id>), on the same login\nsession and its own socket, and fills the page. The main page hides it\nand marks it \"(popped out)\" in the Window (or Plugins) menu; that entry\nbrings it back.\n\nThe two pages talk over a BroadcastChannel. The main page pings and the\npopped page answers, so a crashed or closed tab is detected by timeout\n(a background tab's timers are throttled, so a heartbeat from it would\nlook like a crash). The main page owns every localStorage write; the\npopped page sends validated patches. The saved layout records poppedOut,\nand a reload keeps the window hidden only while its page answers. No\nproxy change is needed.\n\nAddresses #158\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* test: wait for the socket to open before the integration specs type a command\n\nThe integration login helper returned as soon as the command input was\nvisible, which is before the socket opens. A command typed in that gap\nis refused with \"Not sent: the connection is not open\", so the logout\nin session.spec.ts never ran and its login dialog never showed. The\nspecs that ran before it left that race rarely lost; with popout.spec.ts\nahead of it, it lost in CI twice and in about half the local runs.\n\nlogin() now also waits for the \"Connected\" status. No spec assertion\nchanges.\n\nAddresses #158\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T18:03:59Z",
+          "tree_id": "ba3f519fd83175ae0a65d9ac5013468576ace001",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/2114731db75792d0cb5a6db204bfc543be0a5399"
+        },
+        "date": 1797012274909,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9935658.623395788,
+            "unit": "iter/sec",
+            "range": "stddev: 9.939789252318577e-9",
+            "extra": "mean: 100.64758038740086 nsec\nrounds: 102628"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10244609.031358765,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5614675592750437e-8",
+            "extra": "mean: 97.61231462703928 nsec\nrounds: 103157"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8252390.91209369,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2063521778274832e-8",
+            "extra": "mean: 121.17700320455286 nsec\nrounds: 85201"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3009455.3519447264,
+            "unit": "iter/sec",
+            "range": "stddev: 4.402713867253456e-8",
+            "extra": "mean: 332.2860395166835 nsec\nrounds: 193874"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 628571.6205342724,
+            "unit": "iter/sec",
+            "range": "stddev: 1.343688642703279e-7",
+            "extra": "mean: 1.590908605052868 usec\nrounds: 61185"
           }
         ]
       }
