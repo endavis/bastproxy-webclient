@@ -10,6 +10,10 @@
   import { proxyLinks } from "./lib/menu/proxyLinks";
   import { tick, untrack } from "svelte";
 
+  import type { PopoutChannel, PopoutMessage, PopoutPatch } from "./lib/popout/channel";
+  import { createLiveness, PING_EVERY_MS, PING_TIMEOUT_MS } from "./lib/popout/liveness";
+  import { popoutUrl, targetKey, type PopoutTarget } from "./lib/popout/target";
+
   import LayoutDialog from "./lib/layouts/LayoutDialog.svelte";
   import {
     deleteLayout,
@@ -58,14 +62,26 @@
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
-  import { browserStorage, hasSavedWindows } from "./lib/windows/storage";
-  import { createWindowStore, type WindowState } from "./lib/windows/windowStore";
+  import { browserStorage, hasSavedWindows, parseWindowRecord } from "./lib/windows/storage";
+  import {
+    createWindowStore,
+    fromRecord,
+    toRecord,
+    type WindowState,
+  } from "./lib/windows/windowStore";
 
   let {
     connection,
     title = "bastproxy web client",
     storage = browserStorage(),
-  }: { connection: Connection; title?: string; storage?: Storage | null } = $props();
+    popout = null,
+  }: {
+    connection: Connection;
+    title?: string;
+    storage?: Storage | null;
+    /** The channel to popped-out pages; without it there is no Pop out item and nothing is hidden. */
+    popout?: PopoutChannel | null;
+  } = $props();
 
   let connState: ConnectionState | undefined = $state();
   let lines: readonly OutputLine[] = $state.raw([]);
@@ -153,13 +169,32 @@
   const topics = $derived((connState?.topics ?? []).filter((topic) => topic !== PLUGINS_TOPIC));
   const topicHints = $derived(connState?.topicHints ?? {});
   const titleOf = (topic: string): string => topicHints[topic]?.title ?? topic;
-  const openTopics = $derived(topics.filter((topic) => windows[topic]?.open === true));
+  // Windows shown in their own tab: hidden here while their page answers. Without a channel
+  // nothing can answer, so nothing is hidden.
+  const poppedTopics = $derived(
+    popout === null
+      ? []
+      : Object.entries(windows)
+          .filter(([, state]) => state.open && state.poppedOut === true)
+          .map(([topic]) => topic),
+  );
+  const openTopics = $derived(
+    topics.filter((topic) => windows[topic]?.open === true && !poppedTopics.includes(topic)),
+  );
   // The menu each open window reports, by topic: what Windows > topic > Options lists.
   let windowMenus = $state.raw<Record<string, readonly MenuItem[]>>({});
   const topicItems: MenuItem[] = $derived(
     topics.length === 0
       ? [{ label: "No topics", select: () => undefined, disabled: true }]
-      : topics.map((topic) => {
+      : topics.map((topic): MenuItem => {
+          if (poppedTopics.includes(topic)) {
+            return {
+              label: `${titleOf(topic)} (popped out)`,
+              select: () => {
+                bringBack({ kind: "topic", id: topic });
+              },
+            };
+          }
           const menu = windows[topic]?.open === true ? windowMenus[topic] : undefined;
           return {
             label: titleOf(topic),
@@ -567,12 +602,21 @@
   }
   let pluginState: PluginState | null = $state.raw(null);
   let pluginWindows: Record<string, PluginWin> = $state({});
+  // Plugins shown in their own tab; kept in memory, like the plugin windows themselves.
+  let poppedPlugins: ReadonlySet<string> = $state.raw(new Set());
   const hasPluginTopic = $derived(connState?.topics.includes(PLUGINS_TOPIC) ?? false);
   const pluginIds = $derived(Object.keys(pluginWindows));
   const pluginItems = $derived(
-    pluginMenuItems(pluginState, (id: string) => {
-      void openPlugin(id);
-    }),
+    pluginMenuItems(
+      pluginState,
+      (id: string) => {
+        void openPlugin(id);
+      },
+      poppedPlugins,
+      (id: string) => {
+        bringBack({ kind: "plugin", id });
+      },
+    ),
   );
 
   const pluginSource = {
@@ -646,7 +690,10 @@
   const watchStops: Record<string, () => void> = {};
   const autoTopics = $derived(
     topics.filter(
-      (topic) => topicHints[topic]?.open_on_change === true && windows[topic]?.autoOpen !== false,
+      (topic) =>
+        topicHints[topic]?.open_on_change === true &&
+        windows[topic]?.autoOpen !== false &&
+        !poppedTopics.includes(topic),
     ),
   );
 
@@ -675,6 +722,173 @@
 
   $effect(() => () => {
     for (const topic of Object.keys(watchStops)) stopWatching(topic);
+  });
+
+  // Pop out. A popped page owns no storage: it reads what the main page saved and sends changes
+  // here as patches. A key is "topic:<topic>" or "plugin:<id>".
+  const liveness = createLiveness(() => Date.now());
+  let knownPopped: ReadonlySet<string> = new Set();
+  const poppedKeys = $derived(
+    new Set([
+      ...poppedTopics.map((id) => targetKey({ kind: "topic", id })),
+      ...[...poppedPlugins].map((id) => targetKey({ kind: "plugin", id })),
+    ]),
+  );
+
+  function keyTarget(key: string): PopoutTarget {
+    const at = key.indexOf(":");
+    const id = key.slice(at + 1);
+    return key.slice(0, at) === "plugin" ? { kind: "plugin", id } : { kind: "topic", id };
+  }
+
+  function sendPing(): void {
+    if (popout === null) return;
+    if (liveness.active()) liveness.pinged();
+    popout.post({ v: 1, type: "ping" });
+  }
+
+  // A window comes back to this page: a topic's flag is cleared and saved, a plugin's window opens.
+  function bringBack(target: PopoutTarget): void {
+    if (target.kind === "topic") {
+      windowStore.patch(target.id, { poppedOut: undefined });
+      windowStore.raise(target.id);
+    } else {
+      poppedPlugins = new Set([...poppedPlugins].filter((id) => id !== target.id));
+      void openPlugin(target.id);
+    }
+  }
+
+  async function popOut(target: PopoutTarget): Promise<void> {
+    if (popout === null) return;
+    const opened = window.open(popoutUrl(window.location, target), "_blank");
+    if (opened === null) {
+      showNotice(
+        "The browser blocked the new tab. Allow pop-ups for this page to pop out windows.",
+        true,
+      );
+      return;
+    }
+    liveness.opened(targetKey(target));
+    if (target.kind === "topic") {
+      windowStore.patch(target.id, { poppedOut: true });
+    } else {
+      poppedPlugins = new Set([...poppedPlugins, target.id]);
+      closePlugin(target.id);
+    }
+    await tick();
+    focusInput();
+  }
+
+  // A popped page announced itself that the main page does not have as popped: show it here
+  // as the popped page's window when this page is not showing it, else tell the page to go.
+  function adopt(target: PopoutTarget): void {
+    if (target.kind === "topic") {
+      windowStore.restore([target.id]);
+      const existing = windows[target.id];
+      // A record saved as popped out is the page that just answered: keep it hidden.
+      if (existing?.open === true && existing.poppedOut === true) {
+        liveness.heard(targetKey(target));
+        return;
+      }
+      if (existing?.open === true) {
+        popout?.post({ v: 1, type: "close", kind: "topic", id: target.id });
+        return;
+      }
+      liveness.heard(targetKey(target));
+      if (existing === undefined) {
+        const rect = defaultRect(openTopics.length, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        });
+        setWindow(target.id, { open: true, rect, poppedOut: true });
+      } else {
+        setWindow(target.id, { ...existing, open: true, poppedOut: true });
+      }
+    } else if (pluginWindows[target.id] !== undefined) {
+      popout?.post({ v: 1, type: "close", kind: "plugin", id: target.id });
+    } else {
+      liveness.heard(targetKey(target));
+      poppedPlugins = new Set([...poppedPlugins, target.id]);
+    }
+  }
+
+  const PATCH_KEYS = ["fontFamily", "fontSize", "colors", "transparency", "activeTab"] as const;
+
+  // Only the look and the tab can change from a popped page, and each value is checked as a saved
+  // record is: a value that does not parse is ignored.
+  function applyPatch(topic: string, patch: PopoutPatch): void {
+    const existing = windows[topic];
+    if (existing === undefined) return;
+    const merged: Record<string, unknown> = { ...toRecord(existing) };
+    for (const key of PATCH_KEYS) {
+      if (!(key in patch)) continue;
+      if (patch[key] === undefined) Reflect.deleteProperty(merged, key);
+      else merged[key] = patch[key];
+    }
+    const parsed = parseWindowRecord(merged);
+    if (parsed === null) return;
+    const checked = fromRecord(parsed);
+    const change: Record<string, unknown> = {};
+    for (const key of PATCH_KEYS) {
+      if (!(key in patch)) continue;
+      if (patch[key] === undefined) change[key] = undefined;
+      else if (checked[key] !== undefined) change[key] = checked[key];
+    }
+    windowStore.patch(topic, change as Partial<WindowState>);
+  }
+
+  function onPopoutMessage(message: PopoutMessage): void {
+    if (message.type === "ping" || message.type === "close") return;
+    const target: PopoutTarget = { kind: message.kind, id: message.id };
+    const key = targetKey(target);
+    if (!poppedKeys.has(key)) {
+      if (message.type === "alive") adopt(target);
+      return;
+    }
+    if (message.type === "patch") {
+      if (target.kind === "topic") applyPatch(target.id, message.patch);
+    } else if (message.type === "alive") liveness.heard(key);
+    else if (message.type === "bye") liveness.bye(key);
+    else bringBack(target);
+  }
+
+  $effect(() => {
+    if (popout === null) return;
+    const stop = popout.listen(onPopoutMessage);
+    // Ask every popped page to answer, so windows popped before a reload are found again.
+    untrack(sendPing);
+    const timer = setInterval(() => {
+      for (const key of liveness.tick()) bringBack(keyTarget(key));
+      sendPing();
+    }, PING_EVERY_MS);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
+  });
+
+  // Track every key that joins the popped set, and tell the page of every key that leaves it
+  // (brought back, lost, or cleared by a layout) to close.
+  $effect(() => {
+    const now = poppedKeys;
+    untrack(() => {
+      if (popout === null) return;
+      let changed = false;
+      for (const key of now) {
+        if (knownPopped.has(key)) continue;
+        changed = true;
+        if (!liveness.has(key)) liveness.opened(key, PING_TIMEOUT_MS);
+      }
+      for (const key of knownPopped) {
+        if (now.has(key)) continue;
+        changed = true;
+        liveness.forget(key);
+        const { kind, id } = keyTarget(key);
+        popout.post({ v: 1, type: "close", kind, id });
+      }
+      knownPopped = now;
+      if (changed) sendPing();
+    });
   });
 
   const helpItems = [
@@ -813,6 +1027,11 @@
             onraise={() => {
               raisePlugin(id);
             }}
+            onpopout={popout === null
+              ? undefined
+              : () => {
+                  void popOut({ kind: "plugin", id });
+                }}
             onclose={() => {
               closePlugin(id);
             }}
@@ -861,6 +1080,11 @@
             onlower={() => {
               lowerWindow(topic);
             }}
+            onpopout={popout === null
+              ? undefined
+              : () => {
+                  void popOut({ kind: "topic", id: topic });
+                }}
             onfont={(change: WindowFont) => {
               setFont(topic, change);
             }}

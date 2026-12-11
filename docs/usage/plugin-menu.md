@@ -101,6 +101,10 @@ or send a command to clear it. A view-only session gets the proxy's refusal for 
 something. The tabs update when the plugin's data changes and go away when it unloads. They have no
 filter field. A proxy that sends no extra tabs shows only Settings, Commands and Help.
 
+## I want a plugin's window on its own screen
+
+Open the window's **M** menu, then **Layer**, then **Pop out**. The plugin's window opens in a new browser tab and leaves the main page; the **Plugins** menu shows the plugin as "(popped out)" until you choose that entry, which brings it back and closes the tab. See [Pop out windows](pop-out-windows.md).
+
 ## When a plugin is unloaded
 
 The window stays open and says "This plugin is not loaded." When the plugin is loaded again, the

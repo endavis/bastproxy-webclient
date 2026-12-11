@@ -1403,3 +1403,37 @@ describe("extra view tabs", () => {
     });
   });
 });
+
+describe("pop out", () => {
+  async function layerEntries(): Promise<string[]> {
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await settle();
+    const group = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find(
+      (node) => node.textContent.trim() === "Layer",
+    );
+    group?.click();
+    await settle();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].map((node) =>
+      node.textContent.trim(),
+    );
+  }
+
+  it("passes onpopout to the shell's Layer group", async () => {
+    const onpopout = vi.fn();
+    await render(snapshot(), { onpopout });
+    expect(await layerEntries()).toEqual(["Layer", "Pop out"]);
+    [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')]
+      .find((node) => node.textContent.trim() === "Pop out")
+      ?.click();
+    await settle();
+    expect(onpopout).toHaveBeenCalledTimes(1);
+  });
+
+  it("fills the page when filled, and its close button returns it", async () => {
+    await render(snapshot(), { filled: true });
+    expect(target.querySelector("section")?.classList.contains("filled")).toBe(true);
+    target.querySelector<HTMLButtonElement>('button[aria-label^="Return "]')?.click();
+    await settle();
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+});

@@ -52,3 +52,16 @@ describe("loginUrl", () => {
     expect(loginUrl({ pathname })).toBe(expected);
   });
 });
+
+describe("loginUrl with a query", () => {
+  it("keeps the directory and the query in next, encoded", () => {
+    expect(loginUrl({ pathname: "/webclient/index.html" }, "window=a%20b&x=1")).toBe(
+      `/login?next=${encodeURIComponent("/webclient/?window=a%20b&x=1")}`,
+    );
+  });
+
+  it("is what it was with no query or an empty one", () => {
+    expect(loginUrl({ pathname: "/webclient/" }, undefined)).toBe("/login?next=/webclient/");
+    expect(loginUrl({ pathname: "/webclient/" }, "")).toBe("/login?next=/webclient/");
+  });
+});

@@ -52,6 +52,9 @@
     onmenu = undefined,
     onraise = undefined,
     onlower = undefined,
+    onpopout = undefined,
+    ontitle = undefined,
+    filled = false,
     ontab = () => undefined,
   }: {
     topic: string;
@@ -76,6 +79,12 @@
     onmenu?: ((items: readonly MenuItem[] | null) => void) | undefined;
     onraise?: (() => void) | undefined;
     onlower?: (() => void) | undefined;
+    /** Called to show the window in its own browser tab; without it there is no Pop out item. */
+    onpopout?: (() => void) | undefined;
+    /** Called with the window's title whenever it changes; a popped-out tab names itself by it. */
+    ontitle?: ((title: string) => void) | undefined;
+    /** Whether the window fills the page, as in a popped-out tab; close then returns it. */
+    filled?: boolean;
     onfont?: ((change: WindowFont) => void) | undefined;
     ontoggleauto?: () => void;
     onshade?: (shaded: boolean) => void;
@@ -114,6 +123,10 @@
 
   $effect(() => {
     if (topicState.status === "removed") onremoved();
+  });
+
+  $effect(() => {
+    ontitle?.(title);
   });
 
   // The view's own menu items, before the built-in groups. A click runs through the renderer, so it
@@ -172,6 +185,8 @@
   {onfont}
   {onraise}
   {onlower}
+  {onpopout}
+  {filled}
   {trailing}
   {badge}
   {onmove}

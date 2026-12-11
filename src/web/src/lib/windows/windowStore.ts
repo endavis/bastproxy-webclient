@@ -17,6 +17,8 @@ export interface WindowState {
   layer?: number;
   colors?: WindowColors;
   transparency?: Transparency;
+  /** Whether the window is shown in its own browser tab; only meaningful while open. */
+  poppedOut?: boolean;
 }
 
 /** The storable form of a window state. */
@@ -33,6 +35,7 @@ export function toRecord(state: WindowState): WindowRecord {
     ...(state.layer === undefined ? {} : { layer: state.layer }),
     ...(state.colors === undefined ? {} : { colors: state.colors }),
     ...(state.transparency === undefined ? {} : { transparency: state.transparency }),
+    ...(state.open && state.poppedOut === true ? { poppedOut: true } : {}),
   };
 }
 
@@ -50,6 +53,7 @@ export function fromRecord(record: WindowRecord): WindowState {
     ...(record.layer === undefined ? {} : { layer: record.layer }),
     ...(record.colors === undefined ? {} : { colors: record.colors }),
     ...(record.transparency === undefined ? {} : { transparency: record.transparency }),
+    ...(record.open && record.poppedOut === true ? { poppedOut: true } : {}),
   };
 }
 

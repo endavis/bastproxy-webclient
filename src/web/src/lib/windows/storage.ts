@@ -22,6 +22,8 @@ export interface WindowRecord extends Rect {
   colors?: WindowColors;
   /** How much of the background shows through, in percent: 10, 25, 50 or 75; absent when opaque. */
   transparency?: Transparency;
+  /** Whether the window is shown in its own browser tab; kept only when true and `open` is true. */
+  poppedOut?: boolean;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -57,8 +59,17 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
   ) {
     return null;
   }
-  const { autoOpen, shaded, autoWidth, activeTab, fontFamily, fontSize, layer, transparency } =
-    record;
+  const {
+    autoOpen,
+    shaded,
+    autoWidth,
+    activeTab,
+    fontFamily,
+    fontSize,
+    layer,
+    transparency,
+    poppedOut,
+  } = record;
   const colors = parseColors(record.colors);
   return {
     open,
@@ -75,6 +86,7 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
     ...(isLayer(layer) ? { layer } : {}),
     ...(colors === undefined ? {} : { colors }),
     ...(isTransparency(transparency) ? { transparency } : {}),
+    ...(open && poppedOut === true ? { poppedOut } : {}),
   };
 }
 

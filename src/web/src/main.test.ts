@@ -82,3 +82,72 @@ describe("main session check", () => {
     vi.useRealTimers();
   });
 });
+
+describe("main pop out", () => {
+  class StubChannel {
+    static names: string[] = [];
+    static posted: unknown[] = [];
+
+    constructor(name: string) {
+      StubChannel.names.push(name);
+    }
+
+    postMessage(message: unknown): void {
+      StubChannel.posted.push(message);
+    }
+
+    addEventListener(): void {}
+    removeEventListener(): void {}
+    close(): void {}
+  }
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal("WebSocket", StubWebSocket);
+    vi.stubGlobal("BroadcastChannel", StubChannel);
+    StubWebSocket.urls = [];
+    StubChannel.names = [];
+    StubChannel.posted = [];
+    document.body.innerHTML = '<div id="app"></div>';
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+    document.body.innerHTML = "";
+  });
+
+  it("mounts the single-window page for ?window= and announces itself", async () => {
+    window.history.replaceState(null, "", "/?window=test.alpha");
+    await import("./main");
+    await Promise.resolve();
+    expect(document.querySelector("#app h1")?.textContent).toBe("test.alpha");
+    expect(document.querySelector("#app nav")).toBeNull();
+    expect(StubChannel.names).toEqual(["bastproxy-webclient.popout"]);
+    expect(StubChannel.posted).toContainEqual({
+      v: 1,
+      type: "alive",
+      kind: "topic",
+      id: "test.alpha",
+    });
+  });
+
+  it("mounts the single-window page for ?plugin=", async () => {
+    window.history.replaceState(null, "", "/?plugin=plugins.core.web");
+    await import("./main");
+    expect(document.querySelector("#app h1")?.textContent).toBe("plugins.core.web");
+    expect(StubChannel.posted).toContainEqual({
+      v: 1,
+      type: "alive",
+      kind: "plugin",
+      id: "plugins.core.web",
+    });
+  });
+
+  it("mounts the app with no target, or one that is not valid", async () => {
+    window.history.replaceState(null, "", "/?window=a&plugin=b");
+    await import("./main");
+    expect(document.querySelector("#app h1")?.textContent).toBe("bastproxy web client");
+    expect(document.querySelector("#app nav")).not.toBeNull();
+  });
+});

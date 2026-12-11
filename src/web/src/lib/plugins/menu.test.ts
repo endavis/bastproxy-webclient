@@ -57,3 +57,26 @@ describe("pluginMenuItems", () => {
     expect((core.items[0] as MenuAction).hint).toBeUndefined();
   });
 });
+
+describe("pluginMenuItems popped out", () => {
+  function find(items: ReturnType<typeof pluginMenuItems>, label: string): MenuAction | undefined {
+    for (const item of items) {
+      if (!isGroup(item)) continue;
+      const hit = item.items.find((entryItem) => entryItem.label === label);
+      if (hit !== undefined && !isGroup(hit)) return hit;
+    }
+    return undefined;
+  }
+
+  it("labels a popped plugin and brings it back instead of opening it", () => {
+    const open = vi.fn();
+    const bringBack = vi.fn();
+    const items = pluginMenuItems(state, open, new Set(["c.w"]), bringBack);
+    expect(find(items, "Web")).toBeUndefined();
+    find(items, "Web (popped out)")?.select();
+    expect(bringBack).toHaveBeenCalledWith("c.w");
+    expect(open).not.toHaveBeenCalled();
+    find(items, "Layouts")?.select();
+    expect(open).toHaveBeenCalledWith("c.l");
+  });
+});

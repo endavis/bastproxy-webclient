@@ -873,3 +873,53 @@ describe("DataWindow view menu item tooltips", () => {
     expect(item?.hasAttribute("aria-description")).toBe(false);
   });
 });
+
+describe("pop out", () => {
+  async function menuTexts(): Promise<string[]> {
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    [...target.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((node) => node.textContent.trim() === "Layer")
+      ?.click();
+    await tick();
+    flushSync();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].map((node) =>
+      node.textContent.trim(),
+    );
+  }
+
+  it("passes onpopout to the Layer group and calls it", async () => {
+    const onpopout = vi.fn();
+    render({ onpopout });
+    expect(await menuTexts()).toEqual(["Layer", "Pop out"]);
+    [...target.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((node) => node.textContent.trim() === "Pop out")
+      ?.click();
+    await tick();
+    expect(onpopout).toHaveBeenCalledTimes(1);
+  });
+
+  it("fills the page when filled and returns from the close button", async () => {
+    render({ filled: true });
+    expect(section().classList.contains("filled")).toBe(true);
+    target
+      .querySelector<HTMLButtonElement>('button[aria-label="Return test.alpha to the main page"]')
+      ?.click();
+    await tick();
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports its title, and a view's title once the data arrives", () => {
+    const ontitle = vi.fn();
+    render({ ontitle });
+    expect(ontitle).toHaveBeenLastCalledWith("test.alpha");
+    store.set({
+      status: "ready",
+      data: { v: 1, type: "view", title: "From view", body: [] },
+      unavailable: null,
+    });
+    flushSync();
+    expect(ontitle).toHaveBeenLastCalledWith("From view");
+  });
+});

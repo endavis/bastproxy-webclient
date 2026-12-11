@@ -292,3 +292,31 @@ describe("colors, transparency and patchAll", () => {
     expect(loadWindow(storage, "b")?.colors).toBeUndefined();
   });
 });
+
+describe("poppedOut", () => {
+  it("round-trips through record, state, snapshot and storage while open", () => {
+    const state = { open: true, rect, poppedOut: true };
+    expect(toRecord(state)).toEqual({ open: true, ...rect, poppedOut: true });
+    expect(fromRecord(toRecord(state))).toEqual(state);
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", state);
+    expect(store.snapshot()["a"]).toEqual({ open: true, ...rect, poppedOut: true });
+    expect(loadWindow(storage, "a")?.poppedOut).toBe(true);
+  });
+
+  it("is not stored for a closed window or when cleared", () => {
+    expect(toRecord({ open: false, rect, poppedOut: true })).toEqual({ open: false, ...rect });
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: true, rect, poppedOut: true });
+    store.patch("a", { poppedOut: undefined });
+    expect(loadWindow(storage, "a")?.poppedOut).toBeUndefined();
+  });
+
+  it("is kept by apply for a record that has it", () => {
+    const store = createWindowStore(() => null);
+    store.apply({ a: { open: true, ...rect, poppedOut: true } });
+    expect(get(store)["a"]?.poppedOut).toBe(true);
+  });
+});
