@@ -11,6 +11,7 @@
   import { mergeColors, type ColorChange, type Transparency } from "../windows/colors";
   import DataWindow from "../windows/DataWindow.svelte";
   import type { WindowFont } from "../windows/font";
+  import { withLocalMapHints } from "../map/localMap";
   import { loadWindow, type WindowRecord } from "../windows/storage";
   import type { PopoutChannel, PopoutPatch } from "./channel";
   import { popoutQuery, type PopoutTarget } from "./target";
@@ -51,7 +52,7 @@
 
   // The title the data window shows (its hints' title, its view's title or the topic).
   let shownTitle: string | null = $state(null);
-  const hints = $derived(connState?.topicHints[id] ?? null);
+  const hints = $derived(withLocalMapHints(connState?.topicHints ?? {})[id] ?? null);
   const listed = $derived(connState?.topics.includes(id) ?? false);
   const viewOnly = $derived(connState?.viewOnly ?? false);
   const heading = $derived(

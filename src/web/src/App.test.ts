@@ -412,6 +412,22 @@ describe("App data windows", () => {
     localStorage.clear();
   });
 
+  it("titles the core local map topic Local Map, and lets the proxy's title win", async () => {
+    render(makeConnection());
+    helloWith(last(), ["client.mapper.local"]);
+    await tick();
+    flushSync();
+    expect((await topicEntries()).map((node) => node.textContent.trim())).toEqual(["Local Map"]);
+  });
+
+  it("keeps the proxy's own title for the local map topic", async () => {
+    render(makeConnection());
+    helloWith(last(), ["client.mapper.local"], { "client.mapper.local": { title: "Rooms" } });
+    await tick();
+    flushSync();
+    expect((await topicEntries()).map((node) => node.textContent.trim())).toEqual(["Rooms"]);
+  });
+
   it("puts the Window and View menus before Help and says so when there are no topics", async () => {
     render(makeConnection());
     last().hello();

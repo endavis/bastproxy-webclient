@@ -61,6 +61,7 @@
   } from "./lib/windows/colors";
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
+  import { withLocalMapHints } from "./lib/map/localMap";
   import { defaultRect, type Rect } from "./lib/windows/geometry";
   import { browserStorage, hasSavedWindows, parseWindowRecord } from "./lib/windows/storage";
   import {
@@ -167,7 +168,7 @@
 
   // The plugins topic feeds the Plugins menu; it is not offered as a data window.
   const topics = $derived((connState?.topics ?? []).filter((topic) => topic !== PLUGINS_TOPIC));
-  const topicHints = $derived(connState?.topicHints ?? {});
+  const topicHints = $derived(withLocalMapHints(connState?.topicHints ?? {}));
   const titleOf = (topic: string): string => topicHints[topic]?.title ?? topic;
   // Windows shown in their own tab: hidden here while their page answers. Without a channel
   // nothing can answer, so nothing is hidden.
