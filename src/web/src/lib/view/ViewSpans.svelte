@@ -1,7 +1,7 @@
 <script lang="ts">
   import ViewCountdown from "./ViewCountdown.svelte";
   import ViewCopy from "./ViewCopy.svelte";
-  import { linkTitle } from "./links";
+  import { linkTitle, withTooltip } from "./links";
   import { viewSpanClass, type ViewLink, type ViewSpan } from "./model";
 
   let {
@@ -27,12 +27,13 @@
 {#each spans as span, index (index)}
   {#if !plain && span.link !== undefined}
     {@const link = span.link}
+    {@const title = withTooltip(span.tooltip, linkTitle(link))}
     <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
     <button
       type="button"
       class="link {viewSpanClass(span)}"
-      title={linkTitle(link)}
-      aria-description={linkTitle(link)}
+      {title}
+      aria-description={title}
       onclick={() => {
         onlink(link);
       }}
@@ -40,9 +41,11 @@
       {@render content(span)}
     </button>
   {:else if !plain && span.copy !== undefined}
-    <ViewCopy text={span.copy} cls={viewSpanClass(span)}>{@render content(span)}</ViewCopy>
+    <ViewCopy text={span.copy} cls={viewSpanClass(span)} tooltip={span.tooltip}>
+      {@render content(span)}
+    </ViewCopy>
   {:else}
-    <span class={viewSpanClass(span)}>{@render content(span)}</span>
+    <span class={viewSpanClass(span)} title={span.tooltip}>{@render content(span)}</span>
   {/if}
 {/each}
 

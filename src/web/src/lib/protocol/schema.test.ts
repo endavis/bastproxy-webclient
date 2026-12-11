@@ -11,6 +11,7 @@ import {
   BADGE_SPAN_KEYS,
   MAX_COPY_TEXT,
   MAX_MENU_ITEMS,
+  MAX_TOOLTIP_TEXT,
   MENU_ITEM_KEYS,
   NODE_TYPES,
   SPAN_KEYS,
@@ -187,6 +188,7 @@ const VIEW_FILES = [
   "views/badge",
   "views/details",
   "views/copy",
+  "views/tooltip",
 ];
 
 function viewFile(name: string): string {
@@ -299,6 +301,12 @@ describe("the view renderer", () => {
     const props = viewDef("vspan")["properties"] as Record<string, Json>;
     expect(props["copy"]?.["maxLength"]).toBe(MAX_COPY_TEXT);
     expect(props["copy"]?.["minLength"]).toBe(1);
+  });
+
+  it("allows as much tooltip text as the client keeps", () => {
+    const props = viewDef("vspan")["properties"] as Record<string, Json>;
+    expect(props["tooltip"]?.["maxLength"]).toBe(MAX_TOOLTIP_TEXT);
+    expect(props["tooltip"]?.["minLength"]).toBe(1);
   });
 });
 

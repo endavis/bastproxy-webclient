@@ -22,6 +22,7 @@ export const SPAN_KEYS = [
   "underline",
   "link",
   "copy",
+  "tooltip",
   "countdown",
   "format",
 ] as const;
@@ -72,6 +73,8 @@ export interface ViewSpan {
   link?: ViewLink;
   /** Text a click puts on the clipboard; never set together with `link`. */
   copy?: string;
+  /** Hover text over the span; independent of `link` and `copy`. */
+  tooltip?: string;
   /** End time in epoch seconds: the time left is shown in place of the text, which shows at the end. */
   countdown?: number;
   format?: CountdownFormat;
@@ -179,6 +182,15 @@ export const MAX_COPY_TEXT = 4096;
 // Every control character but \n, as the schema's copy pattern does.
 // eslint-disable-next-line no-control-regex
 const COPY_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
+
+/** The most code points a span's tooltip may hold; schema.test.ts checks it against the schema. */
+export const MAX_TOOLTIP_TEXT = 1024;
+
+/** The tooltip of a span, or undefined when it is not a usable one. */
+function parseTooltip(value: unknown): string | undefined {
+  if (typeof value !== "string" || value === "" || COPY_CONTROL.test(value)) return undefined;
+  return [...value].length <= MAX_TOOLTIP_TEXT ? value : undefined;
+}
 
 /** The copy text of a span, or undefined when it is not a usable one. */
 function parseCopy(value: unknown): string | undefined {
@@ -296,6 +308,8 @@ function parseSpan(value: unknown): ViewSpan | null {
     const copy = parseCopy(value["copy"]);
     if (copy !== undefined) span.copy = copy;
   }
+  const tooltip = parseTooltip(value["tooltip"]);
+  if (tooltip !== undefined) span.tooltip = tooltip;
   const countdown = value["countdown"];
   if (
     typeof countdown === "number" &&

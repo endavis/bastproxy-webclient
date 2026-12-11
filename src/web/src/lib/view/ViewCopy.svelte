@@ -2,8 +2,16 @@
   import { tick, type Snippet } from "svelte";
 
   import { writeClipboard } from "./copy";
+  import { withTooltip } from "./links";
 
-  let { text, cls, children }: { text: string; cls: string; children: Snippet } = $props();
+  let {
+    text,
+    cls,
+    tooltip,
+    children,
+  }: { text: string; cls: string; tooltip?: string; children: Snippet } = $props();
+
+  const title = $derived(withTooltip(tooltip, "Copy to clipboard"));
 
   /** How long "Copied" stays, in milliseconds. */
   const SHOWN_MS = 1500;
@@ -41,13 +49,7 @@
 </script>
 
 <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
-<button
-  type="button"
-  class="copy"
-  title="Copy to clipboard"
-  aria-description="Copy to clipboard"
-  onclick={copy}
->
+<button type="button" class="copy" {title} aria-description={title} onclick={copy}>
   <span class={cls}>{@render children()}</span>
 </button><span class="copied" aria-live="polite">
   {copied ? "Copied" : ""}

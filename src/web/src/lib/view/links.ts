@@ -32,3 +32,8 @@ export function linkTitle(link: ViewLink, hint: string | undefined = link.hint):
   const args = typeof link.args === "string" ? [link.args] : (link.args ?? []);
   return [link.command, ...args].join(" ");
 }
+
+/** A span's tooltip with the action hint under it; the hint alone when there is no tooltip. */
+export function withTooltip(tooltip: string | undefined, action: string): string {
+  return tooltip !== undefined && tooltip !== "" ? `${tooltip}\n${action}` : action;
+}
