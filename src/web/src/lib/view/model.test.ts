@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BADGE_SPAN_KEYS,
   MAX_MENU_ITEMS,
+  MAX_TOOLTIP_TEXT,
   applyHeaderRows,
   applyWidth,
   badgeText,
@@ -856,6 +857,64 @@ describe("parseView copy", () => {
     const [node] = parsed(example).body;
     const copies = (node as TextNode).lines.flatMap((line) => line.spans.map((s) => s.copy));
     expect(copies).toEqual([undefined, "localhost:9999", "host = localhost\nport = 9999"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseView tooltip", () => {
+  const spanOf = (value: unknown, extra: Record<string, unknown> = {}): ViewSpan | undefined => {
+    const [node] = parsed(
+      view([{ type: "text", lines: [{ spans: [span("x", { tooltip: value, ...extra })] }] }]),
+    ).body;
+    return (node as TextNode).lines[0]?.spans[0];
+  };
+
+  it("keeps the text including a newline", () => {
+    expect(spanOf("a\nb")?.tooltip).toBe("a\nb");
+  });
+
+  it("keeps 1024 code points and drops 1025, astral characters counting once", () => {
+    expect(spanOf("a".repeat(MAX_TOOLTIP_TEXT))?.tooltip).toHaveLength(MAX_TOOLTIP_TEXT);
+    expect(spanOf("a".repeat(MAX_TOOLTIP_TEXT + 1))?.tooltip).toBeUndefined();
+    expect(spanOf("\u{1F600}".repeat(MAX_TOOLTIP_TEXT))?.tooltip).toBeDefined();
+    expect(spanOf("\u{1F600}".repeat(MAX_TOOLTIP_TEXT + 1))?.tooltip).toBeUndefined();
+  });
+
+  it.each([
+    ["empty", ""],
+    ["a number", 5],
+    ["null", null],
+    ["a tab", "a\tb"],
+    ["an escape", "a\u001bb"],
+    ["DEL", "a\u007fb"],
+  ])("drops %s silently", (_name, value) => {
+    const kept = spanOf(value);
+    expect(kept?.text).toBe("x");
+    expect(kept?.tooltip).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps it with a link, a copy and a countdown", () => {
+    expect(spanOf("t", { link: { command: "go" } })?.tooltip).toBe("t");
+    expect(spanOf("t", { copy: "c" })?.tooltip).toBe("t");
+    expect(spanOf("t", { countdown: 100 })?.tooltip).toBe("t");
+  });
+
+  it("is absent without the field", () => {
+    const [node] = parsed(view([{ type: "text", lines: [{ spans: [span("x")] }] }])).body;
+    expect((node as TextNode).lines[0]?.spans[0]).not.toHaveProperty("tooltip");
+  });
+
+  it("parses the vendored tooltip example without warnings", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const example = JSON.parse(readFileSync(join(dir, "tooltip.json"), "utf8")) as unknown;
+    const [node] = parsed(example).body;
+    const tips = (node as TextNode).lines.flatMap((line) => line.spans.map((s) => s.tooltip));
+    expect(tips).toEqual([
+      "Explains this label\nin two lines",
+      undefined,
+      "Runs the example command",
+    ]);
     expect(warn).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CallError } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
-import { callLink, linkTitle } from "./links";
+import { callLink, linkTitle, withTooltip } from "./links";
 
 const plain = (text: string): Reply["lines"] => [[{ text, fg: null, bg: null, bold: false }]];
 
@@ -51,5 +51,16 @@ describe("linkTitle", () => {
 
   it("is the command alone without args", () => {
     expect(linkTitle({ command: "a" })).toBe("a");
+  });
+});
+
+describe("withTooltip", () => {
+  it("puts the tooltip above the action", () => {
+    expect(withTooltip("Tip", "Copy to clipboard")).toBe("Tip\nCopy to clipboard");
+  });
+
+  it("is the action alone without a tooltip", () => {
+    expect(withTooltip(undefined, "Copy to clipboard")).toBe("Copy to clipboard");
+    expect(withTooltip("", "Copy to clipboard")).toBe("Copy to clipboard");
   });
 });

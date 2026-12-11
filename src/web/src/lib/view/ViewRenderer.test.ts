@@ -810,6 +810,83 @@ describe("link tooltips", () => {
   });
 });
 
+describe("span tooltips", () => {
+  const one = (label: string, extra: Record<string, unknown>): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [span(label, extra)] }],
+  });
+
+  it("puts the tooltip on a plain span", () => {
+    show(view([one("tip", { tooltip: "Line one\nLine two" })]));
+    expect(target.querySelector("span[title]")?.getAttribute("title")).toBe("Line one\nLine two");
+  });
+
+  it("gives a plain span without a tooltip no title", () => {
+    show(view([one("tip", {})]));
+    expect(target.textContent).toContain("tip");
+    expect(target.querySelector("span[title]")).toBeNull();
+  });
+
+  it("shows the tooltip above the link hint on a link", () => {
+    show(
+      view([one("go", { tooltip: "Runs it", link: { command: "demo.go", hint: "#bp.demo.go" } })]),
+    );
+    const button = target.querySelector<HTMLButtonElement>("button.link");
+    expect(button?.getAttribute("title")).toBe("Runs it\n#bp.demo.go");
+    expect(button?.getAttribute("aria-description")).toBe("Runs it\n#bp.demo.go");
+  });
+
+  it("shows the tooltip above the command line when the link has no hint", () => {
+    show(view([one("go", { tooltip: "Runs it", link: { command: "demo.go", args: ["x"] } })]));
+    expect(target.querySelector("button.link")?.getAttribute("title")).toBe("Runs it\ndemo.go x");
+  });
+
+  it("leaves a link without a tooltip as it was", () => {
+    show(view([one("go", { link: { command: "demo.go", hint: "#bp.demo.go" } })]));
+    expect(target.querySelector("button.link")?.getAttribute("title")).toBe("#bp.demo.go");
+  });
+
+  it("shows the tooltip above the copy hint on a copy button", () => {
+    show(view([one("addr", { tooltip: "The address", copy: "a" })]));
+    const button = target.querySelector<HTMLButtonElement>("button.copy");
+    expect(button?.getAttribute("title")).toBe("The address\nCopy to clipboard");
+    expect(button?.getAttribute("aria-description")).toBe("The address\nCopy to clipboard");
+  });
+
+  it("puts the tooltip on a table header and a row cell", () => {
+    show(
+      view([
+        {
+          type: "table",
+          columns: [{ id: "c", header: [span("Col", { tooltip: "Header tip" })] }],
+          rows: [{ cells: [[span("cell", { tooltip: "Cell tip" })]] }],
+        },
+      ]),
+    );
+    const titles = [...target.querySelectorAll("[title]")].map((el) => el.getAttribute("title"));
+    expect(titles).toContain("Header tip");
+    expect(titles).toContain("Cell tip");
+  });
+
+  it("puts the tooltip on a countdown span", () => {
+    show(view([one("end", { tooltip: "Time left", countdown: 1065 })]));
+    expect(target.querySelector("span[title]")?.getAttribute("title")).toBe("Time left");
+  });
+
+  it("puts the tooltip on a details summary", () => {
+    show(
+      view([
+        {
+          type: "details",
+          summary: { spans: [span("More", { tooltip: "Summary tip" })] },
+          body: [],
+        },
+      ]),
+    );
+    expect(target.querySelector("summary [title]")?.getAttribute("title")).toBe("Summary tip");
+  });
+});
+
 describe("details", () => {
   const details = (
     summary: string,
