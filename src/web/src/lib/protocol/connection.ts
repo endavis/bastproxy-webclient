@@ -59,11 +59,11 @@ export interface ConnectionState {
   message: string | null;
   /** The proxy version from the last hello. */
   proxy: string | null;
-  /** The topics the proxy lists in the last hello. */
+  /** The topics the proxy lists: the last hello's, replaced by each later `topics` message. */
   topics: readonly string[];
-  /** The display hints of the last hello, by topic; a topic without hints is absent. */
+  /** The display hints of the last hello or `topics` message, by topic; a topic without hints is absent. */
   topicHints: Readonly<Record<string, ProviderHints>>;
-  /** The plugin packages the proxy has loaded, from the last hello. */
+  /** The plugin packages the proxy has loaded, from the last hello or `topics` message. */
   packages: readonly PackageInfo[];
   /** The wait before the next attempt while status is reconnecting, else null. */
   retryInMs: number | null;
@@ -392,6 +392,9 @@ export function createConnection(options: ConnectionOptions): Connection {
       if (message.code === "topic_removed") {
         wanted.delete(message.topic);
         topicStates.set(message.topic, { status: "removed" });
+        if (get(state).topics.includes(message.topic)) {
+          patch({ topics: get(state).topics.filter((topic) => topic !== message.topic) });
+        }
       } else {
         if (message.code === "unknown_topic") wanted.delete(message.topic);
         topicStates.set(message.topic, {
@@ -436,6 +439,26 @@ export function createConnection(options: ConnectionOptions): Connection {
           }
         }
         return;
+      case "topics": {
+        // A left-out topic_hints or packages means none, as in hello.
+        const listed = new Set(get(state).topics);
+        patch({
+          topics: message.topics,
+          topicHints: parseTopicHints(message.topic_hints),
+          packages: parsePackages(message.packages),
+        });
+        for (const topic of watchers.keys()) {
+          if (!wanted.has(topic) && !listed.has(topic) && message.topics.includes(topic)) {
+            send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
+          }
+        }
+        for (const topic of wanted) {
+          if (!listed.has(topic) && message.topics.includes(topic)) {
+            send({ v: PROTOCOL_VERSION, type: "subscribe", topic });
+          }
+        }
+        return;
+      }
       case "output":
         lastRecord = message.record;
         lines.push({ spans: message.spans, prompt: message.prompt, record: message.record });

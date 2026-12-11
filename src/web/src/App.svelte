@@ -283,6 +283,12 @@
     if (existing?.open === true) setWindow(topic, { ...existing, open: false });
   }
 
+  // A removed topic's window leaves because openTopics follows the topic list; its stored state
+  // stays open, so it returns at its saved place when the topic is listed again.
+  function topicRemoved(topic: string): void {
+    Reflect.deleteProperty(heldUntilChange, topic);
+  }
+
   function shadeWindow(topic: string, shaded: boolean): void {
     windowStore.patch(topic, { shaded });
   }
@@ -874,7 +880,7 @@
               closeWindow(topic);
             }}
             onremoved={() => {
-              closeWindow(topic);
+              topicRemoved(topic);
             }}
           />
         {/if}

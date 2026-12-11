@@ -456,6 +456,50 @@ describe("topic hints", () => {
   });
 });
 
+describe("topic list changes", () => {
+  it("replaces topics, hints and packages, and left-out fields mean none", () => {
+    const conn = make();
+    conn.connect();
+    last().hello(["t1"], 1, {
+      topic_hints: { t1: { title: "One" } },
+      packages: [{ name: "a", version: "1" }],
+    });
+    last().receive({
+      type: "topics",
+      topics: ["t1", "t2"],
+      topic_hints: { t2: { title: "Two" } },
+      packages: [{ name: "b", version: "2" }],
+    });
+    const state = get(conn.state);
+    expect(state.topics).toEqual(["t1", "t2"]);
+    expect(state.topicHints).toEqual({ t2: { title: "Two" } });
+    expect(state.packages).toEqual([{ name: "b", version: "2" }]);
+    last().receive({ type: "topics", topics: ["t2"] });
+    const next = get(conn.state);
+    expect(next.topics).toEqual(["t2"]);
+    expect(next.topicHints).toEqual({});
+    expect(next.packages).toEqual([]);
+  });
+
+  it("subscribes a watched topic when it is newly listed, once", () => {
+    const { conn, socket } = opened();
+    conn.watch("t3", () => undefined);
+    const subscribe = { v: 1, type: "subscribe", topic: "t3" };
+    expect(socket.sent).toEqual([subscribe]);
+    socket.receive({ type: "topics", topics: ["t1", "t3"] });
+    expect(socket.sent).toEqual([subscribe, subscribe]);
+    socket.receive({ type: "topics", topics: ["t1", "t3", "t4"] });
+    expect(socket.sent).toHaveLength(2);
+  });
+
+  it("drops a topic from the list on topic_removed", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    socket.receive({ type: "error", code: "topic_removed", message: "gone", topic: "t1" });
+    expect(get(conn.state).topics).toEqual(["t2"]);
+  });
+});
+
 describe("packages", () => {
   const a = { name: "a", version: "1.0", url: "https://example.org/a" };
 

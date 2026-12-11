@@ -18,6 +18,13 @@ const valid: Record<string, string> = {
     topics: ["a"],
     view_only: false,
   }),
+  topics: frame({ type: "topics", topics: ["a", "b"] }),
+  topicsFull: frame({
+    type: "topics",
+    topics: [],
+    topic_hints: { a: { title: "A" } },
+    packages: [{ name: "p", version: "1" }],
+  }),
   output: frame({ type: "output", spans: [span], prompt: false, record: "r1" }),
   snapshot: frame({ type: "snapshot", topic: "t", data: [1] }),
   snapshotUnavailable: frame({ type: "snapshot", topic: "t", data: null, unavailable: "no" }),
@@ -81,6 +88,9 @@ describe("parseServerMessage", () => {
       "topics that are not strings",
       frame({ type: "hello", protocol: 1, proxy: "p", connection: "c", topics: [1] }),
     ],
+    ["a topics message without topics", frame({ type: "topics" })],
+    ["a topics message with topics that are not strings", frame({ type: "topics", topics: [1] })],
+    ["a topics message whose topics are not a list", frame({ type: "topics", topics: "a" })],
     [
       "output spans of the wrong shape",
       frame({ type: "output", spans: [{}], prompt: false, record: "r" }),
@@ -312,5 +322,14 @@ describe("parsePackages", () => {
   it("keeps an https url", () => {
     const entry = { ...ok, url: "https://example.org/x" };
     expect(parsePackages([entry])).toEqual([entry]);
+  });
+});
+
+describe("a topics message", () => {
+  it("never rejects bad packages or topic_hints", () => {
+    const parsed = parseServerMessage(
+      frame({ type: "topics", topics: ["a"], packages: "bad", topic_hints: 5 }),
+    );
+    expect(parsed?.type).toBe("topics");
   });
 });

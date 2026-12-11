@@ -481,6 +481,92 @@ describe("App data windows", () => {
     expect(target.querySelector("section")).toBeNull();
   });
 
+  describe("topic list changes", () => {
+    const saved = { open: true, x: 20, y: 30, width: 250, height: 150 };
+
+    function topicsMessage(list: string[]): void {
+      last().receive({ type: "topics", topics: list });
+    }
+
+    async function settle(): Promise<void> {
+      await tick();
+      flushSync();
+    }
+
+    async function labels(): Promise<string[]> {
+      const list = await topicEntries();
+      return list.map((node) => node.textContent.trim());
+    }
+
+    it("adds the new topics to the Window menu", async () => {
+      render(makeConnection());
+      helloWith(last(), ["test.alpha"]);
+      expect(await labels()).toEqual(["test.alpha"]);
+      topicsMessage(topics);
+      await settle();
+      const open = [
+        ...(target
+          .querySelectorAll('[role="menu"] [role="menu"]')[0]
+          ?.querySelectorAll(":scope > li > button") ?? []),
+      ];
+      expect(open.map((node) => node.textContent.trim())).toEqual(["test.alpha", "test.beta"]);
+    });
+
+    it("closes a removed topic's window but keeps its saved layout, and reopens it when listed again", async () => {
+      localStorage.setItem(key("test.alpha"), JSON.stringify(saved));
+      render(makeConnection());
+      helloWith(last(), topics);
+      expect(target.querySelectorAll("section")).toHaveLength(1);
+      topicsMessage(["test.beta"]);
+      await settle();
+      expect(target.querySelector("section")).toBeNull();
+      const kept = JSON.parse(localStorage.getItem(key("test.alpha")) ?? "{}") as typeof saved;
+      expect(kept.open).toBe(true);
+      expect(kept.x).toBe(20);
+      topicsMessage(topics);
+      await settle();
+      const windows = target.querySelectorAll("section");
+      expect(windows).toHaveLength(1);
+      expect(windows[0]?.style.left).toBe("20px");
+      expect(sentOf("subscribe").filter((m) => m["topic"] === "test.alpha")).toHaveLength(2);
+    });
+
+    it("treats topic_removed the same way", async () => {
+      localStorage.setItem(key("test.alpha"), JSON.stringify(saved));
+      render(makeConnection());
+      helloWith(last(), topics);
+      last().receive({
+        type: "error",
+        code: "topic_removed",
+        message: "gone",
+        topic: "test.alpha",
+      });
+      await settle();
+      expect(target.querySelector("section")).toBeNull();
+      expect(
+        (JSON.parse(localStorage.getItem(key("test.alpha")) ?? "{}") as typeof saved).open,
+      ).toBe(true);
+      topicsMessage(topics);
+      await settle();
+      const windows = target.querySelectorAll("section");
+      expect(windows).toHaveLength(1);
+      expect(windows[0]?.style.left).toBe("20px");
+      expect(sentOf("subscribe").filter((m) => m["topic"] === "test.alpha")).toHaveLength(2);
+    });
+
+    it("opens a topic first announced by a topics message at its saved rect", async () => {
+      localStorage.setItem(key("test.beta"), JSON.stringify(saved));
+      render(makeConnection());
+      helloWith(last(), ["test.alpha"]);
+      expect(target.querySelector("section")).toBeNull();
+      topicsMessage(topics);
+      await settle();
+      const windows = target.querySelectorAll("section");
+      expect(windows).toHaveLength(1);
+      expect(windows[0]?.style.left).toBe("20px");
+    });
+  });
+
   it("restores a window saved as open, only for announced topics", () => {
     const saved = { open: true, x: 20, y: 30, width: 250, height: 150 };
     localStorage.setItem(key("test.alpha"), JSON.stringify(saved));
