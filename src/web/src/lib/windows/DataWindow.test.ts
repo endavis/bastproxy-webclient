@@ -923,3 +923,53 @@ describe("pop out", () => {
     expect(ontitle).toHaveBeenLastCalledWith("From view");
   });
 });
+
+describe("DataWindow local map", () => {
+  const mapData = {
+    uid: "1",
+    colors: { road: "#336699" },
+    rooms: [
+      { uid: "1", name: "Square", terrain: "road", pos: { x: 0, y: 0, z: 0 }, exits: [] },
+      { uid: "2", name: "Lane", terrain: "road", pos: { x: 1, y: 0, z: 0 }, exits: [] },
+    ],
+  };
+
+  function renderTopic(topic: string): void {
+    app = mount(DataWindow, {
+      target,
+      props: { topic, source: { subscribe, unsubscribe }, rect, onmove, onclose, onremoved },
+    });
+    flushSync();
+  }
+
+  it("draws the core local map topic as a map", () => {
+    renderTopic("client.mapper.local");
+    store.set({ status: "ready", data: mapData, unavailable: null });
+    flushSync();
+    expect(target.querySelectorAll("svg g.room")).toHaveLength(2);
+    expect(target.querySelector("dl, table, ul")).toBeNull();
+  });
+
+  it("falls back to the data view when the data is not a local map", () => {
+    renderTopic("client.mapper.local");
+    store.set({ status: "ready", data: { hp: 5 }, unavailable: null });
+    flushSync();
+    expect(target.querySelector("svg")).toBeNull();
+    expect(target.textContent).toContain("hp");
+  });
+
+  it("shows the unavailable note for the local map topic", () => {
+    renderTopic("client.mapper.local");
+    store.set({ status: "ready", data: null, unavailable: "no room" });
+    flushSync();
+    expect(target.textContent).toContain("Unavailable: no room");
+    expect(target.querySelector("svg")).toBeNull();
+  });
+
+  it("does not draw another topic as a map", () => {
+    renderTopic("test.alpha");
+    store.set({ status: "ready", data: mapData, unavailable: null });
+    flushSync();
+    expect(target.querySelector("svg g.room")).toBeNull();
+  });
+});

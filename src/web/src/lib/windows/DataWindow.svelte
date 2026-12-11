@@ -5,6 +5,8 @@
   import type { TopicState } from "../protocol/stores";
   import type { Reply } from "../protocol/types";
   import type { MenuItem } from "../menu/items";
+  import LocalMap from "../map/LocalMap.svelte";
+  import { LOCAL_MAP_TOPIC, parseLocalMap } from "../map/localMap";
   import { linkTitle } from "../view/links";
   import { parseView } from "../view/model";
   import ViewRenderer from "../view/ViewRenderer.svelte";
@@ -101,6 +103,12 @@
   const view = $derived(
     topicState.status === "ready" && topicState.unavailable === null
       ? parseView(topicState.data)
+      : null,
+  );
+  // The core local map topic is drawn as a map; data that is not one falls back to the data view.
+  const localMap = $derived(
+    topic === LOCAL_MAP_TOPIC && topicState.status === "ready" && topicState.unavailable === null
+      ? parseLocalMap(topicState.data)
       : null,
   );
   const call = $derived(source.call === undefined ? undefined : source.call.bind(source));
@@ -205,6 +213,8 @@
       {:else}
         {#if view !== null}
           <ViewRenderer bind:this={renderer} {view} {tabs} {call} />
+        {:else if localMap !== null}
+          <LocalMap map={localMap} />
         {:else if hinted && hints !== null}
           <HintedView value={topicState.data} {hints} />
         {:else}

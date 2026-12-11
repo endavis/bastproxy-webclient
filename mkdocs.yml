@@ -105,6 +105,7 @@ nav:
   - Usage:
       - Basics: usage/basics.md
       - CLI Guide: usage/cli.md
+      - Map Window: usage/map-window.md
       - Plugin Menu: usage/plugin-menu.md
       - Pop Out Windows: usage/pop-out-windows.md
   - Development:

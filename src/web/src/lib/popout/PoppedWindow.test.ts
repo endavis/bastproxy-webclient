@@ -175,6 +175,23 @@ describe("PoppedWindow topic", () => {
     ]);
   });
 
+  it("names the core local map topic Local Map and draws it", async () => {
+    render({ kind: "topic", id: "client.mapper.local" });
+    hello(["client.mapper.local"], { topic_hints: {} });
+    last().receive({
+      type: "snapshot",
+      topic: "client.mapper.local",
+      data: {
+        uid: "1",
+        colors: {},
+        rooms: [{ uid: "1", name: "Square", terrain: "", pos: { x: 0, y: 0, z: 0 }, exits: [] }],
+      },
+    });
+    await settle();
+    expect(host.querySelector("h1")?.textContent).toBe("Local Map");
+    expect(host.querySelector("svg g.room.current")).not.toBeNull();
+  });
+
   it("names the page by the view's title", async () => {
     render(topicTarget);
     hello(["test.alpha"], { topic_hints: {} });
