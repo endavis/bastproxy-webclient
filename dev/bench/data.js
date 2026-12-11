@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796936625008,
+  "lastUpdate": 1797003110615,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4189,6 +4189,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3008271177933932e-7",
             "extra": "mean: 1.596936665306802 usec\nrounds: 65907"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d3f0334a34de6a2038b1c23add9dbdd75a6a7737",
+          "message": "feat: update the Window menu when the proxy's topic list changes (merges PR #154, addresses #153)\n\nHandle the topics message core added in endavis/bastproxy#1047.\n\n- A topics message replaces the topic list, display hints and packages, so\n  the Window menu follows plugins that load or unload without a reconnect.\n  A watched topic that is newly listed is subscribed again.\n- When a topic leaves the list, its open window closes but its saved\n  layout stays, so it reopens in place when the topic returns.\n- topic_removed also drops the topic from the topic list, so a proxy\n  without the new message still clears the menu.\n- Re-vendor socket-v1.schema.json from core 783fbd69.\n- Add unit tests and an e2e-integration spec that unloads and loads\n  plugins.test.cookbook against a live proxy.\n\nNo existing test assertion changed.\n\nAddresses #153\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T15:31:06Z",
+          "tree_id": "f92c14a22e6cfdbdb6d497e584a033433ff59757",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d3f0334a34de6a2038b1c23add9dbdd75a6a7737"
+        },
+        "date": 1797003109839,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8150398.572113426,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2652287648386422e-8",
+            "extra": "mean: 122.69338623775998 nsec\nrounds: 84303"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8124111.226789233,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1405666968380723e-8",
+            "extra": "mean: 123.0903876232643 nsec\nrounds: 85676"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5331415.955814508,
+            "unit": "iter/sec",
+            "range": "stddev: 1.615767918093201e-8",
+            "extra": "mean: 187.56743204577532 nsec\nrounds: 55920"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2070147.7861338858,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2252473164313822e-7",
+            "extra": "mean: 483.05729991748785 nsec\nrounds: 185598"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 471031.00263569923,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8457453669967532e-7",
+            "extra": "mean: 2.1230025081245265 usec\nrounds: 49240"
           }
         ]
       }
