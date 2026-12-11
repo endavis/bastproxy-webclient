@@ -46,12 +46,19 @@ export function measureTitleWidth(section: HTMLElement, title: HTMLElement): num
  * normally flexes to the section's height, so it is measured with `flex: none`, which lets it
  * take its content height; `scrollHeight` is not used because it cannot shrink below the box.
  * The property is set through the CSSOM and removed again before returning.
+ *
+ * `offsetHeight` rounds, so the chrome taken from it can be up to 0.5px short, and a body short
+ * by a sub-pixel gets a vertical scrollbar that `scrollHeight` hides (it reads equal to
+ * `clientHeight`). The chrome is therefore also taken from the fractional rects, and the larger
+ * of the two results wins.
  */
 export function measureHeight(section: HTMLElement, body: HTMLElement): number {
   const chrome = section.offsetHeight - body.offsetHeight;
+  const exactChrome = section.getBoundingClientRect().height - body.getBoundingClientRect().height;
   body.style.setProperty("flex", "none");
   try {
-    return Math.ceil(body.getBoundingClientRect().height) + chrome;
+    const content = body.getBoundingClientRect().height;
+    return Math.max(Math.ceil(content) + chrome, Math.ceil(content + exactChrome));
   } finally {
     body.style.removeProperty("flex");
   }

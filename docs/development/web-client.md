@@ -590,7 +590,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
   edge. The window applies that width, then `measureHeight` takes the body's height at that width
   (rows may wrap) and adds the chrome (the section's height less the body's: titlebar, tabs,
   border). It sets `flex: none` on the body so it takes its content height, and removes it again in
-  a `finally`; `scrollHeight` is not used because it cannot shrink. `fitHeight` clamps the result to
+  a `finally`; `scrollHeight` is not used because it cannot shrink. `offsetHeight` rounds, so the chrome is also taken from the fractional bounding rects and the larger result wins (a body short by a sub-pixel gets a scrollbar that `scrollHeight` hides). `fitHeight` clamps the result to
   80 px and the viewport, moving `y` up near the bottom edge, and the window saves the new rect
   through `onmove`. It measures when auto-size, shaded, the
   font, the title or the window changes, when the body's DOM changes (a `MutationObserver` on the body, only

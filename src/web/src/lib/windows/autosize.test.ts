@@ -159,4 +159,20 @@ describe("measureHeight", () => {
     expect(() => measureHeight(section, body)).toThrow("boom");
     expect(body.style.getPropertyValue("flex")).toBe("");
   });
+
+  it("covers fractional chrome that offsetHeight rounds away", () => {
+    const [section, body] = heights(378, 325);
+    section.getBoundingClientRect = (): DOMRect => ({ height: 378 }) as DOMRect;
+    body.getBoundingClientRect = (): DOMRect =>
+      ({ height: body.style.getPropertyValue("flex") !== "" ? 324.75 : 324.5625 }) as DOMRect;
+    expect(measureHeight(section, body)).toBe(379);
+  });
+
+  it("keeps the offset-based result when the rect chrome is smaller", () => {
+    const [section, body] = heights(200, 150);
+    section.getBoundingClientRect = (): DOMRect => ({ height: 200 }) as DOMRect;
+    body.getBoundingClientRect = (): DOMRect =>
+      ({ height: body.style.getPropertyValue("flex") !== "" ? 90.2 : 150 }) as DOMRect;
+    expect(measureHeight(section, body)).toBe(91 + 50);
+  });
 });
