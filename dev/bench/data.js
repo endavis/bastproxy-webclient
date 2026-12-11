@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797012275331,
+  "lastUpdate": 1797018277950,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4307,6 +4307,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.343688642703279e-7",
             "extra": "mean: 1.590908605052868 usec\nrounds: 61185"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f9bc7b94202b431533b9a26bbd3141a8eb551873",
+          "message": "feat: add a live Map window that draws the rooms around the character (merges PR #160, addresses #156)\n\nThe client.mapper.local topic now draws as an SVG map in its data window,\ntitled \"Local Map\" unless the proxy sends a title. Rooms are boxes filled\nfrom the topic's colors map, exits are lines, unexplored exits are dashed\nstubs, up and down exits get arrows and the current room is highlighted.\nThe view is centred on the current room and follows the window size. Rooms\non other levels are left out. A room's name and uid show on hover. Click\nto go and room actions are left to #157.\n\nAddresses #156\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T19:43:55Z",
+          "tree_id": "933e4db2dee35af2802b12244b9d1d6dfc35276d",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/f9bc7b94202b431533b9a26bbd3141a8eb551873"
+        },
+        "date": 1797018277204,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 15608174.56938109,
+            "unit": "iter/sec",
+            "range": "stddev: 4.167575962818584e-8",
+            "extra": "mean: 64.06899125550035 nsec\nrounds: 158504"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 16245743.840649538,
+            "unit": "iter/sec",
+            "range": "stddev: 7.219481197351406e-9",
+            "extra": "mean: 61.55458376106083 nsec\nrounds: 166695"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 12663492.088221595,
+            "unit": "iter/sec",
+            "range": "stddev: 8.330836054628933e-9",
+            "extra": "mean: 78.96715953493643 nsec\nrounds: 124969"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4800917.27932446,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4812475208894948e-8",
+            "extra": "mean: 208.29352846935754 nsec\nrounds: 48684"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 900576.311459178,
+            "unit": "iter/sec",
+            "range": "stddev: 2.740861250045507e-7",
+            "extra": "mean: 1.1104000707943658 usec\nrounds: 93232"
           }
         ]
       }
