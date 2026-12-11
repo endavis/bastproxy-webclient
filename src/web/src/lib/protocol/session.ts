@@ -25,9 +25,14 @@ export async function checkSession(
   }
 }
 
-/** The login page's address, which sends the user back to this client's directory after login. */
-export function loginUrl(location: Pick<Location, "pathname">): string {
+/**
+ * The login page's address, which sends the user back to this client's directory after login. With
+ * a `query` (no leading `?`) the user lands on that directory with the query, so a popped-out page
+ * comes back to its own window.
+ */
+export function loginUrl(location: Pick<Location, "pathname">, query?: string): string {
   const slash = location.pathname.lastIndexOf("/");
   const directory = slash < 0 ? "/" : location.pathname.slice(0, slash + 1);
-  return `/login?next=${directory}`;
+  if (query === undefined || query === "") return `/login?next=${directory}`;
+  return `/login?next=${encodeURIComponent(`${directory}?${query}`)}`;
 }

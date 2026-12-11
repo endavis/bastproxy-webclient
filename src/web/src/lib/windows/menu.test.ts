@@ -106,3 +106,19 @@ describe("windowMenu", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("windowMenu pop out", () => {
+  it("lists Pop out last in the Layer group", () => {
+    const menu = windowMenu({ ...full, popOut: noop });
+    expect(inside(menu, "Layer")).toEqual(["Send to front", "Send to back", "Pop out"]);
+  });
+
+  it("lists Return to main page in a popped page", () => {
+    const menu = windowMenu({ plugin: [], popIn: noop });
+    expect(inside(menu, "Layer")).toEqual(["Return to main page"]);
+  });
+
+  it("has neither entry without a handler", () => {
+    expect(inside(windowMenu(full), "Layer")).toEqual(["Send to front", "Send to back"]);
+  });
+});

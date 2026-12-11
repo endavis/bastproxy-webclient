@@ -1231,3 +1231,65 @@ describe("WindowShell global appearance", () => {
     expect(oncustomize).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("pop out and filled", () => {
+  it("has Pop out last in the Layer group and calls onpopout", async () => {
+    const onpopout = vi.fn();
+    render({ onraise: vi.fn(), onlower: vi.fn(), onpopout });
+    await openPath("Layer");
+    expect(menuTexts()).toEqual(["Layer", "Send to front", "Send to back", "Pop out"]);
+    entry("Pop out").click();
+    await tick();
+    expect(onpopout).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no Pop out without a handler", async () => {
+    render({ onraise: vi.fn() });
+    await openPath("Layer");
+    expect(menuTexts()).toEqual(["Layer", "Send to front"]);
+  });
+
+  describe("filled", () => {
+    it("has no inline place, shade button or corner", () => {
+      render({ filled: true });
+      expect(section().style.left).toBe("");
+      expect(section().style.width).toBe("");
+      expect(section().classList.contains("filled")).toBe(true);
+      expect(target.querySelector("button[aria-expanded]:not([aria-haspopup])")).toBeNull();
+      expect(target.querySelector(".corner")).toBeNull();
+    });
+
+    it("does not move or resize by keyboard or pointer", () => {
+      render({ filled: true });
+      key("ArrowRight");
+      key("ArrowDown", true);
+      for (const [type, x] of [
+        ["pointerdown", 10],
+        ["pointermove", 50],
+        ["pointerup", 50],
+      ] as const) {
+        title().dispatchEvent(
+          new MouseEvent(type, { clientX: x, clientY: x, button: 0, bubbles: true }),
+        );
+      }
+      flushSync();
+      expect(onmove).not.toHaveBeenCalled();
+    });
+
+    it("returns the window from the close button and from the menu", async () => {
+      render({ filled: true, onpopout: vi.fn() });
+      const button = target.querySelector<HTMLButtonElement>(
+        'button[aria-label="Return Test to the main page"]',
+      );
+      expect(button).not.toBeNull();
+      button?.click();
+      await tick();
+      expect(onclose).toHaveBeenCalledTimes(1);
+      await openPath("Layer");
+      expect(menuTexts()).toEqual(["Layer", "Return to main page"]);
+      entry("Return to main page").click();
+      await tick();
+      expect(onclose).toHaveBeenCalledTimes(2);
+    });
+  });
+});

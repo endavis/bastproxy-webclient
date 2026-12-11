@@ -288,3 +288,24 @@ describe("colors and transparency", () => {
     expect(parseWindowRecord({ ...base, colors: { text: "nope" } })).toEqual(base);
   });
 });
+
+describe("poppedOut", () => {
+  const base = { x: 1, y: 2, width: 3, height: 4 };
+
+  it("is kept when true and the window is open", () => {
+    expect(parseWindowRecord({ open: true, ...base, poppedOut: true })?.poppedOut).toBe(true);
+  });
+
+  it("is dropped when false, not a boolean or the window is closed", () => {
+    for (const value of [false, "yes", 1, null]) {
+      expect(parseWindowRecord({ open: true, ...base, poppedOut: value })).toEqual({
+        open: true,
+        ...base,
+      });
+    }
+    expect(parseWindowRecord({ open: false, ...base, poppedOut: true })).toEqual({
+      open: false,
+      ...base,
+    });
+  });
+});

@@ -26,6 +26,8 @@
     onshade = () => undefined,
     ontab = () => undefined,
     onraise = undefined,
+    onpopout = undefined,
+    filled = false,
     onclose,
   }: {
     /** The id of the plugin, such as plugins.core.web. */
@@ -43,6 +45,10 @@
     onshade?: (shaded: boolean) => void;
     ontab?: (name: string) => void;
     onraise?: (() => void) | undefined;
+    /** Called to show the window in its own browser tab; without it there is no Pop out item. */
+    onpopout?: (() => void) | undefined;
+    /** Whether the window fills the page, as in a popped-out tab; close then returns it. */
+    filled?: boolean;
     onclose: () => void;
   } = $props();
 
@@ -58,6 +64,8 @@
   {layer}
   {defaults}
   {onraise}
+  {onpopout}
+  {filled}
   {onmove}
   {onshade}
   {ontab}

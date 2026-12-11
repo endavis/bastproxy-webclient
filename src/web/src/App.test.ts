@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App.svelte";
 import { createConnection, type Connection } from "./lib/protocol";
+import type { PopoutChannel, PopoutMessage } from "./lib/popout/channel";
 import type { SocketLike } from "./lib/protocol/connection";
 
 class FakeSocket implements SocketLike {
@@ -2778,5 +2779,563 @@ describe("App plugins", () => {
     window_().querySelector<HTMLButtonElement>('button[aria-label="Close Web plugin"]')?.click();
     await settle();
     expect(target.querySelector('[data-window="plugin:c.web"]')).toBeNull();
+  });
+});
+
+describe("App pop out", () => {
+  const TOPIC = "web.plugins.state";
+  const key = (topic: string): string => `bastproxy-webclient.window.${topic}`;
+  const rect = { x: 5, y: 6, width: 300, height: 200 };
+  const alpha = { kind: "topic", id: "test.alpha" } as const;
+
+  class FakeChannel implements PopoutChannel {
+    posted: PopoutMessage[] = [];
+    handlers: ((message: PopoutMessage) => void)[] = [];
+
+    post(message: PopoutMessage): void {
+      this.posted.push(message);
+    }
+
+    listen(handler: (message: PopoutMessage) => void): () => void {
+      this.handlers.push(handler);
+      return () => {
+        this.handlers = this.handlers.filter((entry) => entry !== handler);
+      };
+    }
+
+    close(): void {}
+
+    deliver(message: PopoutMessage): void {
+      for (const handler of this.handlers) handler(message);
+      flushSync();
+    }
+
+    count(type: string, id = "test.alpha"): number {
+      return this.posted.filter(
+        (message) => message.type === type && "id" in message && message.id === id,
+      ).length;
+    }
+  }
+
+  let channel: FakeChannel;
+  let open: ReturnType<typeof vi.spyOn>;
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 6; round += 1) {
+      await tick();
+      flushSync();
+    }
+  }
+
+  function renderPopout(prop = true): void {
+    render(makeConnection(), prop ? { popout: channel } : {});
+  }
+
+  function hello(
+    topics: string[] = ["test.alpha", "test.beta"],
+    hints: Record<string, unknown> = {},
+  ): void {
+    last().receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics,
+      view_only: false,
+      topic_hints: hints,
+    });
+  }
+
+  function seed(topic: string, extra: Record<string, unknown> = {}): void {
+    localStorage.setItem(key(topic), JSON.stringify({ open: true, ...rect, ...extra }));
+  }
+
+  const section = (topic: string): HTMLElement | null =>
+    target.querySelector<HTMLElement>(`section[data-window="${topic}"]`);
+
+  function stored(topic: string): Record<string, unknown> {
+    return JSON.parse(localStorage.getItem(key(topic)) ?? "{}") as Record<string, unknown>;
+  }
+
+  function entries(within: ParentNode = target): HTMLButtonElement[] {
+    return [...within.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+  }
+
+  function entryIn(within: ParentNode, label: string): HTMLButtonElement {
+    const found = entries(within).find((node) => node.textContent.trim() === label);
+    if (!found) throw new Error(`no menu entry ${label}`);
+    return found;
+  }
+
+  /** Open the shell's own menu of a window and click each label of `path` in turn. */
+  async function windowMenu(id: string, ...path: string[]): Promise<void> {
+    const root = `section[data-window="${id}"]`;
+    target.querySelector<HTMLButtonElement>(`${root} button[aria-haspopup]`)?.click();
+    await settle();
+    for (const label of path) {
+      entryIn(target.querySelector(root) as ParentNode, label).click();
+      await settle();
+    }
+  }
+
+  async function popOut(topic = "test.alpha"): Promise<void> {
+    await windowMenu(topic, "Layer", "Pop out");
+  }
+
+  /** Open a menu bar menu, click each label of `path`, and list the deepest open list. */
+  async function barMenu(name: string, ...path: string[]): Promise<string[]> {
+    const button = [
+      ...target.querySelectorAll<HTMLButtonElement>("nav button[aria-haspopup]"),
+    ].find((node) => node.textContent.trim() === name);
+    if (!button) throw new Error(`no ${name} menu`);
+    button.click();
+    await settle();
+    for (const label of path) {
+      entryIn(target.querySelector("nav") as ParentNode, label).click();
+      await settle();
+    }
+    const lists = target.querySelectorAll('nav [role="menu"]');
+    const deepest = lists[lists.length - 1];
+    return [...(deepest?.querySelectorAll(":scope > li > button") ?? [])].map((node) =>
+      node.textContent.trim(),
+    );
+  }
+
+  /** Time passes the way a living popped page keeps it: every ping is answered. */
+  function livePopup(ms: number, who: PopoutTargetLike = alpha): void {
+    for (let spent = 0; spent < ms; spent += 2000) {
+      vi.advanceTimersByTime(2000);
+      channel.deliver({ v: 1, type: "alive", ...who });
+    }
+    flushSync();
+  }
+
+  type PopoutTargetLike = { kind: "topic" | "plugin"; id: string };
+
+  beforeEach(() => {
+    localStorage.clear();
+    channel = new FakeChannel();
+    open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+  });
+
+  it("offers no Pop out without the channel", async () => {
+    seed("test.alpha");
+    renderPopout(false);
+    hello();
+    await settle();
+    await windowMenu("test.alpha", "Layer");
+    const labels = entries(section("test.alpha") as ParentNode).map((node) =>
+      node.textContent.trim(),
+    );
+    expect(labels).toContain("Send to back");
+    expect(labels).not.toContain("Pop out");
+  });
+
+  it("does not hide a window flagged as popped when there is no channel", async () => {
+    seed("test.alpha", { poppedOut: true });
+    renderPopout(false);
+    hello();
+    await settle();
+    expect(section("test.alpha")).not.toBeNull();
+  });
+
+  it("opens the window's page, hides it, marks the menu and saves the flag", async () => {
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut();
+    expect(open).toHaveBeenCalledWith(`${window.location.pathname}?window=test.alpha`, "_blank");
+    expect(section("test.alpha")).toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBe(true);
+    expect(stored("test.alpha")["open"]).toBe(true);
+    expect(await barMenu("Window", "Windows")).toEqual(["test.alpha (popped out)", "test.beta"]);
+  });
+
+  it("shows an alert and keeps the window when the browser blocks the tab", async () => {
+    open.mockReturnValue(null);
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut();
+    expect(target.querySelector('[role="alert"]')?.textContent).toContain("blocked");
+    expect(section("test.alpha")).not.toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBeUndefined();
+  });
+
+  it("keeps the window hidden while the popped page answers every ping", async () => {
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut();
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    livePopup(60_000);
+    await settle();
+    expect(section("test.alpha")).toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBe(true);
+    expect(channel.posted.filter((message) => message.type === "ping").length).toBeGreaterThan(10);
+  });
+
+  it("brings the window back and tells the page to close when no one answers", async () => {
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut();
+    vi.advanceTimersByTime(18_000);
+    await settle();
+    expect(section("test.alpha")).toBeNull();
+    vi.advanceTimersByTime(6_000);
+    await settle();
+    expect(section("test.alpha")).not.toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBeUndefined();
+    expect(channel.count("close")).toBe(1);
+  });
+
+  it("brings the window back when a page that answered stops answering", async () => {
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut();
+    livePopup(10_000);
+    vi.advanceTimersByTime(10_000);
+    await settle();
+    expect(section("test.alpha")).not.toBeNull();
+    expect(channel.count("close")).toBe(1);
+  });
+
+  it("brings the window back after bye without alive, and keeps it after bye then alive", async () => {
+    seed("test.alpha");
+    seed("test.beta");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut("test.alpha");
+    await popOut("test.beta");
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    channel.deliver({ v: 1, type: "alive", kind: "topic", id: "test.beta" });
+    channel.deliver({ v: 1, type: "bye", ...alpha });
+    channel.deliver({ v: 1, type: "bye", kind: "topic", id: "test.beta" });
+    channel.deliver({ v: 1, type: "alive", kind: "topic", id: "test.beta" });
+    vi.advanceTimersByTime(2000);
+    await settle();
+    expect(section("test.alpha")).not.toBeNull();
+    expect(section("test.beta")).toBeNull();
+  });
+
+  it("brings the window back from the Windows menu and tells the page to close", async () => {
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut();
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    await barMenu("Window", "Windows", "test.alpha (popped out)");
+    expect(section("test.alpha")).not.toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBeUndefined();
+    expect(channel.count("close")).toBe(1);
+  });
+
+  it("brings the window back when the page asks to return", async () => {
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    await popOut();
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    channel.deliver({ v: 1, type: "return", ...alpha });
+    await settle();
+    expect(section("test.alpha")).not.toBeNull();
+    expect(channel.count("close")).toBe(1);
+  });
+
+  it("does not show a flagged window twice after a reload while the page answers", async () => {
+    seed("test.alpha", { poppedOut: true });
+    renderPopout();
+    hello();
+    await settle();
+    expect(section("test.alpha")).toBeNull();
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    livePopup(20_000);
+    await settle();
+    expect(section("test.alpha")).toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBe(true);
+  });
+
+  it("keeps a flagged window hidden when the page answers before the hello", async () => {
+    seed("test.alpha", { poppedOut: true });
+    renderPopout();
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    hello();
+    await settle();
+    expect(channel.count("close")).toBe(0);
+    expect(section("test.alpha")).toBeNull();
+    livePopup(20_000);
+    await settle();
+    expect(section("test.alpha")).toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBe(true);
+  });
+
+  it("shows a flagged window after the timeout when the page does not answer", async () => {
+    seed("test.alpha", { poppedOut: true });
+    renderPopout();
+    hello();
+    await settle();
+    expect(section("test.alpha")).toBeNull();
+    vi.advanceTimersByTime(8000);
+    await settle();
+    expect(section("test.alpha")).not.toBeNull();
+    expect(stored("test.alpha")["poppedOut"]).toBeUndefined();
+  });
+
+  it("pings at mount", () => {
+    renderPopout();
+    expect(channel.posted[0]).toEqual({ v: 1, type: "ping" });
+  });
+
+  it("does not watch a popped topic for auto open, and watches it again once back", async () => {
+    seed("test.alpha", { poppedOut: true });
+    renderPopout();
+    hello(["test.alpha"], { "test.alpha": { title: "Alpha", open_on_change: true } });
+    await settle();
+    const subscribes = (): number =>
+      last().sent.filter(
+        (message) => message["type"] === "subscribe" && message["topic"] === "test.alpha",
+      ).length;
+    expect(subscribes()).toBe(0);
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    channel.deliver({ v: 1, type: "return", ...alpha });
+    await settle();
+    expect(subscribes()).toBeGreaterThan(0);
+  });
+
+  describe("patches", () => {
+    async function popped(): Promise<void> {
+      seed("test.alpha");
+      renderPopout();
+      hello();
+      await settle();
+      await popOut();
+      channel.deliver({ v: 1, type: "alive", ...alpha });
+    }
+
+    it("applies a valid look change and the active tab, and saves them", async () => {
+      await popped();
+      channel.deliver({
+        v: 1,
+        type: "patch",
+        ...alpha,
+        patch: { fontSize: 120, activeTab: "Two", transparency: 50, colors: { text: "#112233" } },
+      });
+      expect(stored("test.alpha")).toMatchObject({
+        open: true,
+        poppedOut: true,
+        fontSize: 120,
+        activeTab: "Two",
+        transparency: 50,
+        colors: { text: "#112233" },
+      });
+    });
+
+    it("clears a value a patch sets to undefined", async () => {
+      await popped();
+      channel.deliver({ v: 1, type: "patch", ...alpha, patch: { fontSize: 120 } });
+      channel.deliver({ v: 1, type: "patch", ...alpha, patch: { fontSize: undefined } });
+      expect(stored("test.alpha")["fontSize"]).toBeUndefined();
+    });
+
+    it("ignores invalid values, other keys and a page that is not popped", async () => {
+      await popped();
+      channel.deliver({
+        v: 1,
+        type: "patch",
+        ...alpha,
+        patch: { fontSize: 9999, transparency: 7 },
+      });
+      channel.deliver({
+        v: 1,
+        type: "patch",
+        ...alpha,
+        patch: { open: false, x: 900, poppedOut: false } as never,
+      });
+      channel.deliver({
+        v: 1,
+        type: "patch",
+        kind: "topic",
+        id: "test.beta",
+        patch: { fontSize: 120 },
+      });
+      expect(stored("test.alpha")).toMatchObject({ open: true, ...rect, poppedOut: true });
+      expect(stored("test.alpha")["fontSize"]).toBeUndefined();
+      expect(stored("test.alpha")["transparency"]).toBeUndefined();
+      expect(stored("test.beta")).toEqual({});
+    });
+  });
+
+  it("tells a popped page to close when the main page already shows that window", async () => {
+    seed("test.alpha");
+    renderPopout();
+    hello();
+    await settle();
+    channel.deliver({ v: 1, type: "alive", ...alpha });
+    expect(channel.count("close")).toBe(1);
+    expect(section("test.alpha")).not.toBeNull();
+  });
+
+  it("adopts a popped topic it does not show", async () => {
+    renderPopout();
+    hello();
+    await settle();
+    channel.deliver({ v: 1, type: "alive", kind: "topic", id: "test.beta" });
+    await settle();
+    expect(section("test.beta")).toBeNull();
+    expect(stored("test.beta")).toMatchObject({ open: true, poppedOut: true });
+    expect(await barMenu("Window", "Windows")).toEqual(["test.alpha", "test.beta (popped out)"]);
+    livePopup(10_000, { kind: "topic", id: "test.beta" });
+    expect(stored("test.beta")["poppedOut"]).toBe(true);
+  });
+
+  describe("layouts", () => {
+    const answered = new Set<unknown>();
+    const list = { layouts: [{ name: "Combat", updated: 1, default: false }], default: null };
+
+    function pending(name: string): Record<string, unknown> {
+      const found = last().sent.find(
+        (m) => m["type"] === "request" && m["name"] === name && !answered.has(m["id"]),
+      );
+      if (found === undefined) throw new Error(`no pending ${name}`);
+      return found;
+    }
+
+    async function ok(name: string, data: unknown): Promise<void> {
+      const request = pending(name);
+      answered.add(request["id"]);
+      last().receive({ type: "response", id: request["id"], name, ok: true, data });
+      await settle();
+    }
+
+    async function startLayouts(): Promise<void> {
+      answered.clear();
+      await ok("web.layouts.list", list);
+      if (last().sent.some((m) => m["name"] === "web.layouts.load")) {
+        await ok("web.layouts.load", { name: null, layout: null, updated: null });
+      }
+      await ok("web.layouts.list", list);
+    }
+
+    it("tells a popped page to close when a layout clears its flag", async () => {
+      HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement): void {
+        this.setAttribute("open", "");
+      };
+      seed("test.alpha", { poppedOut: true });
+      renderPopout();
+      hello();
+      await settle();
+      channel.deliver({ v: 1, type: "alive", ...alpha });
+      await startLayouts();
+      expect(section("test.alpha")).toBeNull();
+      await barMenu("Window", "Layouts", "Load", "Combat");
+      await ok("web.layouts.load", {
+        name: "Combat",
+        layout: { version: 1, windows: { "test.beta": { open: true, ...rect } } },
+        updated: 1,
+      });
+      expect(channel.count("close")).toBe(1);
+      expect(stored("test.alpha")["poppedOut"]).toBeUndefined();
+      expect(section("test.beta")).not.toBeNull();
+      Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    });
+
+    it("keeps a window the layout marks popped out hidden until the timeout, with no tab opened", async () => {
+      renderPopout();
+      hello();
+      await settle();
+      await startLayouts();
+      await barMenu("Window", "Layouts", "Load", "Combat");
+      await ok("web.layouts.load", {
+        name: "Combat",
+        layout: { version: 1, windows: { "test.alpha": { open: true, ...rect, poppedOut: true } } },
+        updated: 1,
+      });
+      expect(open).not.toHaveBeenCalled();
+      expect(section("test.alpha")).toBeNull();
+      vi.advanceTimersByTime(8000);
+      await settle();
+      expect(section("test.alpha")).not.toBeNull();
+    });
+  });
+
+  describe("plugin windows", () => {
+    const web = {
+      id: "c.web",
+      name: "Web",
+      short_name: "web",
+      package: "plugins.core",
+      version: "1.0",
+      purpose: "p",
+      can_reload: true,
+      can_unload: true,
+    };
+    const webTarget = { kind: "plugin", id: "c.web" } as const;
+
+    async function withPlugins(): Promise<void> {
+      renderPopout();
+      hello([TOPIC]);
+      last().receive({ type: "snapshot", topic: TOPIC, data: { plugins: [web], settings: {} } });
+      await settle();
+    }
+
+    async function openWeb(): Promise<void> {
+      await barMenu("Plugins", "plugins.core", "Web");
+    }
+
+    it("pops out a plugin window, removes it and marks the Plugins menu", async () => {
+      await withPlugins();
+      await openWeb();
+      expect(section("plugin:c.web")).not.toBeNull();
+      await windowMenu("plugin:c.web", "Layer", "Pop out");
+      expect(open).toHaveBeenCalledWith(`${window.location.pathname}?plugin=c.web`, "_blank");
+      expect(section("plugin:c.web")).toBeNull();
+      expect(await barMenu("Plugins", "plugins.core")).toEqual(["Web (popped out)"]);
+    });
+
+    it("opens the window again and tells the page to close when its menu entry is chosen", async () => {
+      await withPlugins();
+      await openWeb();
+      await windowMenu("plugin:c.web", "Layer", "Pop out");
+      channel.deliver({ v: 1, type: "alive", ...webTarget });
+      await barMenu("Plugins", "plugins.core", "Web (popped out)");
+      expect(section("plugin:c.web")).not.toBeNull();
+      expect(channel.count("close", "c.web")).toBe(1);
+    });
+
+    it("adopts a popped plugin it does not show, so it survives a reload", async () => {
+      await withPlugins();
+      channel.deliver({ v: 1, type: "alive", ...webTarget });
+      await settle();
+      livePopup(10_000, webTarget);
+      expect(await barMenu("Plugins", "plugins.core")).toEqual(["Web (popped out)"]);
+    });
+
+    it("tells a popped plugin page to close when the window is shown here", async () => {
+      await withPlugins();
+      await openWeb();
+      channel.deliver({ v: 1, type: "alive", ...webTarget });
+      expect(channel.count("close", "c.web")).toBe(1);
+      expect(section("plugin:c.web")).not.toBeNull();
+    });
+
+    it("brings a lost plugin back", async () => {
+      await withPlugins();
+      await openWeb();
+      await windowMenu("plugin:c.web", "Layer", "Pop out");
+      vi.advanceTimersByTime(24_000);
+      await settle();
+      expect(section("plugin:c.web")).not.toBeNull();
+      expect(channel.count("close", "c.web")).toBe(1);
+    });
   });
 });

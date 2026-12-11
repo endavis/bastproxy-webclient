@@ -677,6 +677,11 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   wrapper (fixed, `z-index: 5`, `pointer-events: none`, rendered only while a window is open), so
   any number of layers stays above the output panel and below the menu bar popups and the dialog;
   each `.window` gets its layer as an inline `z-index`, set through the CSSOM.
+- **Pop out.** **Pop out** is the last entry of the **Layer** group (`windowMenu`'s `popOut`; in a
+  popped page the group holds **Return to main page** instead, `popIn`). `DataWindow` and
+  `PluginWindow` pass `onpopout` and `filled` to `WindowShell`; `filled` makes the window fill
+  the page with no rect, resize, move or shade. The main page stores `poppedOut` with the window's
+  record and hides the window while its tab answers; see Pop-out windows below.
 - **Tabs.** Content calls `tabs.declare([{id, label, spans?}])` on the `WindowTabs` its snippet receives, from an
   `$effect` whenever its list changes, and renders the section whose id is `tabs.active` (the contract is
   documented in `tabs.ts`). The shell shows a tab bar (`role="tablist"`, buttons with `role="tab"`
@@ -688,9 +693,9 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   id is ignored, and with `first` a saved choice that names a declared tab stands. A press on the tab bar
   does not start a drag. A view that is one `tabs` node declares its labels (see Views).
 - **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded`, `autoWidth`, `activeTab`,
-  `fontFamily`, `fontSize`, `layer`, `colors` and `transparency` once set; `autoWidth` (the name is kept so saved windows keep the setting) is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
+  `fontFamily`, `fontSize`, `layer`, `colors`, `transparency` and `poppedOut` once set; `autoWidth` (the name is kept so saved windows keep the setting) is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
   field of the wrong type is dropped and the rest of the record is kept, so records saved before
-  those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `colors` and `transparency` are validated as described under Per-window colours and Transparency. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
+  those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `poppedOut` is kept only when it is true and `open` is true. `colors` and `transparency` are validated as described under Per-window colours and Transparency. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
   open come back for the topics the proxy announces, in the `hello` or a later `topics` message; a stored topic it does not announce stays closed. A topic the proxy stops announcing closes its window but leaves the stored record untouched, so the window comes back at the same place when the topic is listed again.
   Blocked or full storage only means nothing is remembered.
 - **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the colours in `applyColors` (`--window-*` custom properties on the section), the layer as `element.style.zIndex` in `WindowShell`, the temporary `width: max-content` and `flex: none` of auto-size in `measureWidth`, `measureTitleWidth` and `measureHeight`, and a view
@@ -704,6 +709,102 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   button and the close button call `focusInput()` after `tick()`. `focus.ts` is unchanged.
 - **Layout.** `position: fixed` and `z-index: 5`, below the menu popup (10). A rect is re-clamped when
   the browser window resizes. There is no bring-to-front.
+
+### Pop-out windows
+
+Every window's menu has **Pop out** in its **Layer** group, for data windows and plugin windows
+alike. It opens the window on its own in a new browser tab at `<client directory>?window=<topic>`
+(or `?plugin=<id>`) and hides it in the main page. No core change is needed: the tab shares the login
+cookie, opens its own socket and shows only that window, filling the page.
+
+| File                                | Holds                                                                                                                           |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| `lib/popout/target.ts`              | `PopoutTarget`, `parsePopoutTarget`, `popoutQuery`, `popoutUrl` and `targetKey`                                                 |
+| `lib/popout/channel.ts`             | The channel name, `PopoutMessage`, `parsePopoutMessage` and `openPopoutChannel` (null without `BroadcastChannel`)               |
+| `lib/popout/liveness.ts`            | `createLiveness`: which popped pages still answer, as pure bookkeeping, and the timeout constants                               |
+| `lib/popout/PoppedWindow.svelte`    | The page `main.ts` mounts when the URL has a target: one `filled` window, a status bar and the login-expired dialog; never `App` |
+
+**The page.** `parsePopoutTarget` accepts exactly one of `window` (a topic) or `plugin` (a plugin
+id), non-empty, at most 256 printable ASCII characters. `main.ts` mounts `PoppedWindow` for a valid
+target and `App` otherwise (`App` gets the channel as its `popout` prop; without it, or without
+`BroadcastChannel`, there is no **Pop out** item and nothing is hidden). The popped page has no
+output panel, input line, menu bar, layout probe, plugin menu or auto-open watch. It sets
+`document.title` from the window's title (`DataWindow` reports it through `ontitle`) and renders a
+hidden `<h1>`. A `filled` `WindowShell` has no place of its own: no inline rect, no resize, move,
+corner or shade, and its close button and **Layer > Return to main page** bring the window back.
+`loginUrl(location, query)` keeps the window's query in `next`, so logging in again from the
+login-expired dialog lands on the same window. If the session is already gone when the popped URL
+loads, core's `_client` redirect builds `next` from the path only and drops the query, so the user
+lands on the main page; no core change is required.
+
+**Protocol.** The main page and the popped pages talk on a `BroadcastChannel` named
+`bastproxy-webclient.popout`. Every message is `{v:1, type, kind:"topic"|"plugin", id}` except `ping`,
+and every received message goes through `parsePopoutMessage`, because any same-origin page can post
+on the channel.
+
+| From   | To     | Message  | Meaning                                                                                    |
+| :----- | :----- | :------- | :----------------------------------------------------------------------------------------- |
+| popped | main   | `alive`  | Sent at start and on each `ping`.                                                          |
+| popped | main   | `bye`    | Sent on `pagehide`.                                                                        |
+| popped | main   | `return` | The user asked to bring the window back.                                                   |
+| popped | main   | `patch`  | A change of `fontFamily`, `fontSize`, `colors`, `transparency` or `activeTab`.             |
+| main   | popped | `ping`   | Asks every popped page to answer with `alive`.                                             |
+| main   | popped | `close`  | The window is back in the main page; the page closes its connection and its tab.           |
+
+**Why a ping, not a heartbeat, and not storage events.** A background tab has its timers throttled
+(Chrome's intensive throttling can slow them to one per minute), so a heartbeat from the popped
+page would look like a crash. Message events are not throttled, so the main page pings and the
+popped page answers; if the main page's own timer is throttled, detection is only slower, never
+wrong. A `storage` event fires only when a key is written, so it would put liveness data into the
+`localStorage` the main page owns, and it cannot carry a request and its reply cleanly;
+`BroadcastChannel` carries real messages and persists nothing.
+
+**Liveness.** The main page sends `ping` every `PING_EVERY_MS` (2000) while anything is popped out,
+also at mount and whenever the popped set changes. `createLiveness` tracks the keys (`topic:<id>`
+or `plugin:<id>`) waiting for an answer: `LOAD_TIMEOUT_MS` (20000) after `window.open`,
+`PING_TIMEOUT_MS` (5000) after a ping or when the page loads with the flag already saved, and
+`BYE_GRACE_MS` (2000) after `bye`, so a reloaded popped page can answer again. A lost key (tab
+crashed, or closed without `bye`) brings the window back: the topic's `poppedOut` is cleared and
+saved, a plugin's window opens through `openPlugin`. Any change that takes a key out of the popped
+set (bring-back from the menu, a timeout, a `return`, a layout) posts `close` for it, so a frozen
+tab closes itself when it resumes. `alive` for a key the main page does not have as popped is
+answered `close` when the main page shows that window, and otherwise adopted (a topic is restored
+and flagged, a plugin is added to the in-memory set); adopting keeps plugin pop-outs after a
+reload of the main page. Two main tabs on one origin both react to the channel: a known limitation.
+
+**State.** A topic window is popped out when its stored `open` and `poppedOut` are both true;
+`poppedOut` is kept only when true and `open` is true, in `WindowRecord`, `WindowState`, the
+snapshot and layouts. Plugin windows are not saved, so the set of popped plugins lives in memory.
+`openTopics` and `autoTopics` leave out popped topics, so a popped topic is neither drawn nor
+watched in the main page. On a reload a flagged window stays hidden until the popped page answers
+(stays popped) or `PING_TIMEOUT_MS` passes (comes back, flag cleared and saved). Loading a layout
+that marks windows popped out does not open tabs, because a browser blocks `window.open` after
+an `await`; those windows come back after the timeout unless their tab is open.
+
+**The main page owns every `localStorage` write.** The popped page reads `loadWindow` and
+`loadAppearance` once and again on a `storage` event, keeps its own changes in memory and sends them
+as `patch`. The main page merges each patch into `toRecord(existing)`, checks it with
+`parseWindowRecord` and applies only the keys named in the patch that pass; a value that does not
+parse is ignored and `undefined` clears. Plugin windows are not saved, so their patches are
+ignored.
+
+**Menus.** The Window > Windows list shows a popped topic as one action, `<title> (popped out)`,
+that brings it back instead of the Enable and Options groups; the Plugins menu labels a popped plugin
+`<name> (popped out)` and choosing it brings it back (`pluginMenuItems(state, open, popped,
+bringBack)`).
+
+**Popup blockers.** `window.open(url, "_blank")` is called without `noopener`, because with it the
+call always returns null and a block could not be seen. A null result shows the error notice "The
+browser blocked the new tab. Allow pop-ups for this page to pop out windows." and the window is not
+marked popped.
+
+**Requests.** The popped page uses the same `connection.call`, `request` and `send` on its own
+socket; a view-only session is refused by the proxy as in the main page.
+
+Tests: `target.test.ts`, `channel.test.ts`, `liveness.test.ts`, `PoppedWindow.test.ts`, the
+`filled` and Pop out cases in `WindowShell.test.ts`, `DataWindow.test.ts` and `PluginWindow.test.ts`,
+`menu.test.ts` (both), `session.test.ts`, `main.test.ts` and the "App pop out" cases in `App.test.ts`.
+`e2e/popout.spec.ts` and `e2e-integration/popout.spec.ts` drive it in a real browser.
 
 ## Layouts
 
@@ -721,7 +822,7 @@ client.
 
 **Payload.** A layout is `{"version":1,"windows":{"<topic>":WindowRecord}}`, plus an optional `"appearance"` key (the global defaults: font type and size, colours, transparency) written only when
 they are not empty. The windows are the same record
-`localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer, colours, transparency), validated by
+`localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer, colours, transparency, popped out), validated by
 `parseWindowRecord`. A record that cannot be used is left out when a layout loads; a payload of another
 version or shape is refused with a notice. The proxy limits a layout to 32768 bytes and 50 layouts, and a
 name to 64 characters. A layout holds only windows of topics the user opened or moved, since only those
@@ -748,7 +849,10 @@ A `view_only` refusal of a later write also switches the session to view-only ac
 windows that are not in it, saves each change to `localStorage` and clears the "held open" marks of
 windows opened by hand. Loading therefore replaces what the browser has stored. It also replaces the
 global defaults with the layout's `appearance`; a layout without the key clears them. A payload that
-cannot be read changes nothing.
+cannot be read changes nothing. A record with `poppedOut` set does not open a tab (a browser blocks
+`window.open` after an `await`): the window stays hidden until a popped page answers and comes back
+after the timeout otherwise, and a window the layout clears the flag of posts `close` to its page (see
+Pop-out windows).
 
 **Startup default.** When the page opens with no `bastproxy-webclient.window.*` key (or with storage the
 browser refuses), the first probe that finds the plugin is followed by `web.layouts.load` with no name,
@@ -760,6 +864,7 @@ Tests: `layouts.test.ts`, `menu.test.ts`, `LayoutDialog.test.ts`, the `request` 
 `e2e/layouts.spec.ts` drives a mocked proxy (`layoutProxy` in `e2e/socket.ts`, which stores layouts
 the way the plugin does): save then load, loading closes other windows, rename, default and delete, an
 error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, a saved layout restoring a window's colours and transparency, and a layout's global appearance recolouring windows and a layout without one clearing it.
+`e2e/popout.spec.ts` drives two pages of one context on a mocked proxy (`context.routeWebSocket`): the popped tab shows the window alone while the main page hides it and marks the menu, a live update reaches the tab, a link click sends its `call` on the tab's own socket, closing the tab brings the window back, a reload of the main page does not show it twice, bringing it back from the menu or the tab's Return button closes the tab, and a blocked `window.open` shows the alert.
 `e2e/header-rows.spec.ts` drives a mocked view with `header_rows` and checks the band's height, clipping, colours and width. `e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
 
 ## Plugin menu
@@ -778,7 +883,7 @@ this section is the client. The menu is hidden while the hello's `topics` lack `
 | `lib/plugins/help.ts`              | `helpBlocks` (headings, lists, code and paragraphs) and `inlineCode`: the Help tab's text as data, rendered without `{@html}`                                                                                                          |
 | `lib/plugins/colourCode.ts`        | `codeColour` (a colour code to `#rrggbb`) and `nearestCode` (a `#rrggbb` to the nearest palette code)                                                                                                                                  |
 | `lib/plugins/roles.ts`             | `PLUGIN_ROLES` and the `roleColours` attachment: one `--plugin-*` custom property per kind of text                                                                                                                                     |
-| `lib/plugins/menu.ts`              | `pluginMenuItems(state, open)`: one group per package, one item per plugin                                                                                                                                                             |
+| `lib/plugins/menu.ts`              | `pluginMenuItems(state, open, popped, bringBack)`: one group per package, one item per plugin, `<name> (popped out)` for a popped one                                                                                                  |
 | `lib/plugins/PluginWindow.svelte`  | A `WindowShell` named `<plugin name> plugin`, with the tabs Settings, Commands and Help                                                                                                                                                |
 | `lib/plugins/PluginContent.svelte` | The tab contents, the fetch of the plugin's detail, the filter and `sendLine` (a child of the shell, because only a child can declare the tabs)                                                                                        |
 | `lib/plugins/PluginViewTab.svelte` | One extra tab: `ViewNodes` plus the link result line (`callLink`, a dismiss button, cleared by `onInputSent`)                                                                                                                          |
@@ -788,6 +893,12 @@ this section is the client. The menu is hidden while the hello's `topics` lack `
 | `lib/plugins/CommandRow.svelte`    | One command's form, Run and Insert                                                                                                                                                                                                     |
 | `lib/plugins/HelpText.svelte`      | The help blocks as elements                                                                                                                                                                                                            |
 | `lib/terminal/insert.ts`           | `insertText` and `onInsertText`: how Insert reaches the input line (`InputLine.svelte` subscribes); a copy of the pattern in `activity.ts`                                                                                             |
+
+**Pop out.** A plugin window has **Pop out** in its Layer group like a data window. The window then
+leaves the main page (its in-memory state is dropped), the Plugins menu labels the plugin
+`<name> (popped out)`, and choosing that entry opens the window again and closes the tab. Plugin
+windows are not saved, so a popped plugin is tracked in memory and found again after a reload of the
+main page by its `alive` answer (see Pop-out windows).
 
 **Data.** `App.svelte` follows `web.plugins.state` with `connection.watch`, whose snapshot and updates
 both hold `{plugins, settings}`. The topic is not offered as a data window under Window > Windows. Before
@@ -1006,6 +1117,10 @@ The specs log in through the real login form (`e2e-integration/proxy.ts`) and co
 - `plugins.spec.ts`: Plugins > the cookbook plugin opens a window whose `greeting` setting changes
   and is restored to its default, and whose Commands and Help tabs show; it skips when the proxy lacks
   `web.plugins.state`;
+- `popout.spec.ts`: "Cookbook status" popped out from its window menu opens a tab that shows the window
+  alone, `#bp.test.cookbook.greet` in the main page updates the tab's visit count live, the main page
+  hides the window and marks it "(popped out)", a reload of the main page keeps it hidden, closing the
+  tab brings it back, and popping out again and choosing the "(popped out)" entry closes the tab;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the

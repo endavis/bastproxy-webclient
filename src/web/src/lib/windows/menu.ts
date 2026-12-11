@@ -21,6 +21,10 @@ export interface WindowMenuInput {
   plugin: readonly MenuItem[];
   front?: (() => void) | undefined;
   back?: (() => void) | undefined;
+  /** Show the window in its own browser tab; the last entry of the Layer group. */
+  popOut?: (() => void) | undefined;
+  /** Bring a popped-out window back to the main page; the popped page's Layer entry. */
+  popIn?: (() => void) | undefined;
   autoOpen?: Toggle | undefined;
   autoSize?: Toggle | undefined;
   font?:
@@ -57,6 +61,8 @@ export function windowMenu(input: WindowMenuInput): readonly MenuItem[] {
     ...group("Layer", [
       ...action("Send to front", input.front),
       ...action("Send to back", input.back),
+      ...action("Pop out", input.popOut),
+      ...action("Return to main page", input.popIn),
     ]),
     ...group("Auto", [
       ...check("Auto open/hide", input.autoOpen),

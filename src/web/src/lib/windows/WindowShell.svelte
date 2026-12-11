@@ -61,6 +61,8 @@
     onmenu = undefined,
     onraise = undefined,
     onlower = undefined,
+    onpopout = undefined,
+    filled = false,
     ontab = () => undefined,
     onclose,
     children,
@@ -113,6 +115,13 @@
     ontransparency?: ((value: Transparency | undefined) => void) | undefined;
     /** Called with the window's menu items whenever they change, and with null when the window goes. */
     onmenu?: ((items: readonly MenuItem[] | null) => void) | undefined;
+    /** Called to show the window in its own browser tab; without it there is no Pop out item. */
+    onpopout?: (() => void) | undefined;
+    /**
+     * Whether the window fills the page, as a popped-out window does: it has no place of its own,
+     * cannot be moved, resized or shaded, and its close button and menu return it to the main page.
+     */
+    filled?: boolean;
     ontab?: (name: string) => void;
     onclose: () => void;
     children: Snippet<[WindowTabs]>;
@@ -156,11 +165,11 @@
   }
 
   $effect(() => {
-    if (element) applyRect(element, current, shaded);
+    if (element && !filled) applyRect(element, current, shaded);
   });
 
   $effect(() => {
-    if (element) element.style.zIndex = layer === undefined ? "" : String(layer);
+    if (element && !filled) element.style.zIndex = layer === undefined ? "" : String(layer);
   });
 
   // What the window shows: its own values over the global ones.
@@ -200,7 +209,14 @@
   // Size the width and height to the body's content. Measuring touches the DOM, so what it reads that is
   // not a dependency of the effect (the current rect) is read untracked.
   function fit(): void {
-    if (!autoWidth || shaded || element === undefined || body === undefined || bar === undefined)
+    if (
+      filled ||
+      !autoWidth ||
+      shaded ||
+      element === undefined ||
+      body === undefined ||
+      bar === undefined
+    )
       return;
     // The title bar sets a floor: a window narrower than it cuts the title and wraps the buttons.
     const needed = Math.max(measureWidth(element, body), measureTitleWidth(element, bar));
@@ -237,6 +253,7 @@
   });
 
   $effect(() => {
+    if (filled) return;
     const onresize = (): void => {
       if (autoWidth) fit();
       const next = clampRect(current, viewport());
@@ -257,7 +274,7 @@
   });
 
   function begin(mode: "move" | "resize", event: PointerEvent): void {
-    if (event.button !== 0) return;
+    if (filled || event.button !== 0) return;
     event.preventDefault();
     const target = event.currentTarget;
     if (target instanceof Element && typeof target.setPointerCapture === "function") {
@@ -294,6 +311,10 @@
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.target !== event.currentTarget) return;
+    if (filled) {
+      if (event.key === "Escape") event.preventDefault();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       focusInput();
@@ -409,6 +430,17 @@
           : () => {
               void reorder(onlower);
             },
+      popOut:
+        onpopout === undefined || filled
+          ? undefined
+          : () => {
+              void reorder(onpopout);
+            },
+      popIn: filled
+        ? () => {
+            void close();
+          }
+        : undefined,
       autoOpen:
         onautoopen === undefined
           ? undefined
@@ -527,6 +559,7 @@
   bind:this={element}
   class="window"
   class:shaded
+  class:filled
   data-owns-focus
   data-window={name}
   aria-label={badge.length > 0 ? `${title}, ${badgeText(badge)}` : title}
@@ -578,19 +611,21 @@
         aria-label="Colour for {title}"
         onchange={onpicked}
       />
+      {#if !filled}
+        <button
+          type="button"
+          aria-label="{shaded ? 'Restore' : 'Shade'} {title}"
+          aria-expanded={!shaded}
+          onclick={() => {
+            void toggleShade();
+          }}
+        >
+          {shaded ? "+" : "_"}
+        </button>
+      {/if}
       <button
         type="button"
-        aria-label="{shaded ? 'Restore' : 'Shade'} {title}"
-        aria-expanded={!shaded}
-        onclick={() => {
-          void toggleShade();
-        }}
-      >
-        {shaded ? "+" : "_"}
-      </button>
-      <button
-        type="button"
-        aria-label="Close {title}"
+        aria-label={filled ? `Return ${title} to the main page` : `Close ${title}`}
         onclick={() => {
           void close();
         }}
@@ -634,16 +669,18 @@
   >
     {@render children(tabs)}
   </div>
-  <div
-    class="corner"
-    role="presentation"
-    onpointerdown={(event) => {
-      begin("resize", event);
-    }}
-    onpointermove={track}
-    onpointerup={end}
-    onpointercancel={end}
-  ></div>
+  {#if !filled}
+    <div
+      class="corner"
+      role="presentation"
+      onpointerdown={(event) => {
+        begin("resize", event);
+      }}
+      onpointermove={track}
+      onpointerup={end}
+      onpointercancel={end}
+    ></div>
+  {/if}
 </section>
 
 <style>
@@ -655,6 +692,15 @@
     color: var(--window-text, #e5e5e5);
     background: var(--window-bg, #1a1a1a);
     border: 1px solid var(--window-border, #888);
+  }
+  /* In a popped-out page the window is the page's flex child, above the status bar. */
+  .window.filled {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .filled .title {
+    cursor: default;
   }
   .title {
     display: flex;
