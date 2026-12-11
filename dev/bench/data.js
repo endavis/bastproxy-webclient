@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797024728331,
+  "lastUpdate": 1797031117197,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4425,6 +4425,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 6.038041029252826e-7",
             "extra": "mean: 1.8354571600711531 usec\nrounds: 59748"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "60dd8e06fcf34fe3933de98576f8dc074371dcf8",
+          "message": "fix: keep an auto-sized window free of an empty scrollbar (merges PR #166, addresses #165)\n\n* fix: keep an auto-sized window from showing a scrollbar it does not need\n\nAn auto-sized window could keep a vertical scrollbar with nothing real to\nscroll, for two measured reasons.\n\nAt a fractional devicePixelRatio the layout snaps the window to device\npixels, so the body came out narrower than its max-content width (566.67\nagainst 566.78 px at a ratio of 1.5). Every pre-wrap row then wrapped, the\ncontent grew far past the fitted height, and the scrollbar that appeared\nnarrowed the body further. measureWidth and measureTitleWidth now add one\npixel of slack when the ratio is not an integer.\n\nOpening or closing a details section changes only its open attribute, which\nthe fit observer did not watch, so the window never re-fitted and a\nscrollbar stayed after the rows were collapsed. The observer now also\nwatches open.\n\nAddresses #165\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* fix: measure an auto-sized window's height with fractional chrome\n\nmeasureHeight took the window's chrome (title bar, borders) from the\nrounded offsetHeight of the section and the body. When the chrome has a\nfractional height, which depends on the root font size, the body could end\na fraction of a pixel shorter than its content. scrollHeight rounds to an\ninteger, so it hid the overflow, but the browser still showed a vertical\nscrollbar, which narrowed the body and wrapped its rows.\n\nmeasureHeight now also reads the fractional chrome from the bounding rects\nand returns the larger of the old result and the ceiling of the exact\ntotal. Measured at a device pixel ratio of 2 with a root font size of\n15.25px: the section was 378px, the body 324.5625px and its content\n324.75px, so 379px was needed.\n\nAddresses #165\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T23:18:04Z",
+          "tree_id": "fd99d3321d2d18942c4806186bb3bd4abcdc56e9",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/60dd8e06fcf34fe3933de98576f8dc074371dcf8"
+        },
+        "date": 1797031116250,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 15751470.320749434,
+            "unit": "iter/sec",
+            "range": "stddev: 3.6885894807872175e-8",
+            "extra": "mean: 63.48613682639509 nsec\nrounds: 161577"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 15709959.614866102,
+            "unit": "iter/sec",
+            "range": "stddev: 8.396761437004025e-9",
+            "extra": "mean: 63.65388737560565 nsec\nrounds: 162629"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11431477.794101486,
+            "unit": "iter/sec",
+            "range": "stddev: 8.057341918307491e-9",
+            "extra": "mean: 87.47775379627546 nsec\nrounds: 115969"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4277199.630202884,
+            "unit": "iter/sec",
+            "range": "stddev: 2.247500254088035e-8",
+            "extra": "mean: 233.79783186611894 nsec\nrounds: 44536"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 824834.9238238189,
+            "unit": "iter/sec",
+            "range": "stddev: 8.375029820634128e-8",
+            "extra": "mean: 1.2123637968239032 usec\nrounds: 83907"
           }
         ]
       }
