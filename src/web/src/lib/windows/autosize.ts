@@ -1,4 +1,14 @@
 /**
+ * One CSS pixel of slack for a fractional `devicePixelRatio`. Layout snaps to device pixels, so a
+ * section set to the ceiling of the max-content width can lay out a fraction narrower than the
+ * content; every `pre-wrap` line then wraps, a scrollbar appears and the width never re-fits.
+ * At an integer ratio the ceiling is exact, so no slack is added.
+ */
+function snapSlack(): number {
+  return Number.isInteger(window.devicePixelRatio) ? 0 : 1;
+}
+
+/**
  * The width a window needs to show its body without wrapping or scrolling sideways: the body's
  * max-content width plus the body's vertical scrollbar and the section's border. The width is
  * set through the CSSOM, which a `style-src` without 'unsafe-inline' allows, and removed again
@@ -9,7 +19,7 @@ export function measureWidth(section: HTMLElement, body: HTMLElement): number {
   const border = section.offsetWidth - section.clientWidth;
   body.style.setProperty("width", "max-content");
   try {
-    return Math.ceil(body.getBoundingClientRect().width) + scrollbar + border;
+    return Math.ceil(body.getBoundingClientRect().width) + scrollbar + border + snapSlack();
   } finally {
     body.style.removeProperty("width");
   }
@@ -24,7 +34,7 @@ export function measureTitleWidth(section: HTMLElement, title: HTMLElement): num
   const border = section.offsetWidth - section.clientWidth;
   title.style.setProperty("width", "max-content");
   try {
-    return Math.ceil(title.getBoundingClientRect().width) + border;
+    return Math.ceil(title.getBoundingClientRect().width) + border + snapSlack();
   } finally {
     title.style.removeProperty("width");
   }
@@ -36,12 +46,19 @@ export function measureTitleWidth(section: HTMLElement, title: HTMLElement): num
  * normally flexes to the section's height, so it is measured with `flex: none`, which lets it
  * take its content height; `scrollHeight` is not used because it cannot shrink below the box.
  * The property is set through the CSSOM and removed again before returning.
+ *
+ * `offsetHeight` rounds, so the chrome taken from it can be up to 0.5px short, and a body short
+ * by a sub-pixel gets a vertical scrollbar that `scrollHeight` hides (it reads equal to
+ * `clientHeight`). The chrome is therefore also taken from the fractional rects, and the larger
+ * of the two results wins.
  */
 export function measureHeight(section: HTMLElement, body: HTMLElement): number {
   const chrome = section.offsetHeight - body.offsetHeight;
+  const exactChrome = section.getBoundingClientRect().height - body.getBoundingClientRect().height;
   body.style.setProperty("flex", "none");
   try {
-    return Math.ceil(body.getBoundingClientRect().height) + chrome;
+    const content = body.getBoundingClientRect().height;
+    return Math.max(Math.ceil(content) + chrome, Math.ceil(content + exactChrome));
   } finally {
     body.style.removeProperty("flex");
   }

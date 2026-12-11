@@ -702,6 +702,24 @@ describe("auto width", () => {
     expect(onmove).toHaveBeenCalledWith({ ...rect, height: 120 });
   });
 
+  it("re-fits when a details element in the body opens and closes", async () => {
+    measureTall.mockReturnValue(350);
+    render({ autoWidth: true });
+    const details = document.createElement("details");
+    target.querySelector(".body")?.append(details);
+    await settle();
+    measureTall.mockReturnValue(500);
+    onmove.mockReset();
+    details.open = true;
+    await settle();
+    expect(onmove).toHaveBeenCalledWith({ ...rect, height: 500 });
+    measureTall.mockReturnValue(350);
+    onmove.mockReset();
+    details.open = false;
+    await settle();
+    expect(onmove).toHaveBeenCalledWith({ ...rect, height: 350 });
+  });
+
   it("clamps the height to the viewport and the minimum, moving y up near the bottom", () => {
     measureTall.mockReturnValue(1500);
     render({ autoWidth: true });
