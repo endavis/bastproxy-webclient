@@ -374,8 +374,17 @@ from Svelte's element types, so `vite-env.d.ts` declares it.
 
 ## Data windows
 
+The proxy sends a `topics` message (`{"v":1,"type":"topics","topics":[...],"topic_hints"?,"packages"?}`)
+to every socket when providers come or go. It replaces `connState.topics`, `topicHints` and `packages`
+as a whole; a left-out `topic_hints` or `packages` means none, as in `hello`. A topic that is newly
+listed and watched or wanted is subscribed again, as `hello` does. A `topic_removed` error also drops
+the topic from `connState.topics`. The Window menu and the open windows follow `connState.topics`, so
+a removed topic's window closes at once. Its saved layout stays, with `open` still true: `App` only
+drops the topic's "held until change" mark (`topicRemoved`), it does not call `closeWindow`. When the
+topic is listed again the window returns at its saved rect and subscribes again.
+
 The **Window** menu, before **Help**, has a **Windows** group that lists `connState.topics` (the topics
-of the last `hello`), one group per topic holding a checkable **Enable** (`menuitemcheckbox`,
+of the last `hello`, replaced by each later `topics` message), one group per topic holding a checkable **Enable** (`menuitemcheckbox`,
 `aria-checked`) and **Options** (see Window menu below); with no topics **Windows** holds one disabled
 "No topics" item. Checking **Enable** opens a floating `DataWindow` that calls
 `connection.subscribe(topic)`; unchecking it or the close button calls `connection.unsubscribe(topic)`,
@@ -682,7 +691,7 @@ definition list, an array of objects as a table, other arrays as a list, `null` 
   `fontFamily`, `fontSize`, `layer`, `colors` and `transparency` once set; `autoWidth` (the name is kept so saved windows keep the setting) is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
   field of the wrong type is dropped and the rest of the record is kept, so records saved before
   those fields existed still load. `fontFamily` is an id from the fixed list, never CSS, and `fontSize` an integer percentage from 50 to 200; an unknown id or an out-of-range size is dropped. `layer` is a safe integer of at least 1; anything else is dropped. `colors` and `transparency` are validated as described under Per-window colours and Transparency. `windowStore.ts` does the loading and saving. After a `hello` the windows saved as
-  open come back for the topics the proxy announces; a stored topic it does not announce stays closed.
+  open come back for the topics the proxy announces, in the `hello` or a later `topics` message; a stored topic it does not announce stays closed. A topic the proxy stops announcing closes its window but leaves the stored record untouched, so the window comes back at the same place when the topic is listed again.
   Blocked or full storage only means nothing is remembered.
 - **CSP.** The geometry is written with `element.style.setProperty` in `applyRect`, the font in `applyFont` (on `.body`, as `font-family` and `font-size: NN%`), the colours in `applyColors` (`--window-*` custom properties on the section), the layer as `element.style.zIndex` in `WindowShell`, the temporary `width: max-content` and `flex: none` of auto-size in `measureWidth`, `measureTitleWidth` and `measureHeight`, and a view
   column's width in `applyWidth` (an `{@attach}` on `<col>`, as `NNch`), the only places that write
@@ -990,6 +999,10 @@ The specs log in through the real login form (`e2e-integration/proxy.ts`) and co
   has a checked item, an item that runs a command, a display-only checked item and a badge;
 - `header-rows.spec.ts`: the "Cookbook header" window, cycled with `#bp.test.cookbook.header
   empty|short|long`, keeps its header band the same height and clips long text;
+- `topics.spec.ts`: unloading the cookbook plugin (`#bp.core.pluginm.unload plugins.test.cookbook`)
+  closes a moved "Cookbook status" window and removes the three cookbook entries from Window >
+  Windows (the fixture's "Integration menu" stays); loading it again brings the entries back and
+  reopens the window at the same left and top;
 - `plugins.spec.ts`: Plugins > the cookbook plugin opens a window whose `greeting` setting changes
   and is restored to its default, and whose Commands and Help tabs show; it skips when the proxy lacks
   `web.plugins.state`;

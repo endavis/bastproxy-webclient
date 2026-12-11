@@ -141,6 +141,18 @@ describe("packages", () => {
   });
 });
 
+describe("the topics message", () => {
+  it("has optional topic_hints and packages", () => {
+    expect(MESSAGE_FIELDS.topics.required).toContain("topics");
+    expect(sorted(MESSAGE_FIELDS.topics.optional)).toEqual(["packages", "topic_hints"]);
+    const props = def("topics")["properties"] as Record<string, Json>;
+    expect(props["topic_hints"]).toEqual({ $ref: "#/$defs/topicHints" });
+    expect(props["packages"]?.["items"]).toEqual({ $ref: "#/$defs/package" });
+    expect(def("topics")["required"]).not.toContain("packages");
+    expect(def("topics")["required"]).not.toContain("topic_hints");
+  });
+});
+
 describe("provider display hints", () => {
   it("are an optional hello field", () => {
     expect(MESSAGE_FIELDS.hello.optional).toContain("topic_hints");

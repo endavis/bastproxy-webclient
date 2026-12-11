@@ -5,6 +5,7 @@ export const PROTOCOL_VERSION = 1;
 
 export const SERVER_MESSAGE_TYPES = [
   "hello",
+  "topics",
   "output",
   "replay",
   "snapshot",
@@ -103,6 +104,12 @@ interface HelloMessage extends Envelope<"hello"> {
   topic_hints?: unknown;
   packages?: unknown;
 }
+/** The proxy's topic list after providers came or went; it replaces the one in hello. */
+interface TopicsMessage extends Envelope<"topics"> {
+  topics: string[];
+  topic_hints?: unknown;
+  packages?: unknown;
+}
 interface OutputMessage extends Envelope<"output">, OutputLine {}
 /** The recent output the proxy sends once after hello, oldest first. */
 interface ReplayMessage extends Envelope<"replay"> {
@@ -157,6 +164,7 @@ export interface ErrorMessage extends Envelope<"error"> {
 }
 export type ServerMessage =
   | HelloMessage
+  | TopicsMessage
   | OutputMessage
   | ReplayMessage
   | SnapshotMessage
@@ -204,6 +212,7 @@ export const MESSAGE_FIELDS = {
     required: [...BASE, "protocol", "proxy", "connection", "topics", "view_only"],
     optional: ["topic_hints", "packages"],
   },
+  topics: { required: [...BASE, "topics"], optional: ["topic_hints", "packages"] },
   output: { required: [...BASE, "spans", "prompt", "record"], optional: [] },
   replay: { required: [...BASE, "lines"], optional: ["resumed"] },
   snapshot: { required: [...BASE, "topic", "data"], optional: ["unavailable"] },
@@ -339,6 +348,7 @@ const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
     typeof m["connection"] === "string" &&
     isStringArray(m["topics"]) &&
     typeof m["view_only"] === "boolean",
+  topics: (m) => isStringArray(m["topics"]),
   output: isOutput,
   replay: (m) =>
     Array.isArray(m["lines"]) &&
