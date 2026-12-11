@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797018277950,
+  "lastUpdate": 1797024728331,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4366,6 +4366,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.740861250045507e-7",
             "extra": "mean: 1.1104000707943658 usec\nrounds: 93232"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1d579e7a7dad8df022dc64ca6f95b9b34dc86a0e",
+          "message": "feat: show a view span's hover text (merges PR #163, addresses #162)\n\nVendor the view schema and the tooltip example from core 60024b2e\n(endavis/bastproxy#1060). A span's tooltip is parsed like copy text\n(1 to 1024 code points, newlines allowed, no other control character)\nand shown as the native title: on a plain, countdown, table cell or\nsummary span directly, and on a link or copy button with the command\nline or \"Copy to clipboard\" under it, on title and aria-description.\nSpans without the field are unchanged.\n\nAddresses #162\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T21:31:21Z",
+          "tree_id": "eb60a4db4d69b21b26fe1c28ae91327370364952",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/1d579e7a7dad8df022dc64ca6f95b9b34dc86a0e"
+        },
+        "date": 1797024727709,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9273825.737636957,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2749162144213832e-8",
+            "extra": "mean: 107.83036346494988 nsec\nrounds: 96488"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9440328.157632409,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1824823355806989e-8",
+            "extra": "mean: 105.9285210537422 nsec\nrounds: 100362"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6667768.122902145,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5788321522703706e-8",
+            "extra": "mean: 149.97522132859507 nsec\nrounds: 70009"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2366911.853363715,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3574253977367264e-7",
+            "extra": "mean: 422.49144114887895 nsec\nrounds: 198099"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 544823.3942770063,
+            "unit": "iter/sec",
+            "range": "stddev: 6.038041029252826e-7",
+            "extra": "mean: 1.8354571600711531 usec\nrounds: 59748"
           }
         ]
       }
