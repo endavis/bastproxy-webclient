@@ -246,7 +246,15 @@
     const observer = new MutationObserver(() => {
       fit();
     });
-    observer.observe(body, { childList: true, subtree: true, characterData: true });
+    // `toggle` on a <details> does not bubble, but its `open` attribute changes the height. The
+    // filter is required: `fit` writes `style` itself, which would re-trigger the observer.
+    observer.observe(body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["open"],
+    });
     return () => {
       observer.disconnect();
     };

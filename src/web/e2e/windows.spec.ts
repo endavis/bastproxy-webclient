@@ -287,6 +287,49 @@ test("an auto-sized window grows when rows are added and shrinks when they go", 
   expect(harness.problems).toEqual([]);
 });
 
+test("an auto-sized window re-fits when details rows open and close", async ({ page }) => {
+  const plain = { fg: null, bg: null, bold: false };
+  const rows = Array.from({ length: 6 }, (_, i) => ({
+    type: "details",
+    summary: { spans: [{ text: `Row ${i}`, ...plain }] },
+    body: [
+      {
+        type: "text",
+        lines: [0, 1, 2].map((n) => ({ spans: [{ text: `row ${i} detail ${n}`, ...plain }] })),
+      },
+    ],
+  }));
+  const view = { v: 1, type: "view", title: "Fold", body: rows };
+  const harness = await start(page, { data: view });
+  await toggle(page, "test.alpha");
+  const box = win(page, "Fold");
+  await expect(box).toContainText("Row 0");
+  await openWindowMenu(page, "Fold", "Auto");
+  await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
+  const height = async (): Promise<number> => (await box.boundingBox())?.height ?? 0;
+  const noOverflow = async (): Promise<boolean> =>
+    box
+      .locator(".body")
+      .first()
+      .evaluate(
+        (body) => body.scrollHeight <= body.clientHeight && body.scrollWidth <= body.clientWidth,
+      );
+  await expect.poll(noOverflow).toBe(true);
+  const collapsed = await height();
+
+  const summaries = box.locator("details > summary");
+  for (let i = 0; i < 6; i += 1) await summaries.nth(i).click();
+  await expect(box.locator("details[open]")).toHaveCount(6);
+  await expect.poll(height).toBeGreaterThan(collapsed);
+  await expect.poll(noOverflow).toBe(true);
+
+  for (let i = 0; i < 6; i += 1) await summaries.nth(i).click();
+  await expect(box.locator("details[open]")).toHaveCount(0);
+  await expect.poll(height).toBe(collapsed);
+  await expect.poll(noOverflow).toBe(true);
+  expect(harness.problems).toEqual([]);
+});
+
 test("an auto-sized window with a long title and short content keeps its whole title bar", async ({
   page,
 }) => {

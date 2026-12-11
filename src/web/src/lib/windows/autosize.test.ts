@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
 
@@ -7,7 +7,37 @@ function sized(element: HTMLElement, offsetWidth: number, clientWidth: number): 
   Object.defineProperty(element, "clientWidth", { value: clientWidth, configurable: true });
 }
 
+const realRatio = window.devicePixelRatio;
+
+function ratio(value: number): void {
+  Object.defineProperty(window, "devicePixelRatio", { value, configurable: true });
+}
+
+afterEach(() => {
+  ratio(realRatio);
+});
+
 describe("measureWidth", () => {
+  it("adds one pixel of slack at a fractional devicePixelRatio", () => {
+    ratio(1.5);
+    const section = document.createElement("section");
+    const body = document.createElement("div");
+    sized(section, 302, 300);
+    sized(body, 100, 85);
+    body.getBoundingClientRect = (): DOMRect => ({ width: 200.2 }) as DOMRect;
+    expect(measureWidth(section, body)).toBe(201 + 15 + 2 + 1);
+  });
+
+  it("adds no slack at an integer devicePixelRatio", () => {
+    ratio(2);
+    const section = document.createElement("section");
+    const body = document.createElement("div");
+    sized(section, 302, 300);
+    sized(body, 100, 85);
+    body.getBoundingClientRect = (): DOMRect => ({ width: 200.2 }) as DOMRect;
+    expect(measureWidth(section, body)).toBe(201 + 15 + 2);
+  });
+
   it("adds the scrollbar and the border to the content's max-content width", () => {
     const section = document.createElement("section");
     const body = document.createElement("div");
@@ -53,6 +83,15 @@ describe("measureWidth", () => {
 });
 
 describe("measureTitleWidth", () => {
+  it("adds one pixel of slack at a fractional devicePixelRatio", () => {
+    ratio(1.25);
+    const section = document.createElement("section");
+    const bar = document.createElement("div");
+    sized(section, 302, 300);
+    bar.getBoundingClientRect = (): DOMRect => ({ width: 200.2 }) as DOMRect;
+    expect(measureTitleWidth(section, bar)).toBe(201 + 2 + 1);
+  });
+
   it("adds the border to the title bar's max-content width", () => {
     const section = document.createElement("section");
     const bar = document.createElement("div");
