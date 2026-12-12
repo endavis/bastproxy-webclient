@@ -20,10 +20,11 @@ test("a view-only session can watch but not send", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByLabel("Command")).toBeDisabled();
   await openWindow(page, "Integration menu");
-  const region = page.getByRole("region", { name: "Integration menu" });
   await page.getByRole("button", { name: "M: Menu for Integration menu" }).click();
   await page.getByRole("menuitem", { name: "Greet" }).click();
-  await expect(region.getByRole("status")).toContainText("this session cannot run commands");
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText(
+    "this session cannot run commands",
+  );
 });
 
 test("About lists the fixture plugin package with its link and a dev tag", async ({ page }) => {

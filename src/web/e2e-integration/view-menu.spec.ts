@@ -16,7 +16,7 @@ test("a view's window menu items run the plugin's commands", async ({ page }) =>
     "true",
   );
   await page.getByRole("menuitem", { name: "Greet" }).click();
-  await expect(region.getByRole("status")).toContainText("Hello, Ann!");
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("Hello, Ann!");
   expect(problems).toEqual([]);
 });
 
@@ -34,7 +34,7 @@ test("a view's badge and display-only menu item show, and the item does nothing"
   await expect(info).toHaveAttribute("aria-disabled", "true");
   await expect(info).toHaveAttribute("aria-checked", "true");
   await info.click({ force: true });
-  await expect(region.getByRole("status")).toHaveText("");
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
@@ -42,18 +42,17 @@ test("a view's link result clears on dismiss and on the next command", async ({ 
   const problems = trackProblems(page);
   await login(page, PASSWORD);
   await openWindow(page, TITLE);
-  const region = page.getByRole("region", { name: "Integration menu" });
   const greet = async (): Promise<void> => {
     await page.getByRole("button", { name: "M: Menu for Integration menu" }).click();
     await page.getByRole("menuitem", { name: "Greet" }).click();
-    await expect(region.getByRole("status")).toContainText("Hello, Ann!");
+    await expect(page.getByRole("status", { name: "Link result" })).toContainText("Hello, Ann!");
   };
   await greet();
-  await region.getByRole("button", { name: "Dismiss link result" }).click();
-  await expect(region.getByRole("status")).toHaveText("");
+  await page.getByRole("button", { name: "Dismiss link result" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
   await greet();
   await runCommand(page, "#bp.test.cookbook.links");
-  await expect(region.getByRole("status")).toHaveText("");
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 

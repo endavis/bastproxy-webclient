@@ -2,6 +2,7 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CallError } from "../protocol/connection";
+import { showLinkResult } from "../view/linkResult";
 import type { OutputLine, Reply } from "../protocol/types";
 import { noteInputSent } from "./activity";
 import InputLine from "./InputLine.svelte";
@@ -661,6 +662,66 @@ describe("OutputPanel links", () => {
       input.focus();
       expect(escape(input).defaultPrevented).toBe(false);
     });
+  });
+});
+
+describe("OutputPanel replies to view links", () => {
+  const result = (): string =>
+    target.querySelector('[aria-label="Link result"] > div')?.textContent.trim() ?? "";
+  const reply = [[{ text: "from a window", fg: null, bg: null, bold: false }]];
+
+  it("shows a published reply in the link result", () => {
+    render({ lines: [line("hi")] });
+    expect(result()).toBe("");
+    showLinkResult(reply);
+    flushSync();
+    expect(result()).toBe("from a window");
+  });
+
+  it("clears a published reply on the user's next command", () => {
+    render({ lines: [line("hi")] });
+    showLinkResult(reply);
+    flushSync();
+    noteInputSent();
+    flushSync();
+    expect(result()).toBe("");
+  });
+
+  it("clears a published reply when a new line arrives", () => {
+    const first = line("hi");
+    const controls: { set?: (next: readonly OutputLine[]) => void } = {};
+    app = mount(LinesHarness, { target, props: { lines: [first], controls } });
+    flushSync();
+    showLinkResult(reply);
+    flushSync();
+    controls.set?.([first, line("next")]);
+    flushSync();
+    expect(result()).toBe("");
+  });
+
+  it("clears a published reply on the dismiss button", () => {
+    render({ lines: [line("hi")] });
+    showLinkResult(reply);
+    flushSync();
+    target.querySelector<HTMLButtonElement>("button.dismiss")?.click();
+    flushSync();
+    expect(result()).toBe("");
+  });
+
+  it("clears a published reply with Escape in the input line", () => {
+    const inputApp = mount(InputLine, { target, props: { send: vi.fn() } });
+    render({ lines: [line("hi")] });
+    showLinkResult(reply);
+    flushSync();
+    const input = target.querySelector("input");
+    if (!input) throw new Error("no input");
+    input.focus();
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+    flushSync();
+    expect(result()).toBe("");
+    void unmount(inputApp);
   });
 });
 

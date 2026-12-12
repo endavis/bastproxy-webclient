@@ -1001,7 +1001,8 @@ test("a view's menu items work from the keyboard, show the answer and follow the
       },
     }),
   );
-  await expect(window.getByRole("status")).toContainText("auto mode is on");
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("auto mode is on");
+  await expect(window.getByRole("status")).toHaveCount(0);
   await expect(page.getByLabel("Command")).toBeFocused();
 
   harness.route().send(update("test.alpha", menuView(true)));
@@ -1092,7 +1093,7 @@ test("a display-only menu item is announced, reachable and does nothing", async 
   await info.click({ force: true });
   await expect(page.getByRole("menu")).toBeVisible();
   expect(ofType(harness, "call")).toHaveLength(0);
-  await expect(window.getByRole("status")).toHaveText("");
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
   expect(harness.problems).toEqual([]);
 });
 

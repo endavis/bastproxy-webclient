@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CallError } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
-import { noteInputSent } from "../terminal/activity";
 import InputLine from "../terminal/InputLine.svelte";
+import { onLinkResult } from "./linkResult";
 import { parseView } from "./model";
 import LiveViewShell from "./testing/LiveViewShell.svelte";
 import ViewShell from "./testing/ViewShell.svelte";
@@ -90,8 +90,13 @@ function contentTabButtons(): HTMLButtonElement[] {
   return [...target.querySelectorAll<HTMLButtonElement>(".body [role=tablist] button")];
 }
 
+// What the renderer published as the reply to a link (the main output shows it).
+let published: Reply["lines"][] = [];
+let stopResults: () => void;
+
 function status(): string {
-  return target.querySelector('[role="status"]')?.textContent?.trim() ?? "";
+  const last = published.at(-1) ?? [];
+  return last.map((line) => line.map((span) => span.text).join("")).join("\n");
 }
 
 beforeEach(() => {
@@ -101,9 +106,12 @@ beforeEach(() => {
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
   target = document.createElement("div");
   document.body.append(target);
+  published = [];
+  stopResults = onLinkResult((lines) => published.push(lines));
 });
 
 afterEach(() => {
+  stopResults();
   if (app) void unmount(app);
   app = undefined;
   target.remove();
@@ -178,7 +186,7 @@ describe("links", () => {
     });
     expect(call).toHaveBeenCalledTimes(1);
     expect(call).toHaveBeenCalledWith("status", ["--verbose"]);
-    expect(target.querySelector('[role="status"] .fg-10')).not.toBeNull();
+    expect(published.at(-1)?.[0]?.[0]?.fg).toBe(10);
   });
 
   it("passes no args when the link has none", async () => {
@@ -253,42 +261,21 @@ describe("links", () => {
   });
 });
 
-describe("clearing a link result", () => {
-  const dismiss = (): HTMLButtonElement | null =>
-    target.querySelector<HTMLButtonElement>("button.dismiss");
-
-  async function shown(): Promise<void> {
+describe("a link result", () => {
+  it("is not shown in the window: no status line and no dismiss button", async () => {
     const call = vi.fn<Call>().mockResolvedValue({
       lines: [[{ text: "done", fg: null, bg: null, bold: false }]],
       data: null,
     });
     show(view([link("go")]), { call });
+    expect(target.querySelector('[role="status"]')).toBeNull();
     target.querySelector<HTMLButtonElement>("button.link")?.click();
     await vi.waitFor(() => {
       expect(status()).toBe("done");
     });
-  }
-
-  it("clears when the user sends a command", async () => {
-    await shown();
-    noteInputSent();
-    flushSync();
-    expect(status()).toBe("");
-  });
-
-  it("clears on the dismiss button", async () => {
-    await shown();
-    expect(dismiss()?.getAttribute("aria-label")).toBe("Dismiss link result");
-    dismiss()?.click();
-    flushSync();
-    expect(status()).toBe("");
-    expect(dismiss()).toBeNull();
-  });
-
-  it("has no dismiss button while there is no result", () => {
-    show(view([link("go")]));
-    expect(dismiss()).toBeNull();
-    expect(target.querySelector('[role="status"]')).not.toBeNull();
+    expect(target.querySelector('[role="status"]')).toBeNull();
+    expect(target.querySelector("button.dismiss")).toBeNull();
+    expect(target.textContent).not.toContain("done");
   });
 });
 

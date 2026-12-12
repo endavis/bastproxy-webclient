@@ -3128,6 +3128,34 @@ describe("App pop out", () => {
     expect(subscribes()).toBeGreaterThan(0);
   });
 
+  describe("link results", () => {
+    const lines = [[{ text: "from the popup", fg: null, bg: null, bold: false }]];
+    const shown = (): string =>
+      target.querySelector('[aria-label="Link result"] > div')?.textContent.trim() ?? "";
+
+    it("shows a reply from a popped window in the main output", async () => {
+      seed("test.alpha");
+      renderPopout();
+      hello();
+      await settle();
+      await popOut();
+      channel.deliver({ v: 1, type: "alive", ...alpha });
+      channel.deliver({ v: 1, type: "result", ...alpha, lines });
+      await settle();
+      expect(shown()).toBe("from the popup");
+    });
+
+    it("ignores a reply from a window that is not popped out", async () => {
+      seed("test.alpha");
+      renderPopout();
+      hello();
+      await settle();
+      channel.deliver({ v: 1, type: "result", ...alpha, lines });
+      await settle();
+      expect(shown()).toBe("");
+    });
+  });
+
   describe("patches", () => {
     async function popped(): Promise<void> {
       seed("test.alpha");

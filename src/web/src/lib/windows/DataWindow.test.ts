@@ -6,7 +6,22 @@ import { CallError } from "../protocol/connection";
 import type { TopicState } from "../protocol/stores";
 import type { Reply } from "../protocol/types";
 import InputLine from "../terminal/InputLine.svelte";
+import { onLinkResult } from "../view/linkResult";
 import DataWindow from "./DataWindow.svelte";
+
+// The reply a link or menu item got, as the main output would show it.
+let published: string[] = [];
+let stopResults: () => void = () => undefined;
+const lastResult = (): string => published.at(-1) ?? "";
+beforeEach(() => {
+  published = [];
+  stopResults = onLinkResult((lines) =>
+    published.push(lines.map((line) => line.map((span) => span.text).join("")).join("\n")),
+  );
+});
+afterEach(() => {
+  stopResults();
+});
 
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
@@ -690,13 +705,13 @@ describe("DataWindow view menu items", () => {
     expect(names(await items())).toEqual([]);
   });
 
-  it("shows a view-only refusal in the status line", async () => {
+  it("publishes a view-only refusal as the link result", async () => {
     const call = vi.fn<Call>().mockRejectedValue(new CallError("view_only", "this is view only"));
     mountWindow(call);
     ready(viewWith([{ label: "Mine", command: "demo:run" }]));
     (await items()).find((node) => node.textContent.trim() === "Mine")?.click();
     await vi.waitFor(() => {
-      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe("this is view only");
+      expect(lastResult()).toBe("this is view only");
     });
   });
 
@@ -705,9 +720,7 @@ describe("DataWindow view menu items", () => {
     ready(viewWith([{ label: "Mine", command: "demo:run" }]));
     (await items()).find((node) => node.textContent.trim() === "Mine")?.click();
     await vi.waitFor(() => {
-      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe(
-        "Links need a connection.",
-      );
+      expect(lastResult()).toBe("Links need a connection.");
     });
   });
 
@@ -805,7 +818,7 @@ describe("DataWindow view badge and display-only items", () => {
     expect(item?.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("makes no call and shows no status line when a display-only item is clicked", async () => {
+  it("makes no call and publishes no result when a display-only item is clicked", async () => {
     const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
     mountWindow(call);
     ready(viewWith({ menu: [{ label: "Info", checked: false }] }));
@@ -813,7 +826,7 @@ describe("DataWindow view badge and display-only items", () => {
     await tick();
     flushSync();
     expect(call).not.toHaveBeenCalled();
-    expect(target.querySelector('[role="status"]')?.textContent.trim() ?? "").toBe("");
+    expect(published).toEqual([]);
   });
 });
 

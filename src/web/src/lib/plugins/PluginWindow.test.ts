@@ -3,10 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CallError, RequestError } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
-import { noteInputSent, onInputSent } from "../terminal/activity";
+import { onInputSent } from "../terminal/activity";
 import { onInsertText } from "../terminal/insert";
+import { onLinkResult } from "../view/linkResult";
 import { parsePluginState, type PluginState } from "./plugins";
 import PluginHarness from "./testing/PluginHarness.svelte";
+
+// The reply a link or menu item got, as the main output would show it.
+let published: string[] = [];
+let stopResults: () => void = () => undefined;
+const lastResult = (): string => published.at(-1) ?? "";
+beforeEach(() => {
+  published = [];
+  stopResults = onLinkResult((lines) =>
+    published.push(lines.map((line) => line.map((span) => span.text).join("")).join("\n")),
+  );
+});
+afterEach(() => {
+  stopResults();
+});
 
 const rect = { x: 100, y: 100, width: 400, height: 300 };
 
@@ -1368,38 +1383,28 @@ describe("extra view tabs", () => {
       await settle();
     }
 
-    it("runs a link as a call and shows the result, which the dismiss button clears", async () => {
+    it("runs a link as a call and publishes the result for the main output", async () => {
       call.mockResolvedValue(reply("did it"));
       await renderWith(tabsOf(viewTab("API", [linked("go", "#bp.x.go")])));
       await clickLink();
       expect(call).toHaveBeenCalledWith("#bp.x.go", undefined);
-      expect(target.querySelector('[role="status"]')?.textContent).toContain("did it");
-      target.querySelector<HTMLButtonElement>(".dismiss")?.click();
-      await settle();
-      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe("");
+      expect(lastResult()).toContain("did it");
+      expect(target.textContent).not.toContain("did it");
+      expect(target.querySelector(".dismiss")).toBeNull();
     });
 
     it("shows the refusal of a view-only session", async () => {
       call.mockRejectedValue(new CallError("view_only", "this session is view only"));
       await renderWith(tabsOf(viewTab("API", [linked("go", "#bp.x.go")])));
       await clickLink();
-      expect(target.querySelector('[role="status"]')?.textContent).toContain("view only");
+      expect(lastResult()).toContain("view only");
     });
 
     it("says a link needs a connection when the source has no call", async () => {
       request.mockReset().mockResolvedValue(answer(tabsOf(viewTab("API", [linked("go", "x")]))));
       await render();
       await clickLink();
-      expect(target.querySelector('[role="status"]')?.textContent).toContain("need a connection");
-    });
-
-    it("clears the result when the user sends a command", async () => {
-      call.mockResolvedValue(reply("did it"));
-      await renderWith(tabsOf(viewTab("API", [linked("go", "#bp.x.go")])));
-      await clickLink();
-      noteInputSent();
-      await settle();
-      expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe("");
+      expect(lastResult()).toContain("need a connection");
     });
   });
 });

@@ -41,6 +41,25 @@ describe("parsePopoutMessage", () => {
     }
   });
 
+  it("accepts a result with the lines of a reply", () => {
+    const lines = [[{ text: "done", fg: null, bg: null, bold: false }]];
+    expect(parsePopoutMessage({ v: 1, type: "result", kind: "plugin", id: "p", lines })).toEqual({
+      v: 1,
+      type: "result",
+      kind: "plugin",
+      id: "p",
+      lines,
+    });
+  });
+
+  it("rejects a result whose lines are not a reply's", () => {
+    for (const lines of [undefined, "x", [["x"]], [[{ text: 5 }]], [{ text: "x" }]]) {
+      expect(
+        parsePopoutMessage({ v: 1, type: "result", kind: "topic", id: "t", lines }),
+      ).toBeNull();
+    }
+  });
+
   it("rejects what is not a message", () => {
     for (const value of [
       null,

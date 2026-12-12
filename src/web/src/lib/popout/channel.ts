@@ -1,3 +1,5 @@
+import { isReplyLines } from "../protocol/types";
+import type { Reply } from "../protocol/types";
 import type { PopoutTarget } from "./target";
 
 /** The BroadcastChannel the main page and its popped-out pages talk on. */
@@ -17,6 +19,7 @@ const PATCH_KEYS = ["fontFamily", "fontSize", "colors", "transparency", "activeT
 export type PopoutMessage =
   | { v: 1; type: "alive" | "bye" | "return" | "close"; kind: PopoutTarget["kind"]; id: string }
   | { v: 1; type: "patch"; kind: PopoutTarget["kind"]; id: string; patch: PopoutPatch }
+  | { v: 1; type: "result"; kind: PopoutTarget["kind"]; id: string; lines: Reply["lines"] }
   | { v: 1; type: "ping" };
 
 /** A message from an untrusted value (any same-origin page can post), or null when it is not one. */
@@ -40,6 +43,11 @@ export function parsePopoutMessage(value: unknown): PopoutMessage | null {
       if (key in raw) patch[key] = (raw as Record<string, unknown>)[key];
     }
     return { v: 1, type, kind, id, patch };
+  }
+  if (type === "result") {
+    const lines = record["lines"];
+    if (!isReplyLines(lines)) return null;
+    return { v: 1, type, kind, id, lines: lines as Reply["lines"] };
   }
   return null;
 }
