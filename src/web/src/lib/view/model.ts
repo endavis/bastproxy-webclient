@@ -564,6 +564,18 @@ export function windowTabs(view: View): {
   return only.selected === undefined ? found : { ...found, selected: only.selected };
 }
 
+/**
+ * Whether a view body holds a details node at the top level or in a tabs panel. A details body is
+ * not searched: its own indent already makes room for the marker (#161).
+ */
+export function hasDetails(nodes: readonly ViewNode[]): boolean {
+  return nodes.some(
+    (node) =>
+      node.type === "details" ||
+      (node.type === "tabs" && node.tabs.some((t) => hasDetails(t.body))),
+  );
+}
+
 /** Set a column's width in characters through CSSOM, which a strict `style-src` allows. */
 export function applyWidth(element: HTMLElement, width: number | undefined): void {
   if (width === undefined) element.style.removeProperty("width");
