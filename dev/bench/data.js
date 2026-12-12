@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797031117197,
+  "lastUpdate": 1797080025103,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4484,6 +4484,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 8.375029820634128e-8",
             "extra": "mean: 1.2123637968239032 usec\nrounds: 83907"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c523c05976efebf0cc28667ef64352070527f804",
+          "message": "fix: line up expandable view rows with plain lines (merges PR #167, addresses #161)\n\nfix: align expandable view rows with plain lines\n\nA details row's summary started about 17 px right of the plain lines\nbeside it, because the disclosure marker took inline space. Padded\nmonospace tables that mix both lost their column alignment.\n\nThe marker now hangs in a --view-marker wide margin to the left of the\ntext, drawn as summary::before with empty alt text so the accessible\nname is unchanged. A view that contains a details node reserves that\nmargin as padding inside the window body, so the marker is not clipped\nand the auto-size width measurement counts it. A nested details body is\nindented by the same width, so nested summaries line up with the plain\nlines in their body. Views without details are unchanged.\n\nAddresses #161\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T12:53:06Z",
+          "tree_id": "790b2345c8d42bf9d984595d0b9e81982e7fc75e",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/c523c05976efebf0cc28667ef64352070527f804"
+        },
+        "date": 1797080024491,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 7812543.550504742,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3896598168327376e-8",
+            "extra": "mean: 127.99928647250783 nsec\nrounds: 82015"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8308094.700831474,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9867622778702702e-8",
+            "extra": "mean: 120.36454036807261 nsec\nrounds: 86874"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5340874.457461103,
+            "unit": "iter/sec",
+            "range": "stddev: 2.5769590899022017e-8",
+            "extra": "mean: 187.23525669153645 nsec\nrounds: 55826"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2045174.875499351,
+            "unit": "iter/sec",
+            "range": "stddev: 7.315389381225587e-8",
+            "extra": "mean: 488.9557426016391 nsec\nrounds: 194591"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 456030.98856739164,
+            "unit": "iter/sec",
+            "range": "stddev: 2.2318749496292568e-7",
+            "extra": "mean: 2.1928334369150475 usec\nrounds: 46993"
           }
         ]
       }
