@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797080025103,
+  "lastUpdate": 1797093802748,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4543,6 +4543,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.2318749496292568e-7",
             "extra": "mean: 2.1928334369150475 usec\nrounds: 46993"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e51502b2ffdff4960655b84a27dabb47bae6912d",
+          "message": "feat: show replies to view links in the main output (merges PR #168, addresses #164)\n\nA click on a view-window link or a window-menu item now shows the\nreply in the main output's Link result, where replies to main-output\nlinks already show, instead of a status line inside the window.\nView windows lose the status line and its dismiss button. A popped-out\nwindow relays its reply to the main page over the popout channel.\n\nAddresses #164\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-12T16:42:47Z",
+          "tree_id": "586d83b1421dd920a0529977175c8543f548507e",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/e51502b2ffdff4960655b84a27dabb47bae6912d"
+        },
+        "date": 1797093802109,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10288746.729485998,
+            "unit": "iter/sec",
+            "range": "stddev: 1.556379536847769e-8",
+            "extra": "mean: 97.19356752500775 nsec\nrounds: 113084"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10833104.242507553,
+            "unit": "iter/sec",
+            "range": "stddev: 9.842392916251744e-9",
+            "extra": "mean: 92.30964436547586 nsec\nrounds: 114837"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8024899.508445668,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5188340306903654e-8",
+            "extra": "mean: 124.61215233257028 nsec\nrounds: 85786"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2994753.7546952707,
+            "unit": "iter/sec",
+            "range": "stddev: 4.6931415380698344e-8",
+            "extra": "mean: 333.91727063775045 nsec\nrounds: 194213"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 614775.6958897,
+            "unit": "iter/sec",
+            "range": "stddev: 2.999020530576057e-7",
+            "extra": "mean: 1.6266095206525784 usec\nrounds: 70867"
           }
         ]
       }
