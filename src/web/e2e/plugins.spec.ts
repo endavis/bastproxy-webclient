@@ -241,7 +241,10 @@ test("an extra tab shows after Help and a link in it runs as a call", async ({ p
   await expect(box).toContainText("Functions of the web plugin");
   await expect(box.getByRole("searchbox")).toHaveCount(0);
   await box.getByRole("button", { name: "Show the API" }).click();
-  await expect(box.getByRole("status")).toContainText("The API listing ran");
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText(
+    "The API listing ran",
+  );
+  await expect(box.getByRole("status")).toHaveCount(0);
   expect(proxy.calls).toEqual(["#bp.plugins.core.web.api"]);
 });
 

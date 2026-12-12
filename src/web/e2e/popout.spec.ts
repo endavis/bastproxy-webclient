@@ -130,7 +130,8 @@ test("a live update reaches the popped-out window and a link click uses its own 
   const mainSocket = harness.sockets[0];
   if (popupSocket === undefined || mainSocket === undefined) throw new Error("no sockets");
   await region(popup).getByRole("button", { name: "go north" }).click();
-  await expect(region(popup).getByRole("status")).toContainText("went north");
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+  await expect(popup.getByRole("status", { name: "Link result" })).toHaveCount(0);
   expect(popupSocket.received.filter((message) => message["type"] === "call")).toHaveLength(1);
   expect(mainSocket.received.filter((message) => message["type"] === "call")).toHaveLength(0);
   expect(harness.problems).toEqual([]);

@@ -59,6 +59,7 @@
     type ColorPart,
     type Transparency,
   } from "./lib/windows/colors";
+  import { showLinkResult } from "./lib/view/linkResult";
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { withLocalMapHints } from "./lib/map/localMap";
@@ -846,7 +847,8 @@
       if (message.type === "alive") adopt(target);
       return;
     }
-    if (message.type === "patch") {
+    if (message.type === "result") showLinkResult(message.lines);
+    else if (message.type === "patch") {
       if (target.kind === "topic") applyPatch(target.id, message.patch);
     } else if (message.type === "alive") liveness.heard(key);
     else if (message.type === "bye") liveness.bye(key);

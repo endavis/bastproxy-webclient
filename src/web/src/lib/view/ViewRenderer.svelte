@@ -2,11 +2,10 @@
   import { tick, untrack } from "svelte";
 
   import type { Reply } from "../protocol/types";
-  import { onInputSent } from "../terminal/activity";
   import { focusInput } from "../terminal/focus";
-  import { spanClass } from "../terminal/spans";
   import type { WindowTabs } from "../windows/tabs";
   import { callLink } from "./links";
+  import { showLinkResult } from "./linkResult";
   import { applyHeaderRows, hasDetails, windowTabs, type View, type ViewLink } from "./model";
   import ViewLines from "./ViewLines.svelte";
   import ViewNodes from "./ViewNodes.svelte";
@@ -62,13 +61,9 @@
     });
   });
 
-  let status: Reply["lines"] = $state.raw([]);
-
-  // The result clears on the user's next command; a view has no live output, so it also has a ×.
-  $effect(() => onInputSent(() => (status = [])));
-
+  // The reply shows in the main output's link result, which clears it.
   async function run(link: ViewLink): Promise<void> {
-    status = await callLink(call, link);
+    showLinkResult(await callLink(call, link));
     await tick();
     focusInput();
   }
@@ -90,30 +85,6 @@
     void run(link);
   }
 </script>
-
-{#snippet statusLine()}
-  <div class="statuswrap">
-    <div class="status" role="status">
-      {#each status as line, row (row)}
-        <div>
-          {#each line as span, index (index)}
-            <span class={spanClass(span)}>{span.text}</span>
-          {/each}
-        </div>
-      {/each}
-    </div>
-    {#if status.length > 0}
-      <button
-        type="button"
-        class="dismiss"
-        aria-label="Dismiss link result"
-        onclick={() => (status = [])}
-      >
-        ×
-      </button>
-    {/if}
-  </div>
-{/snippet}
 
 {#snippet header()}
   {#if view.headerRows !== undefined}
@@ -139,7 +110,6 @@
   {@render header()}
   {@render body()}
   <ViewLines lines={view.footer} {onlink} />
-  {@render statusLine()}
 {/snippet}
 
 {#if view.center === true}
@@ -147,7 +117,6 @@
     {@render header()}
     <div class="fill"><div class="block">{@render body()}</div></div>
     <ViewLines lines={view.footer} {onlink} />
-    {@render statusLine()}
   </div>
 {:else if gutter}
   <div class="gutter">{@render content()}</div>
@@ -196,22 +165,5 @@
     -webkit-line-clamp: var(--view-header-rows);
     line-clamp: var(--view-header-rows);
     overflow: hidden;
-  }
-  .statuswrap {
-    position: relative;
-  }
-  .status {
-    white-space: pre-wrap;
-  }
-  .dismiss {
-    position: absolute;
-    top: 0;
-    right: 0;
-    font: inherit;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    padding: 0 0.25rem;
-    cursor: pointer;
   }
 </style>

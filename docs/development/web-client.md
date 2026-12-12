@@ -354,6 +354,13 @@ The result clears on the next activity: when the user sends a command (`InputLin
 clear it) and when a different last line arrives in the panel (a re-render with the same last line
 keeps it). A × button (`aria-label` "Dismiss link result") in the status line clears it by hand.
 
+The reply to a link in a view window, or to an item of a window's menu, shows here too (#164): a
+view window has no status line of its own. `ViewRenderer` and `PluginViewTab` call `showLinkResult`
+(`view/linkResult.ts`, a listener set like `terminal/activity.ts`) with the reply lines, and
+`OutputPanel` listens with `onLinkResult` and sets the same result, so every rule above applies,
+Escape included. A window popped out into its own tab has no output panel: `PoppedWindow` relays the
+reply to the main page (see the popout channel below).
+
 A primary mouse press on a link calls `preventDefault()` and clears the selection, so a drag that
 starts on a link selects no text and the link does not take the focus. CSS `user-select: none` is not
 used: it would drop the link text from a copied range. Replayed lines keep their links, since
@@ -435,7 +442,8 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
 | :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `model.ts`                             | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, and `DetailsNode`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `spansText`, `windowTabs` and `applyWidth` |
 | `contrast.ts`                          | Pure WCAG helpers (`luminance`, `contrastRatio`, `pickText`) and `badgeChip(fg, bg)`, the fill and text colour of a badge chip                                                                                                                                                                                                                                              |
-| `ViewRenderer.svelte`                  | Header, body and footer, the window tab declaration and the link status line; `runLink(link)` runs a link's call the way a click does, for the window menu's items                                                                                                                                                                                                          |
+| `ViewRenderer.svelte`                  | Header, body and footer, the window tab declaration and the link reply (published with `showLinkResult`); `runLink(link)` runs a link's call the way a click does, for the window menu's items                                                                                                                                                                              |
+| `linkResult.ts`                        | `showLinkResult` and `onLinkResult`: how the reply to a window's link reaches the main output (`OutputPanel` listens; `PoppedWindow` relays it); a copy of the pattern in `terminal/activity.ts`                                                                                                                                                                            |
 | `ViewNodes.svelte`                     | The recursive dispatcher over `text`, `table`, `tabs` and `details` nodes (a `details` is a native `<details>` with `data-owns-focus`)                                                                                                                                                                                                                                      |
 | `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text, a link button or a copy button, each with a countdown and a tooltip when the span has them); `plain` leaves out the buttons, for a `details` summary                                                                                                                                                                           |
 | `ViewCopy.svelte`, `copy.ts`           | A copy span's button (with the span's tooltip above its hint), its "Copied" live confirmation and the selected-text fallback box; `writeClipboard(text)`, which reports whether the Clipboard API wrote it                                                                                                                                                                  |
@@ -462,7 +470,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     light window; `contain: inline-size` keeps long header text from widening an auto-sized window.
   - **Centre.** A view root with `"center": true` (core #945; any other value is ignored) is drawn
     as one block centred horizontally and vertically in the window's content area: `ViewRenderer`
-    wraps the header, body, footer and status line in a `.center` box (`min-width` and `min-height`
+    wraps the header, body and footer in a `.center` box (`min-width` and `min-height`
     100 percent) and puts the body in a `.block` with auto margins, so the lines keep their columns
     relative to each other. Auto margins, not `justify-content`, so a block larger than the window
     grows the box and scrolls from its start edge; it is scrolled to its middle once when it first
@@ -511,13 +519,11 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
   - **Title.** The window title is `hints.title`, else the view's `title`, else the topic.
   - **Links.** A span with a `link` is a `<button type="button">`; a click runs
     `source.call(command, args)` (the connection's `call`, so session permissions apply) once. The
-    result shows in a `role="status"` line below the footer: the reply lines on success; on a
-    `CallError` its reply lines, else its message (for a view-only session, the proxy's own refusal
-    text). Without a `call` it says "Links need a connection." Afterwards the focus returns to the
-    input. The result clears when the user sends a command (`noteInputSent()` in
-    `terminal/activity.ts`). A view has no live output, so the status line also has a × button
-    (`aria-label` "Dismiss link result"), beside the always-rendered `role="status"` region and only
-    while a result shows.
+    result shows in the main output's "Link result" line (`showLinkResult`, see Output links above),
+    not in the window: the reply lines on success; on a `CallError` its reply lines, else its
+    message (for a view-only session, the proxy's own refusal text). Without a `call` it says "Links
+    need a connection." Afterwards the focus returns to the input. The window has no status line and
+    no × button; the result clears the way a main-output link's does.
   - **Badge.** A view's optional `badge` is a list of spans with `text`, `fg`, `bg` and `bold` only,
     shown in the window's title bar between the title and the buttons (`.badge` in `WindowShell`;
     the bar keeps its height, the title keeps its ellipsis and auto-size measures the badge too).
@@ -575,7 +581,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
   (Layer, Auto or Appearance) is dropped with a `console.warn` (`prependUnique` in `menu/items.ts`):
   the built-in group wins. An item with `checked` is a `menuitemcheckbox` showing the view's state; a click
   runs its `command` and `args` through `ViewRenderer.runLink`, so it shares the link call path, the
-  status line, a view-only session's refusal text and the focus return. An item without a `command`
+  reply in the main output, a view-only session's refusal text and the focus return. An item without a `command`
   is disabled and runs nothing. Picking an item returns the focus to the input once the menu has closed; Escape returns it
   to the button. Each handler in the shell is wrapped to return the focus after the change.
 - **Shading.** A **Shade** button between **Menu** and **Close** (`aria-label` "Shade <title>", "Restore
@@ -762,18 +768,19 @@ loads, core's `_client` redirect builds `next` from the path only and drops the 
 lands on the main page; no core change is required.
 
 **Protocol.** The main page and the popped pages talk on a `BroadcastChannel` named
-`bastproxy-webclient.popout`. Every message is `{v:1, type, kind:"topic"|"plugin", id}` except `ping`,
-and every received message goes through `parsePopoutMessage`, because any same-origin page can post
+`bastproxy-webclient.popout`. Every message is `{v:1, type, kind:"topic"|"plugin", id}` except `ping`
+(and `result`, which adds the reply `lines`), and every received message goes through `parsePopoutMessage`, because any same-origin page can post
 on the channel.
 
-| From   | To     | Message  | Meaning                                                                          |
-| :----- | :----- | :------- | :------------------------------------------------------------------------------- |
-| popped | main   | `alive`  | Sent at start and on each `ping`.                                                |
-| popped | main   | `bye`    | Sent on `pagehide`.                                                              |
-| popped | main   | `return` | The user asked to bring the window back.                                         |
-| popped | main   | `patch`  | A change of `fontFamily`, `fontSize`, `colors`, `transparency` or `activeTab`.   |
-| main   | popped | `ping`   | Asks every popped page to answer with `alive`.                                   |
-| main   | popped | `close`  | The window is back in the main page; the page closes its connection and its tab. |
+| From   | To     | Message  | Meaning                                                                           |
+| :----- | :----- | :------- | :-------------------------------------------------------------------------------- |
+| popped | main   | `alive`  | Sent at start and on each `ping`.                                                 |
+| popped | main   | `bye`    | Sent on `pagehide`.                                                               |
+| popped | main   | `return` | The user asked to bring the window back.                                          |
+| popped | main   | `patch`  | A change of `fontFamily`, `fontSize`, `colors`, `transparency` or `activeTab`.    |
+| popped | main   | `result` | The reply lines to a link or menu item in the popped window, for the main output. |
+| main   | popped | `ping`   | Asks every popped page to answer with `alive`.                                    |
+| main   | popped | `close`  | The window is back in the main page; the page closes its connection and its tab.  |
 
 **Why a ping, not a heartbeat, and not storage events.** A background tab has its timers throttled
 (Chrome's intensive throttling can slow them to one per minute), so a heartbeat from the popped
@@ -910,7 +917,7 @@ this section is the client. The menu is hidden while the hello's `topics` lack `
 | `lib/plugins/menu.ts`              | `pluginMenuItems(state, open, popped, bringBack)`: one group per package, one item per plugin, `<name> (popped out)` for a popped one                                                                                                  |
 | `lib/plugins/PluginWindow.svelte`  | A `WindowShell` named `<plugin name> plugin`, with the tabs Settings, Commands and Help                                                                                                                                                |
 | `lib/plugins/PluginContent.svelte` | The tab contents, the fetch of the plugin's detail, the filter and `sendLine` (a child of the shell, because only a child can declare the tabs)                                                                                        |
-| `lib/plugins/PluginViewTab.svelte` | One extra tab: `ViewNodes` plus the link result line (`callLink`, a dismiss button, cleared by `onInputSent`)                                                                                                                          |
+| `lib/plugins/PluginViewTab.svelte` | One extra tab: `ViewNodes`; a link runs through `callLink` and its reply goes to the main output with `showLinkResult`                                                                                                                 |
 | `lib/plugins/PluginHeader.svelte`  | The plugin's name (`h2`), version, purpose, and Reload and Unload (Unload asks Yes or No)                                                                                                                                              |
 | `lib/plugins/SettingsList.svelte`  | Restore all defaults (with its confirmation) and the rows                                                                                                                                                                              |
 | `lib/plugins/SettingRow.svelte`    | One compact setting row: the control, the modified marker, the default, Restore, the check flash, the refusal and the answer                                                                                                           |

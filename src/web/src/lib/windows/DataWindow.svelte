@@ -138,7 +138,7 @@
   });
 
   // The view's own menu items, before the built-in groups. A click runs through the renderer, so it
-  // shares the link call path: the status line, a view-only refusal and the focus return.
+  // shares the link call path: the reply in the main output, a view-only refusal and the focus return.
   const trailing = $derived<MenuItem[]>(
     (view?.menu ?? []).map((item): MenuItem => {
       const command = item.command;

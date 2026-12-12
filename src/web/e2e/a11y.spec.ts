@@ -648,7 +648,9 @@ test("axe finds nothing on an extra plugin tab with a link result", async ({ pag
   await expect(box).toContainText("Functions of the web plugin");
   expect(await violations(page)).toEqual([]);
   await box.getByRole("button", { name: "Show the API" }).click();
-  await expect(box.getByRole("status")).toContainText("The API listing ran");
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText(
+    "The API listing ran",
+  );
   expect(await violations(page)).toEqual([]);
 });
 

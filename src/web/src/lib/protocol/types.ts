@@ -306,6 +306,11 @@ function isSpans(value: unknown): boolean {
   return Array.isArray(value) && value.every(isSpan);
 }
 
+/** Whether `value` is the lines of a reply: a list of span lists. */
+export function isReplyLines(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isSpans);
+}
+
 function isReply(value: unknown): boolean {
   return (
     isRecord(value) &&

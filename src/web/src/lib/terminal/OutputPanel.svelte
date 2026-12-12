@@ -3,6 +3,7 @@
 
   import type { OutputLine, Reply } from "../protocol/types";
   import { callLink, linkTitle, type LinkCall } from "../view/links";
+  import { onLinkResult } from "../view/linkResult";
   import { parseLink, type ViewLink } from "../view/model";
   import { onInputSent } from "./activity";
   import { applyFont } from "../windows/font";
@@ -37,6 +38,13 @@
 
   // The result clears on the user's next command and on the next output line that arrives.
   $effect(() => onInputSent(() => (status = [])));
+
+  // A reply to a link in a view window shows here too.
+  $effect(() =>
+    onLinkResult((lines) => {
+      status = lines;
+    }),
+  );
 
   let lastLine: OutputLine | undefined;
   $effect(() => {

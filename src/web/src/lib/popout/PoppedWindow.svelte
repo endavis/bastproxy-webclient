@@ -12,6 +12,7 @@
   import DataWindow from "../windows/DataWindow.svelte";
   import type { WindowFont } from "../windows/font";
   import { withLocalMapHints } from "../map/localMap";
+  import { onLinkResult } from "../view/linkResult";
   import { loadWindow, type WindowRecord } from "../windows/storage";
   import type { PopoutChannel, PopoutPatch } from "./channel";
   import { popoutQuery, type PopoutTarget } from "./target";
@@ -134,6 +135,15 @@
     return () => {
       window.removeEventListener("storage", onstorage);
     };
+  });
+
+  // This page has no main output: a reply to a link here is relayed to the main page's.
+  $effect(() => {
+    const out = channel;
+    if (out === null) return;
+    return onLinkResult((lines) => {
+      out.post({ v: 1, type: "result", kind, id, lines });
+    });
   });
 
   $effect(() => {

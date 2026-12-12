@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createConnection, type Connection } from "../protocol";
 import type { SocketLike } from "../protocol/connection";
 import type { PopoutChannel, PopoutMessage } from "./channel";
+import { showLinkResult } from "../view/linkResult";
 import PoppedWindow from "./PoppedWindow.svelte";
 import type { PopoutTarget } from "./target";
 
@@ -330,6 +331,29 @@ describe("PoppedWindow topic", () => {
     const href = host.querySelector("dialog a")?.getAttribute("href");
     expect(href).toBe(`/login?next=${encodeURIComponent("/?window=a+b")}`);
     Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  });
+});
+
+describe("PoppedWindow link results", () => {
+  const lines = [[{ text: "done", fg: null, bg: null, bold: false }]];
+
+  it("relays a reply to a link on the channel instead of showing it", async () => {
+    render(topicTarget);
+    hello(["test.alpha"]);
+    await settle();
+    showLinkResult(lines);
+    expect(channel.posted).toContainEqual({ v: 1, type: "result", ...topicTarget, lines });
+    expect(host.textContent).not.toContain("done");
+  });
+
+  it("stops relaying once the page is gone", async () => {
+    render(topicTarget);
+    hello(["test.alpha"]);
+    await settle();
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    showLinkResult(lines);
+    expect(channel.types()).not.toContain("result");
   });
 });
 
