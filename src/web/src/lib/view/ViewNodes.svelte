@@ -40,10 +40,23 @@
   }
   summary {
     cursor: pointer;
-  }
-  summary {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* #161: the marker hangs in a --view-marker wide margin left of the text, so a summary's text
+     lines up with a plain line. The empty alt text keeps the accessible name the summary's text. */
+  summary::before {
+    content: "▶" / "";
+    display: inline-block;
+    inline-size: var(--view-marker, 1.25em);
+    margin-inline-start: calc(-1 * var(--view-marker, 1.25em));
+  }
+  .details[open] > summary::before {
+    content: "▼" / "";
   }
   .center {
     text-align: center;
@@ -52,6 +65,6 @@
     text-align: right;
   }
   .body {
-    padding-inline-start: 1rem;
+    padding-inline-start: var(--view-marker, 1.25em);
   }
 </style>

@@ -11,6 +11,7 @@ import {
   applyHeaderRows,
   applyWidth,
   badgeText,
+  hasDetails,
   isView,
   parseLink,
   parseView,
@@ -963,5 +964,29 @@ describe("applyHeaderRows", () => {
     applyHeaderRows(div, 3);
     expect(div.style.getPropertyValue("--view-header-rows")).toBe("3");
     expect(div.getAttribute("style")).toBe("--view-header-rows: 3;");
+  });
+});
+
+describe("hasDetails", () => {
+  const section = (body: unknown[] = []): Record<string, unknown> => ({
+    type: "details",
+    summary: { spans: [span("More")] },
+    body,
+  });
+  const has = (body: unknown[]): boolean => hasDetails(parsed(view(body)).body);
+
+  it("is false for a body of text, tables and tabs without details", () => {
+    expect(has([text("a"), { type: "tabs", tabs: [tab("A", [text("1")])] }])).toBe(false);
+    expect(has([])).toBe(false);
+  });
+
+  it("is true for a details node at the top level", () => {
+    expect(has([text("a"), section()])).toBe(true);
+  });
+
+  it("is true for a details node inside a tabs panel", () => {
+    expect(has([{ type: "tabs", tabs: [tab("A", [text("1")]), tab("B", [section()])] }])).toBe(
+      true,
+    );
   });
 });

@@ -488,7 +488,9 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     countdowns but no link or copy button: a button inside a `<summary>` is invalid nesting and would
     toggle the section. The body goes through `ViewNodes` again, so details nest, and tabs and tables
     work inside. A node without an object `summary` is skipped with one warning; a body that is not
-    an array becomes empty.
+    an array becomes empty. The marker is drawn by `summary::before` and hangs in a `--view-marker`
+    margin left of the text, so a summary's text lines up with a plain line; a view with a details node
+    (also in a tabs panel) reserves that margin with a `.gutter` padding (#161).
   - **Copy.** A span with `copy` (core #1020; a string of 1 to 4096 code points with no control
     character but `\n`, else dropped silently; a span with a `link` keeps the link) is a button with a
     dotted underline and a "Copy to clipboard" tooltip. A click writes the `copy` text, not the shown

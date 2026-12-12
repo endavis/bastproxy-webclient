@@ -1043,6 +1043,41 @@ describe("details", () => {
   });
 });
 
+describe("details gutter", () => {
+  const section = {
+    type: "details",
+    summary: { spans: [span("More")] },
+    body: [text("inside")],
+  };
+
+  it("reserves the marker margin only when the view has a details node", () => {
+    show(view([text("plain"), section]));
+    expect(target.querySelector(".gutter")).not.toBeNull();
+  });
+
+  it("adds nothing to a view without one", () => {
+    show(view([text("plain")]));
+    expect(target.querySelector(".gutter")).toBeNull();
+  });
+
+  it("finds a details node inside a tabs panel", () => {
+    show(view([{ type: "tabs", tabs: [tab("A", [text("1")]), tab("B", [section])] }]));
+    expect(target.querySelector(".gutter")).not.toBeNull();
+  });
+
+  it("puts the margin on the centre box itself, with no extra wrapper", () => {
+    show(view([section], { center: true }));
+    expect(target.querySelector(".center.gutter")).not.toBeNull();
+    expect(target.querySelectorAll(".gutter")).toHaveLength(1);
+  });
+
+  it("adds nothing to a centred view without one", () => {
+    show(view([text("plain")], { center: true }));
+    expect(target.querySelector(".center")).not.toBeNull();
+    expect(target.querySelector(".gutter")).toBeNull();
+  });
+});
+
 describe("copy spans", () => {
   const copySpan = (label: string, copy: string, extra: Record<string, unknown> = {}): unknown =>
     view([

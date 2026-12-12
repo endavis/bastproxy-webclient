@@ -7,7 +7,7 @@
   import { spanClass } from "../terminal/spans";
   import type { WindowTabs } from "../windows/tabs";
   import { callLink } from "./links";
-  import { applyHeaderRows, windowTabs, type View, type ViewLink } from "./model";
+  import { applyHeaderRows, hasDetails, windowTabs, type View, type ViewLink } from "./model";
   import ViewLines from "./ViewLines.svelte";
   import ViewNodes from "./ViewNodes.svelte";
 
@@ -24,6 +24,8 @@
 
   // A view that is one tabs node drives the window's tab bar; any other tabs are drawn inside.
   const split = $derived(windowTabs(view));
+  // #161: a view with a details node reserves the margin its markers hang in.
+  const gutter = $derived(hasDetails(view.body));
   const shown = $derived.by(() => {
     if (split === null) return view.body;
     const ids = split.tabs.map((tab) => tab.id);
@@ -133,18 +135,24 @@
   <ViewNodes nodes={shown} {onlink} />
 {/snippet}
 
+{#snippet content()}
+  {@render header()}
+  {@render body()}
+  <ViewLines lines={view.footer} {onlink} />
+  {@render statusLine()}
+{/snippet}
+
 {#if view.center === true}
-  <div class="center" use:middle>
+  <div class="center" class:gutter use:middle>
     {@render header()}
     <div class="fill"><div class="block">{@render body()}</div></div>
     <ViewLines lines={view.footer} {onlink} />
     {@render statusLine()}
   </div>
+{:else if gutter}
+  <div class="gutter">{@render content()}</div>
 {:else}
-  {@render header()}
-  {@render body()}
-  <ViewLines lines={view.footer} {onlink} />
-  {@render statusLine()}
+  {@render content()}
 {/if}
 
 <style>
@@ -158,6 +166,10 @@
     width: max-content;
     min-width: 100%;
     min-height: 100%;
+  }
+  .gutter {
+    --view-marker: 1.25em;
+    padding-inline-start: var(--view-marker);
   }
   .fill {
     display: flex;
