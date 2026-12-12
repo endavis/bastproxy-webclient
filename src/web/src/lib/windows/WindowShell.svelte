@@ -6,7 +6,7 @@
   import { focusInput } from "../terminal/focus";
   import { badgeChip } from "../view/contrast";
   import { badgeText, type ViewBadgeSpan } from "../view/model";
-  import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
+  import { measureHeight, measureTabsWidth, measureTitleWidth, measureWidth } from "./autosize";
   import {
     applyColors,
     defaultColor,
@@ -131,6 +131,7 @@
   let element: HTMLElement | undefined = $state();
   let body: HTMLElement | undefined = $state();
   let bar: HTMLElement | undefined = $state();
+  let tabBar: HTMLElement | undefined = $state();
   let drag: { mode: "move" | "resize"; px: number; py: number; start: Rect } | null = null;
 
   // The saved tab follows the prop, and a click sets it at once, before the owner passes it back.
@@ -218,8 +219,13 @@
       bar === undefined
     )
       return;
-    // The title bar sets a floor: a window narrower than it cuts the title and wraps the buttons.
-    const needed = Math.max(measureWidth(element, body), measureTitleWidth(element, bar));
+    // The title bar and the tab bar set floors: a window narrower than the title bar cuts the title
+    // and wraps the buttons, and one narrower than the tab bar scrolls it sideways.
+    const needed = Math.max(
+      measureWidth(element, body),
+      measureTitleWidth(element, bar),
+      tabBar === undefined ? 0 : measureTabsWidth(element, tabBar),
+    );
     const wide = fitWidth(current, needed, viewport());
     // The height depends on the width (rows wrap), so apply the width before measuring it.
     applyRect(element, wide, shaded);
@@ -237,7 +243,19 @@
 
   $effect(() => {
     // Read so a change to any of them re-measures; the font is applied by an earlier effect.
-    void [autoWidth, shaded, eff.fontFamily, eff.fontSize, title, badge, element, body, bar];
+    void [
+      autoWidth,
+      shaded,
+      eff.fontFamily,
+      eff.fontSize,
+      title,
+      badge,
+      element,
+      body,
+      bar,
+      tabBar,
+      declared,
+    ];
     untrack(fit);
   });
 
@@ -255,6 +273,19 @@
       attributes: true,
       attributeFilter: ["open"],
     });
+    return () => {
+      observer.disconnect();
+    };
+  });
+
+  // A tab label can grow after the tabs are declared (a count, an unread number), and the tab bar
+  // is outside the body, so it is watched on its own.
+  $effect(() => {
+    if (!autoWidth || tabBar === undefined) return;
+    const observer = new MutationObserver(() => {
+      fit();
+    });
+    observer.observe(tabBar, { childList: true, subtree: true, characterData: true });
     return () => {
       observer.disconnect();
     };
@@ -643,7 +674,7 @@
     </span>
   </div>
   {#if tabbed}
-    <div class="tabs" role="tablist" aria-label="{title} tabs">
+    <div bind:this={tabBar} class="tabs" role="tablist" aria-label="{title} tabs">
       {#each declared as tab (tab.id)}
         <button
           type="button"

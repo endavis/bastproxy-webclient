@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
+import { measureHeight, measureTabsWidth, measureTitleWidth, measureWidth } from "./autosize";
 
 function sized(element: HTMLElement, offsetWidth: number, clientWidth: number): void {
   Object.defineProperty(element, "offsetWidth", { value: offsetWidth, configurable: true });
@@ -121,6 +121,38 @@ describe("measureTitleWidth", () => {
     };
     expect(() => measureTitleWidth(section, bar)).toThrow("boom");
     expect(bar.style.getPropertyValue("width")).toBe("");
+  });
+});
+
+describe("measureTabsWidth", () => {
+  it("adds the border to the tab bar's max-content width", () => {
+    const section = document.createElement("section");
+    const tabs = document.createElement("div");
+    sized(section, 302, 300);
+    tabs.getBoundingClientRect = (): DOMRect => ({ width: 250.2 }) as DOMRect;
+    expect(measureTabsWidth(section, tabs)).toBe(251 + 2);
+  });
+
+  it("adds one pixel of slack at a fractional devicePixelRatio", () => {
+    ratio(1.25);
+    const section = document.createElement("section");
+    const tabs = document.createElement("div");
+    sized(section, 302, 300);
+    tabs.getBoundingClientRect = (): DOMRect => ({ width: 250.2 }) as DOMRect;
+    expect(measureTabsWidth(section, tabs)).toBe(251 + 2 + 1);
+  });
+
+  it("measures with width: max-content and leaves no width behind", () => {
+    const section = document.createElement("section");
+    const tabs = document.createElement("div");
+    let seen = "";
+    tabs.getBoundingClientRect = (): DOMRect => {
+      seen = tabs.style.getPropertyValue("width");
+      return { width: 50 } as DOMRect;
+    };
+    measureTabsWidth(section, tabs);
+    expect(seen).toBe("max-content");
+    expect(tabs.style.getPropertyValue("width")).toBe("");
   });
 });
 

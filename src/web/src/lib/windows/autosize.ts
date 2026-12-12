@@ -25,19 +25,33 @@ export function measureWidth(section: HTMLElement, body: HTMLElement): number {
   }
 }
 
+/** The width of a bar at its max-content width, plus the section's border and the snap slack. */
+function measureBar(section: HTMLElement, bar: HTMLElement): number {
+  const border = section.offsetWidth - section.clientWidth;
+  bar.style.setProperty("width", "max-content");
+  try {
+    return Math.ceil(bar.getBoundingClientRect().width) + border + snapSlack();
+  } finally {
+    bar.style.removeProperty("width");
+  }
+}
+
 /**
  * The width a window needs to show its title bar without cutting the title or wrapping the
  * buttons: the bar's max-content width plus the section's border. It is set through the CSSOM
  * and removed again before returning.
  */
 export function measureTitleWidth(section: HTMLElement, title: HTMLElement): number {
-  const border = section.offsetWidth - section.clientWidth;
-  title.style.setProperty("width", "max-content");
-  try {
-    return Math.ceil(title.getBoundingClientRect().width) + border + snapSlack();
-  } finally {
-    title.style.removeProperty("width");
-  }
+  return measureBar(section, title);
+}
+
+/**
+ * The width a window needs to show every tab label without a scrollbar under the tab bar: the
+ * bar's max-content width (its padding included, and the tabs' own `nowrap` labels) plus the
+ * section's border. It is set through the CSSOM and removed again before returning.
+ */
+export function measureTabsWidth(section: HTMLElement, tabs: HTMLElement): number {
+  return measureBar(section, tabs);
 }
 
 /**
