@@ -881,6 +881,18 @@ describe("follow_end", () => {
     expect(target.querySelector(".follow")).toBeNull();
   });
 
+  // #181: the fill from the bottom is the first child's auto margin in a flex column; jsdom lays
+  // nothing out (fill-from-bottom.spec.ts measures it), so this checks the child is an element.
+  it("starts the follow wrapper with an element when there is no header", () => {
+    show(view([text("a")], { follow_end: true }));
+    expect(target.querySelector(".follow")?.firstElementChild?.textContent).toBe("a");
+  });
+
+  it("starts the follow wrapper with the header's element", () => {
+    show(view([text("a")], { follow_end: true, header: [{ spans: [span("Head")] }] }));
+    expect(target.querySelector(".follow")?.firstElementChild?.textContent).toBe("Head");
+  });
+
   it("keeps the details gutter on the follow wrapper", () => {
     const section = { type: "details", summary: { spans: [span("More")] }, body: [text("in")] };
     show(view([section], { follow_end: true }));

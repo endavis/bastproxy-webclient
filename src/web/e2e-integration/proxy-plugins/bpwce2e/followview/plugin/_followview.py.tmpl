@@ -39,6 +39,16 @@ class FollowViewPlugin(BasePlugin):
         self.api("plugins.core.web:web.provider.changed.raise")(self.plugin_id, "follow")
         return CommandResult(True, [f"The {args['tab']} tab has {self.counts[args['tab']]} lines"])
 
+    @AddParser(description="set the length of a tab of the follow view")
+    @AddArgument("tab", help="the tab to resize", choices=list(TABS))
+    @AddArgument("count", help="how many lines the tab holds")
+    def _command_resize(self) -> CommandResult:
+        """Give a tab an exact number of lines and tell web clients."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        self.counts[args["tab"]] = int(args["count"])
+        self.api("plugins.core.web:web.provider.changed.raise")(self.plugin_id, "follow")
+        return CommandResult(True, [f"The {args['tab']} tab has {self.counts[args['tab']]} lines"])
+
     @AddParser(description="put both tabs of the follow view back to their first length")
     def _command_reset(self) -> CommandResult:
         """Reset both tabs and tell web clients."""
