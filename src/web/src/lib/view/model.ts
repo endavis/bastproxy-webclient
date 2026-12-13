@@ -28,7 +28,9 @@ export const SPAN_KEYS = [
 ] as const;
 
 /** The keys of a view menu item; schema.test.ts checks them against the schema. */
-export const MENU_ITEM_KEYS = ["label", "command", "args", "hint", "checked"] as const;
+export const MENU_ITEM_KEYS = ["label", "command", "args", "hint", "checked", "items"] as const;
+/** The keys of an item inside a submenu: a menu item without `items`; schema.test.ts checks them. */
+export const SUBMENU_ITEM_KEYS = ["label", "command", "args", "hint", "checked"] as const;
 /** The most menu items a view may carry; schema.test.ts checks it against the schema. */
 export const MAX_MENU_ITEMS = 32;
 /** The keys of a badge span; schema.test.ts checks them against the schema. */
@@ -45,10 +47,12 @@ export interface ViewLink {
 
 /**
  * An item a view adds to its window's menu: a link (with a command), or a display-only line
- * (without one), optionally shown as a toggle.
+ * (without one), optionally shown as a toggle; or a submenu, which holds only a label and `items`.
  */
-interface ViewMenuItem {
+export interface ViewMenuItem {
   label: string;
+  /** The leaf items of a submenu, one level only; a submenu carries no command, args, hint or checked. */
+  items?: ViewMenuItem[];
   command?: string;
   args?: string | string[];
   hint?: string;
@@ -219,11 +223,27 @@ export function parseLink(value: unknown): ViewLink | undefined {
   return link;
 }
 
-function parseMenuItem(value: unknown): ViewMenuItem | null {
+function parseMenuItem(value: unknown, nested = false): ViewMenuItem | null {
   const label = isRecord(value) ? value["label"] : undefined;
   if (!isRecord(value) || typeof label !== "string" || label === "" || label.includes("\n")) {
     warn("skipped a menu item without a one-line label");
     return null;
+  }
+  if (Array.isArray(value["items"])) {
+    if (nested) {
+      warn("skipped a submenu inside a submenu: one level only");
+      return null;
+    }
+    const children: ViewMenuItem[] = [];
+    for (const entry of value["items"] as unknown[]) {
+      const child = parseMenuItem(entry, true);
+      if (child !== null) children.push(child);
+    }
+    if (children.length === 0) {
+      warn("skipped a submenu without usable items");
+      return null;
+    }
+    return { label, items: children };
   }
   let item: ViewMenuItem;
   if (value["command"] === undefined) {
@@ -277,13 +297,17 @@ export function badgeText(badge: readonly ViewBadgeSpan[]): string {
 
 function parseMenu(value: unknown[]): ViewMenuItem[] {
   const items: ViewMenuItem[] = [];
+  // The cap counts the items inside submenus too, as the proxy's validation does.
+  let total = 0;
   for (const entry of value) {
     const item = parseMenuItem(entry);
     if (item === null) continue;
-    if (items.length >= MAX_MENU_ITEMS) {
+    const size = item.items === undefined ? 1 : 1 + item.items.length;
+    if (total + size > MAX_MENU_ITEMS) {
       warn(`skipped menu items past the first ${String(MAX_MENU_ITEMS)}`);
       break;
     }
+    total += size;
     items.push(item);
   }
   return items;

@@ -13,6 +13,7 @@ import {
   MAX_MENU_ITEMS,
   MAX_TOOLTIP_TEXT,
   MENU_ITEM_KEYS,
+  SUBMENU_ITEM_KEYS,
   NODE_TYPES,
   SPAN_KEYS,
   VIEW_VERSION,
@@ -189,6 +190,7 @@ const VIEW_FILES = [
   "views/details",
   "views/copy",
   "views/tooltip",
+  "views/submenu",
 ];
 
 function viewFile(name: string): string {
@@ -260,6 +262,12 @@ describe("the view renderer", () => {
   it("knows the menu item keys the schema lists", () => {
     expect(sorted(Object.keys(viewDef("menuitem")["properties"] as Json))).toEqual(
       sorted(MENU_ITEM_KEYS),
+    );
+  });
+
+  it("knows the submenu item keys the schema lists", () => {
+    expect(sorted(Object.keys(viewDef("submenuitem")["properties"] as Json))).toEqual(
+      sorted(SUBMENU_ITEM_KEYS),
     );
   });
 

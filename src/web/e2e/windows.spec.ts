@@ -1017,6 +1017,60 @@ test("a view's menu items work from the keyboard, show the answer and follow the
   expect(harness.problems).toEqual([]);
 });
 
+const submenuView = (timeChecked: boolean): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Submenu view",
+  body: [{ type: "text", lines: [gridLine("body text")] }],
+  menu: [
+    { label: "Reset", command: "demo:reset", args: ["now"] },
+    {
+      label: "Timestamps",
+      items: [
+        { label: "Time", command: "demo:stamp", args: ["time"], checked: timeChecked },
+        {
+          label: "Date and time",
+          command: "demo:stamp",
+          args: ["datetime"],
+          checked: !timeChecked,
+        },
+        { label: "Stamps are on", checked: true },
+      ],
+    },
+  ],
+});
+
+test("a view's submenu opens, marks the checked child, runs a child and follows the view", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: submenuView(true) });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Submenu view", "Timestamps");
+  await expect(page.getByRole("menuitemcheckbox", { name: "✓ Time", exact: true })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(page.getByRole("menuitemcheckbox", { name: "Date and time" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  await expect(page.getByRole("menuitemcheckbox", { name: "Stamps are on" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.getByRole("menuitemcheckbox", { name: "Date and time" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({ command: "demo:stamp", args: ["datetime"] });
+
+  harness.route().send(update("test.alpha", submenuView(false)));
+  await openWindowMenu(page, "Submenu view", "Timestamps");
+  await expect(page.getByRole("menuitemcheckbox", { name: "Date and time" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  expect(harness.problems).toEqual([]);
+});
+
 const badgeView = (badge: unknown[] | undefined, extra: Record<string, unknown> = {}): unknown => ({
   v: 1,
   type: "view",

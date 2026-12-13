@@ -8,7 +8,7 @@
   import LocalMap from "../map/LocalMap.svelte";
   import { LOCAL_MAP_TOPIC, parseLocalMap } from "../map/localMap";
   import { linkTitle } from "../view/links";
-  import { parseView } from "../view/model";
+  import { parseView, type ViewMenuItem } from "../view/model";
   import ViewRenderer from "../view/ViewRenderer.svelte";
   import DataView from "./DataView.svelte";
   import type { Appearance } from "./appearance";
@@ -139,32 +139,38 @@
 
   // The view's own menu items, before the built-in groups. A click runs through the renderer, so it
   // shares the link call path: the reply in the main output, a view-only refusal and the focus return.
-  const trailing = $derived<MenuItem[]>(
-    (view?.menu ?? []).map((item): MenuItem => {
-      const command = item.command;
-      // A display-only item has no command: it stays in the menu, disabled, and does nothing.
-      if (command === undefined) {
-        return {
-          label: item.label,
-          ...(item.checked === undefined ? {} : { checked: item.checked }),
-          disabled: true,
-          select: () => undefined,
-        };
-      }
+  function leafItem(item: ViewMenuItem): MenuItem {
+    const command = item.command;
+    // A display-only item has no command: it stays in the menu, disabled, and does nothing.
+    if (command === undefined) {
       return {
         label: item.label,
         ...(item.checked === undefined ? {} : { checked: item.checked }),
-        hint: linkTitle(
-          item.args === undefined ? { command } : { command, args: item.args },
-          item.hint,
-        ),
-        select: () => {
-          void renderer?.runLink(
-            item.args === undefined ? { command } : { command, args: item.args },
-          );
-        },
+        disabled: true,
+        select: () => undefined,
       };
-    }),
+    }
+    return {
+      label: item.label,
+      ...(item.checked === undefined ? {} : { checked: item.checked }),
+      hint: linkTitle(
+        item.args === undefined ? { command } : { command, args: item.args },
+        item.hint,
+      ),
+      select: () => {
+        void renderer?.runLink(
+          item.args === undefined ? { command } : { command, args: item.args },
+        );
+      },
+    };
+  }
+  // A view item with `items` is a submenu: a group of the same leaf items.
+  const trailing = $derived<MenuItem[]>(
+    (view?.menu ?? []).map((item): MenuItem =>
+      item.items === undefined
+        ? leafItem(item)
+        : { label: item.label, items: item.items.map(leafItem) },
+    ),
   );
   const badge = $derived(view?.badge ?? []);
 </script>

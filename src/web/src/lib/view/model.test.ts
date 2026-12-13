@@ -600,6 +600,98 @@ describe("parseView menu", () => {
   });
 });
 
+describe("parseView submenus", () => {
+  const leaf = (label: string): Record<string, unknown> => ({ label, command: "demo:run" });
+
+  it("parses a submenu with leaf children, ignoring leaf keys on the submenu itself", () => {
+    const result = parsed(
+      view([], {
+        menu: [
+          {
+            label: "Stamps",
+            command: "ignored",
+            args: "x",
+            hint: "h",
+            checked: true,
+            items: [
+              leaf("A"),
+              { label: "B", checked: true },
+              { label: "C", command: "c", args: ["1"] },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(result.menu).toEqual([
+      {
+        label: "Stamps",
+        items: [
+          { label: "A", command: "demo:run" },
+          { label: "B", checked: true },
+          { label: "C", command: "c", args: ["1"] },
+        ],
+      },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("skips a submenu inside a submenu, with a warning", () => {
+    const result = parsed(
+      view([], {
+        menu: [{ label: "S", items: [leaf("A"), { label: "Deep", items: [leaf("X")] }] }],
+      }),
+    );
+    expect(result.menu).toEqual([{ label: "S", items: [{ label: "A", command: "demo:run" }] }]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips an empty submenu, or one with no usable children, with a warning", () => {
+    const result = parsed(
+      view([], {
+        menu: [
+          { label: "Empty", items: [] },
+          { label: "Bad", items: [{ label: "" }] },
+          leaf("Fine"),
+        ],
+      }),
+    );
+    expect(result.menu).toEqual([{ label: "Fine", command: "demo:run" }]);
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it("treats items that is not an array as a plain item", () => {
+    const result = parsed(view([], { menu: [{ label: "P", command: "demo:run", items: "x" }] }));
+    expect(result.menu).toEqual([{ label: "P", command: "demo:run" }]);
+  });
+
+  it("counts the items inside submenus toward the total cap", () => {
+    const children = Array.from({ length: 10 }, (_, at) => leaf(`Child ${String(at)}`));
+    const menu = [
+      { label: "S1", items: children },
+      { label: "S2", items: children },
+      { label: "S3", items: children },
+      leaf("Single"),
+      leaf("Over"),
+    ];
+    // 11 + 11 = 22; S3 would make 33 > 32: the cap stops at the item that would pass it.
+    const result = parsed(view([], { menu }));
+    expect(result.menu?.map((item) => item.label)).toEqual(["S1", "S2"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("parses the vendored submenu example without warnings", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const example = JSON.parse(readFileSync(join(dir, "submenu.json"), "utf8")) as unknown;
+    const result = parsed(example);
+    expect(result.menu?.[1]?.items?.map((item) => item.label)).toEqual([
+      "Time",
+      "Date and time",
+      "Stamps are on",
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
 describe("parseView display-only menu items", () => {
   it("keeps an item without a command, with its checked state and no command", () => {
     const result = parsed(
