@@ -33,6 +33,13 @@ export interface OutputLinkTarget {
   command: string;
   args?: string | string[];
   hint?: string;
+  prompt?: {
+    name: string;
+    label: string;
+    placeholder?: string;
+    default?: string;
+    required?: boolean;
+  }[];
 }
 
 const linkSpans = (

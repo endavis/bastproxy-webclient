@@ -1,13 +1,21 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 
-import { callRefused, callResult, hello, linkedOutput, linkedReplay, output } from "./socket";
+import {
+  callRefused,
+  callResult,
+  hello,
+  linkedOutput,
+  linkedReplay,
+  output,
+  type OutputLinkTarget,
+} from "./socket";
 
 const link = { command: "demo.go", args: ["north"] };
 
 /** Open the page on a mocked proxy; the returned list collects every call frame it receives. */
 async function open(
   page: Page,
-  options: { viewOnly?: boolean; replay?: boolean } = {},
+  options: { viewOnly?: boolean; replay?: boolean; link?: OutputLinkTarget } = {},
 ): Promise<Record<string, unknown>[]> {
   const calls: Record<string, unknown>[] = [];
   await page.routeWebSocket(/\/ws$/, (ws) => {
@@ -23,9 +31,9 @@ async function open(
     });
     ws.send(hello("9.9", [], undefined, options.viewOnly ?? false));
     if (options.replay === true) {
-      ws.send(linkedReplay("old ", "go north", link, " done", "p1"));
+      ws.send(linkedReplay("old ", "go north", options.link ?? link, " done", "p1"));
     } else {
-      ws.send(linkedOutput("exits: ", "go north", link, " end", "r1"));
+      ws.send(linkedOutput("exits: ", "go north", options.link ?? link, " end", "r1"));
     }
   });
   await page.goto("/");
@@ -190,4 +198,39 @@ test("a press on an output link keeps the caret in the input so typing continues
   await expect(input).toBeFocused();
   await page.keyboard.type("ef");
   await expect(input).toHaveValue("abcdef");
+});
+
+const prompting: OutputLinkTarget = {
+  command: "demo.go",
+  args: ["north"],
+  prompt: [{ name: "steps", label: "Steps", default: "2" }],
+};
+
+test("an output link with a prompt asks first and sends one call with the typed value", async ({
+  page,
+}) => {
+  const calls = await open(page, { link: prompting });
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByLabel("Steps")).toBeFocused();
+  await expect(dialog.getByLabel("Steps")).toHaveValue("2");
+  expect(calls).toHaveLength(0);
+  await dialog.getByLabel("Steps").fill("5");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ command: "demo.go", args: ["north", "5"] });
+  await expect(page.getByLabel("Command")).toBeFocused();
+});
+
+test("cancelling an output link's prompt sends nothing and shows no result", async ({ page }) => {
+  const calls = await open(page, { link: prompting });
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status", { name: "Link result" })).toHaveCount(0);
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(calls).toHaveLength(0);
 });

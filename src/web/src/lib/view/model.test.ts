@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BADGE_SPAN_KEYS,
   MAX_MENU_ITEMS,
+  MAX_PROMPT_FIELDS,
+  MAX_PROMPT_NAME,
+  MAX_PROMPT_TEXT,
   MAX_TOOLTIP_TEXT,
   applyHeaderRows,
   applyWidth,
@@ -14,6 +17,7 @@ import {
   hasDetails,
   isView,
   parseLink,
+  parsePrompt,
   parseView,
   viewSpanClass,
   spansText,
@@ -1080,5 +1084,130 @@ describe("hasDetails", () => {
     expect(has([{ type: "tabs", tabs: [tab("A", [text("1")]), tab("B", [section()])] }])).toBe(
       true,
     );
+  });
+});
+
+describe("parsePrompt", () => {
+  const field = (name: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    name,
+    label: name.toUpperCase(),
+    ...extra,
+  });
+
+  it("keeps the fields in order and defaults required to true", () => {
+    expect(
+      parsePrompt([
+        field("a", { placeholder: "p", default: "d" }),
+        field("b", { required: false }),
+      ]),
+    ).toEqual([
+      { name: "a", label: "A", placeholder: "p", default: "d", required: true },
+      { name: "b", label: "B", required: false },
+    ]);
+  });
+
+  it("allows the most fields and no more", () => {
+    const many = (count: number): unknown[] =>
+      Array.from({ length: count }, (_, index) => field(`f${String(index)}`));
+    expect(parsePrompt(many(MAX_PROMPT_FIELDS))).toHaveLength(MAX_PROMPT_FIELDS);
+    expect(parsePrompt(many(MAX_PROMPT_FIELDS + 1))).toBeNull();
+    expect(parsePrompt([])).toBeNull();
+  });
+
+  it.each([
+    ["not a list", "x"],
+    ["a field that is not an object", ["x"]],
+    ["a missing name", [{ label: "L" }]],
+    ["a missing label", [{ name: "n" }]],
+    ["an empty label", [field("a", { label: "" })]],
+    ["a multi-line label", [field("a", { label: "a\nb" })]],
+    ["a carriage return in a default", [field("a", { default: "a\rb" })]],
+    ["a multi-line placeholder", [field("a", { placeholder: "a\nb" })]],
+    ["a placeholder that is not text", [field("a", { placeholder: 3 })]],
+    ["a required that is not a boolean", [field("a", { required: "no" })]],
+    ["a name past the limit", [field("n".repeat(MAX_PROMPT_NAME + 1))]],
+    ["a label past the limit", [field("a", { label: "x".repeat(MAX_PROMPT_TEXT + 1) })]],
+    ["a default past the limit", [field("a", { default: "x".repeat(MAX_PROMPT_TEXT + 1) })]],
+    ["a repeated name", [field("a"), field("a")]],
+    ["a required field after an optional one", [field("a", { required: false }), field("b")]],
+  ])("rejects %s", (_name, value) => {
+    expect(parsePrompt(value)).toBeNull();
+  });
+
+  it("accepts text exactly at the limits", () => {
+    const result = parsePrompt([
+      field("n".repeat(MAX_PROMPT_NAME), {
+        label: "l".repeat(MAX_PROMPT_TEXT),
+        default: "d".repeat(MAX_PROMPT_TEXT),
+      }),
+    ]);
+    expect(result).toHaveLength(1);
+  });
+});
+
+describe("prompts on links and menu items", () => {
+  const prompt = [{ name: "who", label: "Who" }];
+  const expected = [{ name: "who", label: "Who", required: true }];
+
+  it("keeps a prompt on a link", () => {
+    expect(parseLink({ command: "a", args: ["x"], prompt })).toEqual({
+      command: "a",
+      args: ["x"],
+      prompt: expected,
+    });
+  });
+
+  it("drops a link whose prompt is malformed", () => {
+    expect(parseLink({ command: "a", prompt: [] })).toBeUndefined();
+    expect(parseLink({ command: "a", prompt: [{ name: "x" }] })).toBeUndefined();
+  });
+
+  it("drops a span link with a malformed prompt but keeps the span", () => {
+    const result = parsed(
+      view([
+        {
+          type: "text",
+          lines: [{ spans: [span("go", { link: { command: "a", prompt: [] } })] }],
+        },
+      ]),
+    );
+    const line = (result.body[0] as TextNode).lines[0];
+    expect(line?.spans[0]?.text).toBe("go");
+    expect(line?.spans[0]?.link).toBeUndefined();
+  });
+
+  it("keeps a prompt on a menu item and on a submenu child, and ignores one on a submenu", () => {
+    const result = parsed(
+      view([], {
+        menu: [
+          { label: "Ask", command: "a", prompt },
+          {
+            label: "Tools",
+            prompt,
+            items: [{ label: "Find", command: "f", args: ["-i"], prompt }],
+          },
+        ],
+      }),
+    );
+    expect(result.menu).toEqual([
+      { label: "Ask", command: "a", prompt: expected },
+      { label: "Tools", items: [{ label: "Find", command: "f", args: ["-i"], prompt: expected }] },
+    ]);
+  });
+
+  it("skips a menu item whose prompt is malformed, with a warning", () => {
+    const result = parsed(view([], { menu: [{ label: "Ask", command: "a", prompt: [] }] }));
+    expect(result.menu).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("parses the vendored prompt example without warnings", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const result = parsed(JSON.parse(readFileSync(join(dir, "prompt.json"), "utf8")));
+    expect(result.menu?.[0]?.prompt).toHaveLength(2);
+    expect(result.menu?.[1]?.items?.[0]?.prompt).toHaveLength(1);
+    const link = (result.body[0] as TextNode).lines[0]?.spans[0]?.link;
+    expect(link?.prompt?.[1]).toMatchObject({ name: "minutes", default: "30", required: false });
+    expect(warn).not.toHaveBeenCalled();
   });
 });

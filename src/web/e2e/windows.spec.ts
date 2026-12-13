@@ -1071,6 +1071,112 @@ test("a view's submenu opens, marks the checked child, runs a child and follows 
   expect(harness.problems).toEqual([]);
 });
 
+const promptView = (): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Prompt view",
+  body: [{ type: "text", lines: [gridLine("body text")] }],
+  menu: [
+    {
+      label: "Rename",
+      command: "demo:rename",
+      args: ["item"],
+      prompt: [
+        { name: "old", label: "Old name", default: "start" },
+        { name: "new", label: "New name", placeholder: "text", required: false },
+      ],
+    },
+    {
+      label: "Tools",
+      items: [
+        {
+          label: "Find",
+          command: "demo:find",
+          args: ["-i"],
+          prompt: [{ name: "pattern", label: "Pattern" }],
+        },
+      ],
+    },
+  ],
+});
+
+test("a view's menu item with a prompt asks first, then sends one call with the typed values", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: promptView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Prompt view");
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("demo:rename item");
+  const old = dialog.getByLabel("Old name");
+  await expect(old).toBeFocused();
+  await expect(old).toHaveValue("start");
+  await expect(dialog.getByLabel("New name (optional)")).toHaveAttribute("placeholder", "text");
+  expect(ofType(harness, "call")).toHaveLength(0);
+
+  await old.fill("");
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
+  await old.fill("first");
+  await dialog.getByLabel("New name (optional)").fill("second");
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:rename",
+    args: ["item", "first", "second"],
+  });
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a submenu child with a prompt asks first and sends its fixed args and the typed value", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: promptView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Prompt view", "Tools");
+  await page.getByRole("menuitem", { name: "Find", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Find" });
+  await expect(dialog.getByLabel("Pattern")).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
+  await dialog.getByLabel("Pattern").fill("  needle ");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:find",
+    args: ["-i", "needle"],
+  });
+  expect(harness.problems).toEqual([]);
+});
+
+test("cancelling a prompt, with Cancel or Escape, sends nothing and returns the focus", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: promptView() });
+  await toggle(page, "test.alpha");
+  const dialog = page.getByRole("dialog", { name: "Rename" });
+
+  await openWindowMenu(page, "Prompt view");
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  await openWindowMenu(page, "Prompt view");
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  expect(ofType(harness, "call")).toHaveLength(0);
+  expect(harness.problems).toEqual([]);
+});
+
 const badgeView = (badge: unknown[] | undefined, extra: Record<string, unknown> = {}): unknown => ({
   v: 1,
   type: "view",

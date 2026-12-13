@@ -8,6 +8,7 @@
   import { showLinkResult } from "./linkResult";
   import { applyHeaderRows, hasDetails, windowTabs, type View, type ViewLink } from "./model";
   import ViewLines from "./ViewLines.svelte";
+  import { promptLink } from "./prompt";
   import ViewNodes from "./ViewNodes.svelte";
 
   let {
@@ -62,8 +63,11 @@
   });
 
   // The reply shows in the main output's link result, which clears it.
-  async function run(link: ViewLink): Promise<void> {
-    showLinkResult(await callLink(call, link));
+  async function run(link: ViewLink, title?: string): Promise<void> {
+    // A link with a prompt asks first; cancelling runs nothing.
+    const ready = await promptLink(link, title);
+    if (ready === null) return;
+    showLinkResult(await callLink(call, ready));
     await tick();
     focusInput();
   }
@@ -77,8 +81,8 @@
   }
 
   /** Runs a link's command as a call, as a click on a link does; a window menu item uses it. */
-  export function runLink(link: ViewLink): Promise<void> {
-    return run(link);
+  export function runLink(link: ViewLink, title?: string): Promise<void> {
+    return run(link, title);
   }
 
   function onlink(link: ViewLink): void {

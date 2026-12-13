@@ -11,6 +11,15 @@ import InputLine from "../terminal/InputLine.svelte";
 import { onLinkResult } from "./linkResult";
 import { parseView } from "./model";
 import LiveViewShell from "./testing/LiveViewShell.svelte";
+import {
+  cancelPrompt,
+  fillPrompt,
+  mountPromptHost,
+  openedPrompt,
+  promptDialog,
+  stubDialog,
+  submitPrompt,
+} from "./testing/promptHost";
 import ViewShell from "./testing/ViewShell.svelte";
 
 type Call = (command: string, args?: string | string[] | null) => Promise<Reply>;
@@ -1271,5 +1280,71 @@ describe("copy spans", () => {
     const buttons = [...target.querySelectorAll<HTMLButtonElement>("button.copy")];
     expect(buttons.map((b) => b.textContent)).toEqual(["localhost:9999", "Sample config"]);
     expect(buttons[0]?.querySelector(".underline")).not.toBeNull();
+  });
+});
+
+describe("links with a prompt", () => {
+  let unstub: () => void;
+  let unmountHost: () => void;
+  const prompt = [
+    { name: "who", label: "Who" },
+    { name: "n", label: "Count", required: false },
+  ];
+  const asking = (): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [span("ask", { link: { command: "mute", args: ["chat"], prompt } })] }],
+  });
+  const click = (): void => {
+    target.querySelector<HTMLButtonElement>("button.link")?.click();
+  };
+
+  beforeEach(() => {
+    unstub = stubDialog();
+    unmountHost = mountPromptHost();
+  });
+
+  afterEach(() => {
+    unmountHost();
+    unstub();
+  });
+
+  it("asks first and calls with the fixed args and the typed values after OK", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({
+      lines: [[{ text: "muted", fg: null, bg: null, bold: false }]],
+      data: null,
+    });
+    show(view([asking()]), { call });
+    click();
+    await openedPrompt();
+    expect(call).not.toHaveBeenCalled();
+    await fillPrompt(["  Bob ", ""]);
+    await submitPrompt();
+    await vi.waitFor(() => {
+      expect(status()).toBe("muted");
+    });
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith("mute", ["chat", "Bob"]);
+  });
+
+  it("calls nothing after Cancel and publishes no result", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    show(view([asking()]), { call });
+    click();
+    await openedPrompt();
+    await cancelPrompt();
+    await tick();
+    expect(promptDialog()).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+    expect(published).toEqual([]);
+  });
+
+  it("leaves a link without a prompt unchanged: no dialog, one call", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    show(view([link("go", "status", ["--verbose"])]), { call });
+    click();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("status", ["--verbose"]);
+    });
+    expect(promptDialog()).toBeNull();
   });
 });

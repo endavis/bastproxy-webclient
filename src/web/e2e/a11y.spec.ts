@@ -380,6 +380,39 @@ test("axe finds nothing with an output link and its result shown", async ({ page
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing with a link's prompt dialog open, including its gap note", async ({
+  page,
+}) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(
+      linkedOutput(
+        "exits: ",
+        "go north",
+        {
+          command: "demo.go",
+          args: ["north"],
+          prompt: [
+            { name: "a", label: "First", placeholder: "text" },
+            { name: "b", label: "Second", required: false },
+            { name: "c", label: "Third", required: false, default: "x" },
+          ],
+        },
+        " end",
+        "r1",
+      ),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByLabel("First")).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+  await dialog.getByLabel("First").fill("one");
+  await expect(dialog).toContainText("Fill the empty field");
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with a badge in the title bar and display-only menu items open", async ({
   page,
 }) => {

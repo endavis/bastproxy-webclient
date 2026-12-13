@@ -13,6 +13,7 @@
   import type { WindowFont } from "../windows/font";
   import { withLocalMapHints } from "../map/localMap";
   import { onLinkResult } from "../view/linkResult";
+  import PromptHost from "../view/PromptHost.svelte";
   import { loadWindow, type WindowRecord } from "../windows/storage";
   import type { PopoutChannel, PopoutPatch } from "./channel";
   import { popoutQuery, type PopoutTarget } from "./target";
@@ -246,6 +247,7 @@
       }}
     />
   {/if}
+  <PromptHost />
 </main>
 
 <style>
