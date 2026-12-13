@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797120054465,
+  "lastUpdate": 1797120716412,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4661,6 +4661,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3238759464493498e-7",
             "extra": "mean: 1.293087517448577 usec\nrounds: 83837"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "16407d03814d902b8c5c9afada05d44ad1d2eaca",
+          "message": "feat: show a view's submenu items as submenus (merges PR #175, addresses #171)\n\nVendor the view schema and the submenu example from core 11809546\n(endavis/bastproxy#1068). A view menu item with items becomes a\nMenuGroup in the window menu: its children keep their command, args,\nhint and checked behaviour, and docked and popped-out windows share the\npath. A submenu holds one level, counts toward the 32 item cap and is\ndropped when its label is a built-in group. Flat menus are unchanged.\n\nAddresses #171\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T00:11:17Z",
+          "tree_id": "43a4c0efc1d2fa186075530c7678daeddda009ab",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/16407d03814d902b8c5c9afada05d44ad1d2eaca"
+        },
+        "date": 1797120715993,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9218329.358276214,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1704018728820605e-8",
+            "extra": "mean: 108.47952607618649 nsec\nrounds: 96007"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9365296.073768148,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3813501454280954e-8",
+            "extra": "mean: 106.77719018419113 nsec\nrounds: 98494"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6701624.115308309,
+            "unit": "iter/sec",
+            "range": "stddev: 2.368698123714715e-8",
+            "extra": "mean: 149.21756022032503 nsec\nrounds: 70408"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2479814.9536750326,
+            "unit": "iter/sec",
+            "range": "stddev: 9.855894574189152e-8",
+            "extra": "mean: 403.2558955731844 nsec\nrounds: 197824"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 546480.275361801,
+            "unit": "iter/sec",
+            "range": "stddev: 3.4252856914474484e-7",
+            "extra": "mean: 1.829892212189988 usec\nrounds: 59362"
           }
         ]
       }
