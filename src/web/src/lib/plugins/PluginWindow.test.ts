@@ -6,6 +6,15 @@ import type { Reply } from "../protocol/types";
 import { onInputSent } from "../terminal/activity";
 import { onInsertText } from "../terminal/insert";
 import { onLinkResult } from "../view/linkResult";
+import {
+  cancelPrompt,
+  fillPrompt,
+  mountPromptHost,
+  openedPrompt,
+  promptDialog,
+  stubDialog,
+  submitPrompt,
+} from "../view/testing/promptHost";
 import { parsePluginState, type PluginState } from "./plugins";
 import PluginHarness from "./testing/PluginHarness.svelte";
 
@@ -1405,6 +1414,65 @@ describe("extra view tabs", () => {
       await render();
       await clickLink();
       expect(lastResult()).toContain("need a connection");
+    });
+
+    describe("with a prompt", () => {
+      let unstub: () => void;
+      let unmountHost: () => void;
+      const asking = (): Record<string, unknown> => ({
+        type: "text",
+        lines: [
+          {
+            spans: [
+              {
+                text: "mute",
+                link: {
+                  command: "#bp.x.mute",
+                  args: ["chat"],
+                  prompt: [{ name: "who", label: "Who" }],
+                },
+              },
+            ],
+          },
+        ],
+      });
+
+      beforeEach(() => {
+        unstub = stubDialog();
+        unmountHost = mountPromptHost();
+      });
+
+      afterEach(() => {
+        unmountHost();
+        unstub();
+      });
+
+      it("asks first and calls with the fixed args and the typed value after OK", async () => {
+        call.mockResolvedValue(reply("muted"));
+        await renderWith(tabsOf(viewTab("API", [asking()])));
+        await clickLink();
+        await openedPrompt();
+        expect(call).not.toHaveBeenCalled();
+        await fillPrompt(["Bob"]);
+        await submitPrompt();
+        await vi.waitFor(() => {
+          expect(call).toHaveBeenCalledWith("#bp.x.mute", ["chat", "Bob"]);
+        });
+        await vi.waitFor(() => {
+          expect(lastResult()).toContain("muted");
+        });
+      });
+
+      it("calls nothing after Cancel", async () => {
+        await renderWith(tabsOf(viewTab("API", [asking()])));
+        await clickLink();
+        await openedPrompt();
+        await cancelPrompt();
+        await settle();
+        expect(promptDialog()).toBeNull();
+        expect(call).not.toHaveBeenCalled();
+        expect(published).toEqual([]);
+      });
     });
   });
 });

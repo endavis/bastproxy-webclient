@@ -5,6 +5,15 @@ import { CallError } from "../protocol/connection";
 import { showLinkResult } from "../view/linkResult";
 import type { OutputLine, Reply } from "../protocol/types";
 import { noteInputSent } from "./activity";
+import {
+  cancelPrompt,
+  fillPrompt,
+  mountPromptHost,
+  openedPrompt,
+  promptDialog,
+  stubDialog,
+  submitPrompt,
+} from "../view/testing/promptHost";
 import InputLine from "./InputLine.svelte";
 import OutputPanel from "./OutputPanel.svelte";
 import type { GridSize } from "./size";
@@ -756,5 +765,74 @@ describe("OutputPanel link tooltips", () => {
   it("ignores a hint that is not a one-line string", () => {
     render({ lines: [linked({ command: "demo.go", hint: "a\nb" })] });
     expect(button()?.getAttribute("title")).toBe("demo.go");
+  });
+});
+
+describe("OutputPanel links with a prompt", () => {
+  type Call = (command: string, args?: string | string[] | null) => Promise<Reply>;
+  const ok: Reply = { lines: [[{ text: "ran it", fg: null, bg: null, bold: false }]], data: null };
+  const prompt = [{ name: "who", label: "Who" }];
+  const asking = (link: unknown = { command: "demo.mute", args: ["chat"], prompt }) =>
+    line("mute", { link } as never);
+  const button = (): HTMLButtonElement | null =>
+    target.querySelector<HTMLButtonElement>("button.link");
+  let unstub: () => void;
+  let unmountHost: () => void;
+
+  beforeEach(() => {
+    unstub = stubDialog();
+    unmountHost = mountPromptHost();
+  });
+
+  afterEach(() => {
+    unmountHost();
+    unstub();
+  });
+
+  it("asks, then calls with the fixed args and the typed value after OK", async () => {
+    const call = vi.fn<Call>().mockResolvedValue(ok);
+    render({ lines: [asking()], call });
+    button()?.click();
+    const dialog = await openedPrompt();
+    expect(dialog.querySelector("h2")?.textContent).toBe("mute");
+    expect(call).not.toHaveBeenCalled();
+    await fillPrompt(["Bob"]);
+    await submitPrompt();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo.mute", ["chat", "Bob"]);
+    });
+    await vi.waitFor(() => {
+      expect(target.querySelector('[role="status"]')?.textContent).toContain("ran it");
+    });
+  });
+
+  it("calls nothing after Cancel and leaves the result alone", async () => {
+    const call = vi.fn<Call>().mockResolvedValue(ok);
+    render({ lines: [asking()], call });
+    showLinkResult(ok.lines);
+    await tick();
+    flushSync();
+    button()?.click();
+    await openedPrompt();
+    await cancelPrompt();
+    await tick();
+    expect(promptDialog()).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+    expect(target.querySelector('[role="status"]')?.textContent).toContain("ran it");
+  });
+
+  it("shows a link with a malformed prompt as plain text", () => {
+    render({ lines: [asking({ command: "demo.mute", prompt: [] })] });
+    expect(button()).toBeNull();
+  });
+
+  it("runs a link without a prompt at once", async () => {
+    const call = vi.fn<Call>().mockResolvedValue(ok);
+    render({ lines: [asking({ command: "demo.go", args: ["a"] })], call });
+    button()?.click();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo.go", ["a"]);
+    });
+    expect(promptDialog()).toBeNull();
   });
 });

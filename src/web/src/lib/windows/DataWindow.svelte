@@ -159,7 +159,12 @@
       ),
       select: () => {
         void renderer?.runLink(
-          item.args === undefined ? { command } : { command, args: item.args },
+          {
+            command,
+            ...(item.args === undefined ? {} : { args: item.args }),
+            ...(item.prompt === undefined ? {} : { prompt: item.prompt }),
+          },
+          item.label,
         );
       },
     };

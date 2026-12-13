@@ -5,6 +5,7 @@
   import { callLink, linkTitle, type LinkCall } from "../view/links";
   import { onLinkResult } from "../view/linkResult";
   import { parseLink, type ViewLink } from "../view/model";
+  import { promptLink } from "../view/prompt";
   import { onInputSent } from "./activity";
   import { applyFont } from "../windows/font";
   import { focusInput, isInputLine, overlayOpen } from "./focus";
@@ -64,8 +65,11 @@
     status = [];
   }
 
-  async function run(link: ViewLink): Promise<void> {
-    status = await callLink(call, link);
+  async function run(link: ViewLink, title: string): Promise<void> {
+    // Cancelling a prompt runs nothing and leaves the result as it was.
+    const ready = await promptLink(link, title);
+    if (ready === null) return;
+    status = await callLink(call, ready);
     await tick();
     focusInput();
   }
@@ -207,7 +211,7 @@
               title={linkTitle(link)}
               aria-description={linkTitle(link)}
               onmousedown={onlinkdown}
-              onclick={() => void run(link)}
+              onclick={() => void run(link, span.text)}
             >
               {span.text}
             </button>

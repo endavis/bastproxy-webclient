@@ -11,10 +11,14 @@ import {
   BADGE_SPAN_KEYS,
   MAX_COPY_TEXT,
   MAX_MENU_ITEMS,
+  MAX_PROMPT_FIELDS,
+  MAX_PROMPT_NAME,
+  MAX_PROMPT_TEXT,
   MAX_TOOLTIP_TEXT,
   MENU_ITEM_KEYS,
   SUBMENU_ITEM_KEYS,
   NODE_TYPES,
+  PROMPT_FIELD_KEYS,
   SPAN_KEYS,
   VIEW_VERSION,
 } from "../view/model";
@@ -191,6 +195,7 @@ const VIEW_FILES = [
   "views/copy",
   "views/tooltip",
   "views/submenu",
+  "views/prompt",
 ];
 
 function viewFile(name: string): string {
@@ -287,7 +292,53 @@ describe("the view renderer", () => {
     expect(viewDef("menuitem")["dependentRequired"]).toEqual({
       args: ["command"],
       hint: ["command"],
+      prompt: ["command"],
     });
+  });
+
+  it("allows a prompt on a submenu item only with a command", () => {
+    expect(viewDef("submenuitem")["dependentRequired"]).toEqual({
+      args: ["command"],
+      hint: ["command"],
+      prompt: ["command"],
+    });
+  });
+
+  it("types a prompt as a list of fields on a link, a menu item and a submenu item", () => {
+    const linkProps = viewDef("link")["properties"] as Record<string, Json>;
+    expect(linkProps["prompt"]?.["$ref"]).toBe("#/$defs/prompt");
+    const menuProps = viewDef("menuitem")["properties"] as Record<string, Json>;
+    expect(menuProps["prompt"]?.["$ref"]).toBe("#/$defs/link/properties/prompt");
+    const subProps = viewDef("submenuitem")["properties"] as Record<string, Json>;
+    expect(subProps["prompt"]?.["$ref"]).toBe("#/$defs/menuitem/properties/prompt");
+    const prompt = viewDef("prompt");
+    expect(prompt["type"]).toBe("array");
+    expect(prompt["minItems"]).toBe(1);
+    expect((prompt["items"] as Json)["$ref"]).toBe("#/$defs/promptfield");
+  });
+
+  it("allows as many prompt fields as the client keeps", () => {
+    expect(viewDef("prompt")["maxItems"]).toBe(MAX_PROMPT_FIELDS);
+  });
+
+  it("knows the prompt field keys the schema lists, with name and label required", () => {
+    expect(sorted(Object.keys(viewDef("promptfield")["properties"] as Json))).toEqual(
+      sorted(PROMPT_FIELD_KEYS),
+    );
+    expect(viewDef("promptfield")["required"]).toEqual(["name", "label"]);
+  });
+
+  it("allows as much prompt text as the client keeps, on one line", () => {
+    const props = viewDef("promptfield")["properties"] as Record<string, Json>;
+    expect(props["name"]?.["maxLength"]).toBe(MAX_PROMPT_NAME);
+    for (const key of ["label", "placeholder", "default"]) {
+      expect(props[key]?.["maxLength"]).toBe(MAX_PROMPT_TEXT);
+    }
+    for (const key of ["name", "label", "placeholder", "default"]) {
+      expect(props[key]?.["minLength"]).toBe(1);
+      expect(props[key]?.["not"]).toEqual({ pattern: "[\\r\\n]" });
+    }
+    expect(props["required"]?.["type"]).toBe("boolean");
   });
 
   it("allows as many menu items as the client keeps", () => {

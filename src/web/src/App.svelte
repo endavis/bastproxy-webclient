@@ -60,6 +60,7 @@
     type Transparency,
   } from "./lib/windows/colors";
   import { showLinkResult } from "./lib/view/linkResult";
+  import PromptHost from "./lib/view/PromptHost.svelte";
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { withLocalMapHints } from "./lib/map/localMap";
@@ -1140,6 +1141,7 @@
       }}
     />
   {/if}
+  <PromptHost />
   {#if appearanceDialog}
     <AppearanceDialog
       scopes={appearanceDialog.scopes}

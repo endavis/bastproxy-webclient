@@ -248,11 +248,11 @@ over the copy, update `commit` and `sha256` in the source file, then update `typ
 pass.
 
 The view format (core ADR-0028) is vendored the same way: `view-v1.schema.json` and the example views
-`views/{text,table,tabs,tabs-selected,header-footer,full,countdown,menu,badge,details,copy,tooltip,submenu}.json`, each with a `*.source.json` holding the core
+`views/{text,table,tabs,tabs-selected,header-footer,full,countdown,menu,badge,details,copy,tooltip,submenu,prompt}.json`, each with a `*.source.json` holding the core
 repository, path, full commit and sha256. `.prettierignore` skips the schema and the examples but not
 the `.source.json` files. `schema.test.ts` checks each file's sha256 and, with `BASTPROXY_CORE_DIR`
 set, its bytes against core. It also checks the renderer's constants in `view/model.ts`
-(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `SUBMENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, `BADGE_SPAN_KEYS`) against the schema, so a new node type, span
+(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `SUBMENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, `BADGE_SPAN_KEYS`, `PROMPT_FIELD_KEYS`, `MAX_PROMPT_FIELDS`, `MAX_PROMPT_NAME`, `MAX_PROMPT_TEXT`) against the schema, so a new node type, span
 key, badge span key or menu item key in core fails `doit code_check` until the renderer knows it. To re-vendor, copy each file from the new
 core commit, update `commit` and `sha256` in its source file, then fix `view/model.ts` until the tests
 pass. The example views are also the renderer's test inputs.
@@ -361,6 +361,11 @@ view window has no status line of its own. `ViewRenderer` and `PluginViewTab` ca
 Escape included. A window popped out into its own tab has no output panel: `PoppedWindow` relays the
 reply to the main page (see the popout channel below).
 
+A link may carry a `prompt` (core #1069, #172; see Prompts under the view format): `OutputPanel` runs it
+through `promptLink` (`view/prompt.ts`) before `callLink`, with the span's text as the dialog's title.
+Cancelling the dialog runs nothing and leaves the result as it was. `parseLink` drops a link whose
+`prompt` is malformed, so its text shows as a plain span.
+
 A primary mouse press on a link calls `preventDefault()` and clears the selection, so a drag that
 starts on a link selects no text and the link does not take the focus. CSS `user-select: none` is not
 used: it would drop the link text from a copied range. Replayed lines keep their links, since
@@ -440,9 +445,10 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
 
 | File (`src/lib/view/`)                 | Holds                                                                                                                                                                                                                                                                                                                                                                                            |
 | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model.ts`                             | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `SUBMENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, and `DetailsNode`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `spansText`, `windowTabs` and `applyWidth` |
+| `model.ts`                             | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `SUBMENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, `PromptField`, `parsePrompt`, the `PROMPT_*` and `MAX_PROMPT_*` constants, and `DetailsNode`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `spansText`, `windowTabs` and `applyWidth` |
 | `contrast.ts`                          | Pure WCAG helpers (`luminance`, `contrastRatio`, `pickText`) and `badgeChip(fg, bg)`, the fill and text colour of a badge chip                                                                                                                                                                                                                                                                   |
 | `ViewRenderer.svelte`                  | Header, body and footer, the window tab declaration and the link reply (published with `showLinkResult`); `runLink(link)` runs a link's call the way a click does, for the window menu's items                                                                                                                                                                                                   |
+| `prompt.ts`, `PromptDialog.svelte`, `PromptHost.svelte` | `promptLink`, `promptArgs`, `promptReady` and the `askPrompt` / `onPromptRequest` channel; the modal dialog for a link's `prompt` and the host that shows one request at a time (see Prompts under the view format) |
 | `linkResult.ts`                        | `showLinkResult` and `onLinkResult`: how the reply to a window's link reaches the main output (`OutputPanel` listens; `PoppedWindow` relays it); a copy of the pattern in `terminal/activity.ts`                                                                                                                                                                                                 |
 | `ViewNodes.svelte`                     | The recursive dispatcher over `text`, `table`, `tabs` and `details` nodes (a `details` is a native `<details>` with `data-owns-focus`)                                                                                                                                                                                                                                                           |
 | `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text, a link button or a copy button, each with a countdown and a tooltip when the span has them); `plain` leaves out the buttons, for a `details` summary                                                                                                                                                                                                |
@@ -517,6 +523,23 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     itself are ignored). `DataWindow` maps it to a group of the same leaf items, so a child with `checked`
     is a `menuitemcheckbox` and a click runs its command. The 32-item cap counts the children too. A
     submenu whose label is a built-in group is dropped like any such item.
+  - **Prompts.** A link or a menu item with a command may carry `prompt` (core #1069, #172): 1 to 4
+    fields (`name`, `label`, optional `placeholder` and `default`, `required` true unless `false`).
+    `name` is at most 64 and the other texts at most 128 characters, all one line; names are unique and
+    a required field never follows an optional one. `parsePrompt` (`view/model.ts`) checks that
+    beyond the schema, and a link or item whose prompt is malformed is dropped (an item with a
+    `console.warn`). A submenu's own `prompt` is ignored; its children may carry one. Before the call,
+    `promptLink` (`view/prompt.ts`) asks through `askPrompt`: `PromptHost` (mounted once in `App` and
+    in `PoppedWindow`, so a popped-out window asks in its own tab) shows `PromptDialog`, a native
+    modal `<dialog>` named by the link's label or the item's label (the command for a view link)
+    and described by its command line, with one labelled text input per field (the placeholder, the
+    default pre-filled, `aria-required` on a required one, an "(optional)" suffix on the others) and
+    the first field focused. **OK** is disabled until every required field has text and no blank field
+    sits before a filled one (a short note says so for the gap); Enter submits. Cancel, Close, Escape and
+    a backdrop click run nothing and return the focus to the input line. The values are trimmed and appended, one element
+    each, after the fixed args (`promptArgs`: a text `args` counts as one element, no `args` as none,
+    trailing blanks are dropped), and the call runs once through the usual path. With no host mounted
+    `askPrompt` warns and resolves null; a new request resolves a pending one to null.
   - **Countdowns.** A span with `countdown` (epoch seconds, finite, 0 to 253402300799) and an optional
     `format` (`auto`, `mm:ss`, `h:mm:ss`) shows the time left in place of its text, and its text once
     the end has come; a link span stays a button. An invalid `countdown`, or a `format` without one,
@@ -1073,7 +1096,7 @@ and that no `pageerror` or console error (including a CSP violation) occurs.
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
 a data window open, a data window with Font and Type open (the window dragged left so the nested lists open beside it, since axe cannot judge text a menu covers), the Windows list with a window's Options open, Appearance with the Color list and its separator open, a window with a custom colour and a transparency, the Appearance dialog open on Global and on a window with **Use global** unticked, a hinted data window open and an output link with its result shown.
-`e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×.
+`e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×, plus a link with a `prompt` (the dialog, one call with the typed value, Escape sending nothing). `e2e/windows.spec.ts` also covers a menu item and a submenu child with a `prompt` (dialog by role and name, first field focused, default filled, OK disabled until the required field is filled, Enter sending one call with the fixed and typed args, Cancel and Escape sending nothing with the focus back), `e2e/popout.spec.ts` the same in a popped-out tab and `e2e/a11y.spec.ts` runs axe with the dialog open.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
@@ -1158,6 +1181,11 @@ empty|short|long`, keeps its header band the same height and clips long text;
   alone, `#bp.test.cookbook.greet` in the main page updates the tab's visit count live, the main page
   hides the window and marks it "(popped out)", a reload of the main page keeps it hidden, closing the
   tab brings it back, and popping out again and choosing the "(popped out)" entry closes the tab;
+- `view-prompt.spec.ts`: the cookbook's "Select and relabel a tab" menu item (core #1069) opens a
+  dialog with the Tab field pre-filled and focused, OK disabled while it is empty, and OK with a tab
+  and a label selects and relabels it and shows "The selected tab is now two"; Cancel and Escape run
+  nothing; a popped-out window asks in its own tab and the result shows on the main page. Each test
+  puts the tabs view back as `view-tabs.spec.ts` expects it;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the

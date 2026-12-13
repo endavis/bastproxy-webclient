@@ -6,6 +6,7 @@
   import { callLink } from "../view/links";
   import { showLinkResult } from "../view/linkResult";
   import type { ViewLink, ViewNode } from "../view/model";
+  import { promptLink } from "../view/prompt";
   import ViewNodes from "../view/ViewNodes.svelte";
 
   let {
@@ -18,7 +19,9 @@
   } = $props();
 
   async function onlink(link: ViewLink): Promise<void> {
-    showLinkResult(await callLink(call, link));
+    const ready = await promptLink(link);
+    if (ready === null) return;
+    showLinkResult(await callLink(call, ready));
     await tick();
     focusInput();
   }

@@ -7,6 +7,15 @@ import type { TopicState } from "../protocol/stores";
 import type { Reply } from "../protocol/types";
 import InputLine from "../terminal/InputLine.svelte";
 import { onLinkResult } from "../view/linkResult";
+import {
+  cancelPrompt,
+  fillPrompt,
+  mountPromptHost,
+  openedPrompt,
+  promptDialog,
+  stubDialog,
+  submitPrompt,
+} from "../view/testing/promptHost";
 import DataWindow from "./DataWindow.svelte";
 
 // The reply a link or menu item got, as the main output would show it.
@@ -1021,5 +1030,114 @@ describe("DataWindow local map", () => {
     store.set({ status: "ready", data: mapData, unavailable: null });
     flushSync();
     expect(target.querySelector("svg g.room")).toBeNull();
+  });
+});
+
+describe("DataWindow menu items with a prompt", () => {
+  let unstub: () => void;
+  let unmountHost: () => void;
+  const prompt = [{ name: "name", label: "Name" }];
+  const viewWith = (menu: unknown[]): Record<string, unknown> => ({
+    v: 1,
+    type: "view",
+    body: [{ type: "text", lines: [{ spans: [{ text: "hello" }] }] }],
+    menu,
+  });
+
+  beforeEach(() => {
+    unstub = stubDialog();
+    unmountHost = mountPromptHost();
+  });
+
+  afterEach(() => {
+    unmountHost();
+    unstub();
+  });
+
+  function mountWith(call: Call, menu: unknown[]): void {
+    store = writable<TopicState>({ status: "ready", data: viewWith(menu), unavailable: null });
+    subscribe.mockReturnValue(store);
+    app = mount(DataWindow, {
+      target,
+      props: {
+        topic: "test.alpha",
+        source: { subscribe, unsubscribe, call },
+        rect,
+        onmove,
+        onclose,
+        onremoved,
+      },
+    });
+    flushSync();
+  }
+
+  async function choose(...labels: string[]): Promise<void> {
+    for (const label of labels) {
+      const button = target.querySelector<HTMLButtonElement>("button[aria-haspopup]");
+      if (button !== null && button.getAttribute("aria-expanded") !== "true") button.click();
+      await tick();
+      flushSync();
+      [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')]
+        .find((node) => node.textContent.trim() === label)
+        ?.click();
+      await tick();
+      flushSync();
+    }
+  }
+
+  it("asks, then calls with the fixed args and the typed value after OK", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWith(call, [{ label: "Rename", command: "demo:rename", args: ["x"], prompt }]);
+    await choose("Rename");
+    expect(call).not.toHaveBeenCalled();
+    const dialog = await openedPrompt();
+    expect(dialog.querySelector("h2")?.textContent).toBe("Rename");
+    await fillPrompt(["new"]);
+    await submitPrompt();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo:rename", ["x", "new"]);
+    });
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a submenu child's prompt and ignores one on the submenu", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWith(call, [
+      {
+        label: "Tools",
+        prompt,
+        items: [{ label: "Find", command: "demo:find", args: ["-i"], prompt }],
+      },
+    ]);
+    await choose("Tools", "Find");
+    const dialog = await openedPrompt();
+    expect(dialog.querySelector("h2")?.textContent).toBe("Find");
+    await fillPrompt(["text"]);
+    await submitPrompt();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo:find", ["-i", "text"]);
+    });
+  });
+
+  it("calls nothing after Cancel", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWith(call, [{ label: "Rename", command: "demo:rename", prompt }]);
+    await choose("Rename");
+    await openedPrompt();
+    await cancelPrompt();
+    await tick();
+    expect(promptDialog()).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+    expect(published).toEqual([]);
+  });
+
+  it("calls an item without a prompt at once, with no dialog", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWith(call, [{ label: "Plain", command: "demo:plain", args: ["a"] }]);
+    await choose("Plain");
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo:plain", ["a"]);
+    });
+    expect(promptDialog()).toBeNull();
   });
 });

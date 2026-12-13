@@ -28,9 +28,25 @@ export const SPAN_KEYS = [
 ] as const;
 
 /** The keys of a view menu item; schema.test.ts checks them against the schema. */
-export const MENU_ITEM_KEYS = ["label", "command", "args", "hint", "checked", "items"] as const;
+export const MENU_ITEM_KEYS = [
+  "label",
+  "command",
+  "args",
+  "hint",
+  "prompt",
+  "checked",
+  "items",
+] as const;
 /** The keys of an item inside a submenu: a menu item without `items`; schema.test.ts checks them. */
-export const SUBMENU_ITEM_KEYS = ["label", "command", "args", "hint", "checked"] as const;
+export const SUBMENU_ITEM_KEYS = ["label", "command", "args", "hint", "prompt", "checked"] as const;
+/** The keys of a prompt field; schema.test.ts checks them against the schema. */
+export const PROMPT_FIELD_KEYS = ["name", "label", "placeholder", "default", "required"] as const;
+/** The most fields a prompt may ask for; schema.test.ts checks it against the schema. */
+export const MAX_PROMPT_FIELDS = 4;
+/** The longest prompt field name; schema.test.ts checks it against the schema. */
+export const MAX_PROMPT_NAME = 64;
+/** The longest prompt label, placeholder or default; schema.test.ts checks it. */
+export const MAX_PROMPT_TEXT = 128;
 /** The most menu items a view may carry; schema.test.ts checks it against the schema. */
 export const MAX_MENU_ITEMS = 32;
 /** The keys of a badge span; schema.test.ts checks them against the schema. */
@@ -38,11 +54,23 @@ export const BADGE_SPAN_KEYS = ["text", "fg", "bg", "bold"] as const;
 
 type Align = (typeof ALIGNS)[number];
 
+/** One input a prompt asks for before its link or menu item runs. */
+export interface PromptField {
+  name: string;
+  label: string;
+  placeholder?: string;
+  default?: string;
+  /** Whether the field must be filled; true unless the proxy sent `required: false`. */
+  required: boolean;
+}
+
 export interface ViewLink {
   command: string;
   args?: string | string[];
   /** The full command line the link runs, for a tooltip; absent from an older proxy. */
   hint?: string;
+  /** Fields to ask for before running; the typed values are appended to the args. */
+  prompt?: PromptField[];
 }
 
 /**
@@ -56,6 +84,7 @@ export interface ViewMenuItem {
   command?: string;
   args?: string | string[];
   hint?: string;
+  prompt?: PromptField[];
   checked?: boolean;
 }
 
@@ -205,7 +234,51 @@ function parseCopy(value: unknown): string | undefined {
 /** The longest hint the schema allows. */
 const MAX_HINT = 1024;
 
-/** The link of a span or menu item, or undefined when it is not a usable one. */
+function promptText(value: unknown, max: number): string | undefined {
+  if (typeof value !== "string" || value === "" || /[\r\n]/.test(value)) return undefined;
+  return value.length <= max ? value : undefined;
+}
+
+function parsePromptField(value: unknown): PromptField | null {
+  if (!isRecord(value)) return null;
+  const name = promptText(value["name"], MAX_PROMPT_NAME);
+  const label = promptText(value["label"], MAX_PROMPT_TEXT);
+  if (name === undefined || label === undefined) return null;
+  const required = value["required"];
+  if (required !== undefined && typeof required !== "boolean") return null;
+  const field: PromptField = { name, label, required: required ?? true };
+  for (const key of ["placeholder", "default"] as const) {
+    if (value[key] === undefined) continue;
+    const text = promptText(value[key], MAX_PROMPT_TEXT);
+    if (text === undefined) return null;
+    field[key] = text;
+  }
+  return field;
+}
+
+/**
+ * The prompt of a link or leaf menu item, or null when it is not a usable one: 1 to
+ * MAX_PROMPT_FIELDS fields, unique names, and no required field after an optional one.
+ */
+export function parsePrompt(value: unknown): PromptField[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PROMPT_FIELDS) return null;
+  const fields: PromptField[] = [];
+  const names = new Set<string>();
+  let optional = false;
+  for (const entry of value as unknown[]) {
+    const field = parsePromptField(entry);
+    if (field === null || names.has(field.name) || (optional && field.required)) return null;
+    names.add(field.name);
+    if (!field.required) optional = true;
+    fields.push(field);
+  }
+  return fields;
+}
+
+/**
+ * The link of a span or menu item, or undefined when it is not a usable one: a prompt that is
+ * present but malformed makes the whole link unusable rather than running it without input.
+ */
 export function parseLink(value: unknown): ViewLink | undefined {
   if (!isRecord(value)) return undefined;
   const command = value["command"];
@@ -219,6 +292,11 @@ export function parseLink(value: unknown): ViewLink | undefined {
   const hint = value["hint"];
   if (typeof hint === "string" && hint !== "" && hint.length <= MAX_HINT && !/[\r\n]/.test(hint)) {
     link.hint = hint;
+  }
+  if (value["prompt"] !== undefined) {
+    const prompt = parsePrompt(value["prompt"]);
+    if (prompt === null) return undefined;
+    link.prompt = prompt;
   }
   return link;
 }

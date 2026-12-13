@@ -25,7 +25,29 @@ const view = (count: number): Record<string, unknown> => ({
             },
           ],
         },
+        {
+          spans: [
+            {
+              text: "ask who",
+              fg: null,
+              bg: null,
+              bold: false,
+              link: {
+                command: "demo.ask",
+                args: ["chat"],
+                prompt: [{ name: "who", label: "Who" }],
+              },
+            },
+          ],
+        },
       ],
+    },
+  ],
+  menu: [
+    {
+      label: "Rename",
+      command: "demo.rename",
+      prompt: [{ name: "name", label: "New name", default: "old" }],
     },
   ],
 });
@@ -191,5 +213,44 @@ test("a blocked pop-up shows the notice and leaves the window where it is", asyn
   await page.getByRole("menuitem", { name: "Pop out", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("The browser blocked the new tab");
   await expect(region(page)).toBeVisible();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a popped-out window asks for a link's prompt in its own tab and sends one call there", async ({
+  page,
+}) => {
+  const harness = await start(page);
+  const popup = await popOut(page);
+  const popupSocket = harness.sockets[1];
+  const mainSocket = harness.sockets[0];
+  if (popupSocket === undefined || mainSocket === undefined) throw new Error("no sockets");
+  const calls = (): Record<string, unknown>[] =>
+    popupSocket.received.filter((message) => message["type"] === "call");
+
+  await region(popup).getByRole("button", { name: "ask who" }).click();
+  const dialog = popup.getByRole("dialog", { name: "demo.ask" });
+  await expect(dialog.getByLabel("Who")).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls()).toHaveLength(0);
+
+  await region(popup).getByRole("button", { name: "ask who" }).click();
+  await dialog.getByLabel("Who").fill("Bob");
+  await popup.keyboard.press("Enter");
+  await expect.poll(() => calls().length).toBe(1);
+  expect(calls()[0]).toMatchObject({ command: "demo.ask", args: ["chat", "Bob"] });
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+
+  await region(popup)
+    .getByRole("button", { name: `M: Menu for ${TITLE}` })
+    .click();
+  await popup.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const rename = popup.getByRole("dialog", { name: "Rename" });
+  await expect(rename.getByLabel("New name")).toHaveValue("old");
+  await popup.keyboard.press("Enter");
+  await expect.poll(() => calls().length).toBe(2);
+  expect(calls()[1]).toMatchObject({ command: "demo.rename", args: ["old"] });
+  expect(mainSocket.received.filter((message) => message["type"] === "call")).toHaveLength(0);
   expect(harness.problems).toEqual([]);
 });
