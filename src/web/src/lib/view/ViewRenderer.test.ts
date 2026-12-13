@@ -1569,3 +1569,206 @@ describe("links with a prompt", () => {
     expect(promptDialog()).toBeNull();
   });
 });
+
+describe("tab reports", () => {
+  const labelled = (id: string, body: unknown[]): Record<string, unknown> => ({
+    type: "tab",
+    id,
+    label: id,
+    body,
+  });
+  const tabsNode = (selected?: string, ids: string[] = ["one", "two", "three"]): unknown[] => [
+    {
+      type: "tabs",
+      ...(selected === undefined ? {} : { selected }),
+      tabs: ids.map((id) => labelled(id, [text(`body ${id}`)])),
+    },
+  ];
+  const tabsView = (selected?: string, ids?: string[]): Record<string, unknown> =>
+    view(tabsNode(selected, ids));
+  // A window tab bar over an outer tab whose body holds a nested strip.
+  const nestedView = (selected?: string): Record<string, unknown> =>
+    view([
+      {
+        type: "tabs",
+        tabs: [
+          labelled("outer", [
+            {
+              type: "tabs",
+              ...(selected === undefined ? {} : { selected }),
+              tabs: ["a", "b", "c"].map((id) => labelled(id, [text(`inner ${id}`)])),
+            },
+          ]),
+          labelled("other", [text("elsewhere")]),
+        ],
+      },
+    ]);
+
+  // What the window reported and forgot, in order.
+  let calls: string[];
+  const tabReport = {
+    report: (tab: string): void => {
+      calls.push(`report ${tab}`);
+    },
+    forget: (tab: string): void => {
+      calls.push(`forget ${tab}`);
+    },
+  };
+  const reports = (): string[] => calls.filter((call) => call.startsWith("report "));
+
+  let live: { setView(value: unknown): void } | undefined;
+
+  function showLive(value: Record<string, unknown>, extra: Record<string, unknown> = {}): void {
+    const parsed = parseView(value);
+    if (parsed === null) throw new Error("not a view");
+    app = mount(LiveViewShell, {
+      target,
+      props: {
+        view: parsed,
+        title: "T",
+        name: "test.view",
+        rect,
+        onmove: vi.fn(),
+        onclose: vi.fn(),
+        ontab,
+        tabReport,
+        ...extra,
+      },
+    });
+    live = app as unknown as { setView(value: unknown): void };
+    flushSync();
+  }
+
+  function update(value: Record<string, unknown>): void {
+    live?.setView(parseView(value));
+    flushSync();
+  }
+
+  function press(button: HTMLElement | undefined, key: string): void {
+    button?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    flushSync();
+  }
+
+  beforeEach(() => {
+    calls = [];
+  });
+
+  it("reports the first tab on first render when nothing else chose one", () => {
+    showLive(tabsView());
+    expect(reports()).toEqual(["report one"]);
+  });
+
+  it("reports the saved tab, not the first, on first render", () => {
+    showLive(tabsView(), { activeTab: "three" });
+    expect(reports()).toEqual(["report three"]);
+  });
+
+  it("reports the selected tab on first render", () => {
+    showLive(tabsView("two"));
+    expect(reports()).toEqual(["report two"]);
+  });
+
+  it("reports a clicked tab and forgets the one it left", () => {
+    showLive(tabsView());
+    calls = [];
+    windowTabButtons()[2]?.click();
+    flushSync();
+    expect(calls).toEqual(["forget one", "report three"]);
+  });
+
+  it("reports the old tab again after going away and back", () => {
+    showLive(tabsView());
+    windowTabButtons()[1]?.click();
+    flushSync();
+    windowTabButtons()[0]?.click();
+    flushSync();
+    expect(reports()).toEqual(["report one", "report two", "report one"]);
+  });
+
+  it("reports the tab a changed selected moves to", () => {
+    showLive(tabsView("one"));
+    update(tabsView("three"));
+    expect(reports()).toEqual(["report one", "report three"]);
+  });
+
+  it("sends nothing more on a re-render that shows the same tab", () => {
+    showLive(tabsView("two"));
+    calls = [];
+    update(tabsView("two"));
+    expect(calls).toEqual([]);
+    update(tabsView("two", ["one", "two", "three", "four"]));
+    expect(calls).toEqual([]);
+  });
+
+  it("does not report when the shown tab is not one of the view's tabs", () => {
+    showLive(tabsView(), { activeTab: "no such tab" });
+    expect(reports()).toEqual(["report one"]);
+    calls = [];
+    update(tabsView(undefined, ["x", "y"]));
+    expect(reports()).toEqual(["report x"]);
+  });
+
+  it("does not report for a view with no tabs, or for tabs inside other nodes", () => {
+    showLive(view([text("plain")]));
+    expect(calls).toEqual([]);
+  });
+
+  it("forgets the shown tab when the window goes away", () => {
+    showLive(tabsView("two"));
+    calls = [];
+    if (app) void unmount(app);
+    app = undefined;
+    expect(calls).toEqual(["forget two"]);
+  });
+
+  it("reports nothing without a reporter", () => {
+    showLive(tabsView("two"), { tabReport: undefined });
+    windowTabButtons()[0]?.click();
+    flushSync();
+    expect(calls).toEqual([]);
+  });
+
+  describe("nested strips", () => {
+    it("reports the window's tab and the strip's first tab on first render", () => {
+      showLive(nestedView());
+      // The strip mounts before the window bar learns its tab, so the order is not fixed.
+      expect([...reports()].sort()).toEqual(["report a", "report outer"]);
+    });
+
+    it("reports the strip's selected tab on first render", () => {
+      showLive(nestedView("b"));
+      expect([...reports()].sort()).toEqual(["report b", "report outer"]);
+    });
+
+    it("reports a clicked strip tab and forgets the one it left", () => {
+      showLive(nestedView());
+      calls = [];
+      contentTabButtons()[2]?.click();
+      flushSync();
+      expect(calls).toEqual(["forget a", "report c"]);
+    });
+
+    it("reports a key move in the strip", () => {
+      showLive(nestedView());
+      calls = [];
+      press(contentTabButtons()[0], "ArrowRight");
+      expect(calls).toEqual(["forget a", "report b"]);
+    });
+
+    it("reports the tab a changed selected moves the strip to", () => {
+      showLive(nestedView("a"));
+      calls = [];
+      update(nestedView("c"));
+      expect(calls).toEqual(["forget a", "report c"]);
+    });
+
+    it("forgets the strip's tab when its window tab is left", () => {
+      showLive(nestedView());
+      calls = [];
+      windowTabButtons()[1]?.click();
+      flushSync();
+      expect(calls).toContain("forget a");
+      expect(calls).toContain("report other");
+    });
+  });
+});

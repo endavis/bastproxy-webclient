@@ -389,3 +389,19 @@ test("a popped-out window's text field starts on the fill of the tab shown in it
   expect(calls()[0]).toMatchObject({ command: "demo.rename", args: ["actions", "Actions page"] });
   expect(harness.problems).toEqual([]);
 });
+
+test("a popped-out window reports the tab it shows on its own socket", async ({ page }) => {
+  const harness = await start(page, renameView);
+  const popup = await popOut(page);
+  const popupSocket = harness.sockets[1];
+  if (popupSocket === undefined) throw new Error("no popup socket");
+  const tabs = (): string[] =>
+    popupSocket.received
+      .filter((message) => message["type"] === "tab_selected")
+      .map((message) => `${String(message["topic"])}:${String(message["tab"])}`);
+
+  await expect.poll(tabs).toEqual(["test.alpha:overview"]);
+  await region(popup).getByRole("tab", { name: "Actions" }).click();
+  await expect.poll(tabs).toEqual(["test.alpha:overview", "test.alpha:actions"]);
+  expect(harness.problems).toEqual([]);
+});

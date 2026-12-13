@@ -133,10 +133,92 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 1024
+        },
+        "prompt": {
+          "description": "Input a client asks for before it runs the link: 1 to 4 fields; the typed values are appended to args in field order.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/promptField"
+          }
         }
       },
       "required": [
         "command"
+      ],
+      "additionalProperties": false
+    },
+    "promptField": {
+      "description": "One input field of a prompt.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "default": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/promptChoice"
+          }
+        },
+        "default_from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "promptChoice": {
+      "description": "One choice of a prompt field.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fill": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "value",
+        "label"
       ],
       "additionalProperties": false
     },
@@ -196,7 +278,8 @@
         "snapshot_failed",
         "topic_removed",
         "view_only",
-        "unknown_request"
+        "unknown_request",
+        "unknown_tab"
       ]
     },
     "closeCode": {
@@ -284,6 +367,9 @@
         },
         {
           "$ref": "#/$defs/request"
+        },
+        {
+          "$ref": "#/$defs/tab_selected"
         }
       ]
     },
@@ -838,6 +924,35 @@
         },
         "topic": {
           "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "tab_selected": {
+      "description": "The user selected a tab in a view; no reply. topic is the view's provider topic, tab one of the tab ids of the last view sent for it. Errors: bad_message, unknown_topic (not a followed view topic), unknown_tab.",
+      "type": "object",
+      "required": [
+        "v",
+        "type",
+        "topic",
+        "tab"
+      ],
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/version"
+        },
+        "type": {
+          "const": "tab_selected"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "tab": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A tab id: lower case letters, digits, _ and -."
         }
       },
       "additionalProperties": false

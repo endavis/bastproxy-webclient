@@ -1239,3 +1239,188 @@ describe("links in output", () => {
     expect(get(conn.lines).map((l) => l.spans[0]?.link)).toEqual([link, link]);
   });
 });
+
+describe("reportTab", () => {
+  const sentTabs = (socket: MockSocket): Record<string, unknown>[] =>
+    socket.sent.filter((message) => message["type"] === "tab_selected");
+
+  it("sends a tab_selected message with the topic and tab", () => {
+    const { conn, socket } = opened();
+    expect(conn.reportTab("t1", "one")).toBe(true);
+    expect(sentTabs(socket)).toEqual([{ v: 1, type: "tab_selected", topic: "t1", tab: "one" }]);
+  });
+
+  it("sends a tab once, and another tab or topic separately", () => {
+    const { conn, socket } = opened();
+    conn.reportTab("t1", "one");
+    expect(conn.reportTab("t1", "one")).toBe(false);
+    conn.reportTab("t1", "two");
+    conn.reportTab("t2", "one");
+    expect(sentTabs(socket).map((m) => [m["topic"], m["tab"]])).toEqual([
+      ["t1", "one"],
+      ["t1", "two"],
+      ["t2", "one"],
+    ]);
+  });
+
+  it("sends a forgotten tab again", () => {
+    const { conn, socket } = opened();
+    conn.reportTab("t1", "one");
+    conn.forgetTab("t1", "one");
+    expect(conn.reportTab("t1", "one")).toBe(true);
+    expect(sentTabs(socket)).toHaveLength(2);
+  });
+
+  it("forgetting a tab never reported does nothing", () => {
+    const { conn, socket } = opened();
+    conn.forgetTab("t1", "one");
+    conn.forgetTab("t9", "one");
+    expect(sentTabs(socket)).toEqual([]);
+  });
+
+  it("sends nothing before the hello, and does not remember it", () => {
+    const conn = make();
+    conn.connect();
+    const socket = last();
+    expect(conn.reportTab("t1", "one")).toBe(false);
+    socket.hello();
+    expect(conn.reportTab("t1", "one")).toBe(true);
+    expect(sentTabs(socket)).toHaveLength(1);
+  });
+
+  it("sends again after a reconnect", () => {
+    const { conn, socket } = opened();
+    conn.reportTab("t1", "one");
+    socket.serverClose(1006);
+    vi.advanceTimersByTime(500);
+    const next = last();
+    next.hello();
+    expect(conn.reportTab("t1", "one")).toBe(true);
+    expect(sentTabs(next)).toHaveLength(1);
+  });
+
+  it("sends again after the topic is unsubscribed", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    conn.reportTab("t1", "one");
+    conn.unsubscribe("t1");
+    conn.subscribe("t1");
+    expect(conn.reportTab("t1", "one")).toBe(true);
+    expect(sentTabs(socket)).toHaveLength(2);
+  });
+
+  it("sends again after the last watch of the topic stops", () => {
+    const { conn, socket } = opened();
+    const stop = conn.watch("t1", () => undefined);
+    conn.reportTab("t1", "one");
+    stop();
+    conn.watch("t1", () => undefined);
+    expect(conn.reportTab("t1", "one")).toBe(true);
+    expect(sentTabs(socket)).toHaveLength(2);
+  });
+
+  it("keeps the memory while another subscribe or watch still holds the topic", () => {
+    const { conn } = opened();
+    conn.subscribe("t1");
+    const stop = conn.watch("t1", () => undefined);
+    conn.reportTab("t1", "one");
+    stop();
+    expect(conn.reportTab("t1", "one")).toBe(false);
+  });
+
+  it("sends again after topic_removed", () => {
+    const { conn, socket } = opened();
+    conn.subscribe("t1");
+    conn.reportTab("t1", "one");
+    socket.receive({ type: "error", code: "topic_removed", message: "gone", topic: "t1" });
+    conn.subscribe("t1");
+    expect(conn.reportTab("t1", "one")).toBe(true);
+  });
+
+  it("still sends for a view-only client", () => {
+    const conn = make();
+    conn.connect();
+    const socket = last();
+    socket.hello(["t1"], 1, { view_only: true });
+    expect(conn.reportTab("t1", "one")).toBe(true);
+    expect(sentTabs(socket)).toHaveLength(1);
+  });
+
+  describe("errors for tab_selected", () => {
+    const refuse = (socket: MockSocket, code: string, topic?: string): void => {
+      socket.receive({
+        type: "error",
+        code,
+        message: "no",
+        for: "tab_selected",
+        ...(topic === undefined ? {} : { topic }),
+      });
+    };
+
+    it("leaves the topic state, the wanted set and the message alone", () => {
+      const { conn, socket } = opened();
+      const store = conn.subscribe("t1");
+      socket.receive({ type: "snapshot", topic: "t1", data: { a: 1 } });
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      conn.reportTab("t1", "one");
+      refuse(socket, "unknown_topic", "t1");
+      refuse(socket, "bad_message", "t1");
+      refuse(socket, "unknown_tab");
+      expect(get(store)).toEqual({ status: "ready", data: { a: 1 }, unavailable: null });
+      expect(get(conn.state).message).toBeNull();
+      expect(info).toHaveBeenCalled();
+      // Still wanted: a reconnect subscribes it again.
+      socket.serverClose(1006);
+      vi.advanceTimersByTime(500);
+      const next = last();
+      next.hello();
+      expect(next.sent).toContainEqual({ v: 1, type: "subscribe", topic: "t1" });
+      info.mockRestore();
+    });
+
+    it("forgets the topic's tabs on unknown_tab, so the next report sends", () => {
+      const { conn, socket } = opened();
+      vi.spyOn(console, "info").mockImplementation(() => undefined);
+      conn.reportTab("t1", "one");
+      conn.reportTab("t1", "two");
+      refuse(socket, "unknown_tab", "t1");
+      expect(conn.reportTab("t1", "one")).toBe(true);
+      expect(conn.reportTab("t1", "two")).toBe(true);
+      vi.restoreAllMocks();
+    });
+
+    it("forgets every topic when the error names none", () => {
+      const { conn, socket } = opened();
+      vi.spyOn(console, "info").mockImplementation(() => undefined);
+      conn.reportTab("t1", "one");
+      conn.reportTab("t2", "one");
+      refuse(socket, "bad_message");
+      expect(conn.reportTab("t1", "one")).toBe(true);
+      expect(conn.reportTab("t2", "one")).toBe(true);
+      vi.restoreAllMocks();
+    });
+
+    it("stops sending for a refused topic until it is subscribed again", () => {
+      const { conn, socket } = opened();
+      vi.spyOn(console, "info").mockImplementation(() => undefined);
+      conn.reportTab("t1", "one");
+      refuse(socket, "unknown_topic", "t1");
+      expect(conn.reportTab("t1", "two")).toBe(false);
+      expect(conn.reportTab("t2", "one")).toBe(true);
+      conn.subscribe("t1");
+      expect(conn.reportTab("t1", "two")).toBe(true);
+      vi.restoreAllMocks();
+    });
+
+    it("stops sending for a refused topic until a new socket", () => {
+      const { conn, socket } = opened();
+      vi.spyOn(console, "info").mockImplementation(() => undefined);
+      refuse(socket, "unknown_topic", "t1");
+      socket.serverClose(1006);
+      vi.advanceTimersByTime(500);
+      last().hello();
+      expect(conn.reportTab("t1", "one")).toBe(true);
+      vi.restoreAllMocks();
+    });
+  });
+});

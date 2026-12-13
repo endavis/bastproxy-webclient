@@ -2,6 +2,7 @@
   import { tick, type Snippet } from "svelte";
 
   import { getFollowContext } from "./follow";
+  import { getTabReportContext, ShownTab } from "./tabReport";
   import type { ViewLink, ViewTab } from "./model";
   import ViewSpans from "./ViewSpans.svelte";
 
@@ -46,6 +47,16 @@
     if (now === seenTab) return;
     seenTab = now;
     reveal?.();
+  });
+
+  // The tab the strip shows is reported as the window's tab bar reports its own.
+  const shownTab = new ShownTab(getTabReportContext());
+  $effect(() => {
+    void tabs;
+    shownTab.show(current?.id);
+  });
+  $effect(() => () => {
+    shownTab.clear();
   });
 
   const id = $props.id();

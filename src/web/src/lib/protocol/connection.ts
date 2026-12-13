@@ -133,6 +133,15 @@ export interface Connection {
   subscribe(topic: string): Readable<TopicState>;
   unsubscribe(topic: string): void;
   /**
+   * Tell the proxy a view window shows a tab. Sends once per topic and tab until the report is
+   * forgotten: nothing goes when the tab is already reported, the topic was refused as not a
+   * view, or the socket is not open (the strip reports again when it renders after a reconnect).
+   * Returns true when a message went.
+   */
+  reportTab(topic: string, tab: string): boolean;
+  /** Forget a reported tab, so a later report of it sends again (a strip left it, or came back). */
+  forgetTab(topic: string, tab: string): void;
+  /**
    * Follow a topic without showing it: onupdate runs on each update that carries data (not on
    * the snapshot), with that data; onsnapshot, when given, runs on each snapshot with its data.
    * Neither runs for an unavailable message. The returned function stops following. Keeps the
@@ -217,6 +226,11 @@ export function createConnection(options: ConnectionOptions): Connection {
   >();
   const pending = new Map<CallId, PendingCall>();
   const pendingRequests = new Map<CallId, PendingRequest>();
+  // The tabs reported to the proxy on this socket, by topic. The proxy keeps no more than the
+  // last report, so what is sent stands until the socket, the topic or the proxy's view changes.
+  const reportedTabs = new Map<string, Set<string>>();
+  // Topics the proxy refused a tab report for as not a followed view topic.
+  const refusedTabTopics = new Set<string>();
 
   let socket: SocketLike | null = null;
   let isOpen = false;
@@ -265,6 +279,8 @@ export function createConnection(options: ConnectionOptions): Connection {
     const old = socket;
     socket = null;
     isOpen = false;
+    reportedTabs.clear();
+    refusedTabTopics.clear();
     if (old !== null) {
       old.onmessage = null;
       old.onclose = null;
@@ -371,6 +387,22 @@ export function createConnection(options: ConnectionOptions): Connection {
   }
 
   function handleError(message: ErrorMessage): void {
+    if (message.for === "tab_selected") {
+      // A refused tab report is not a topic or connection error: it must not show a message or
+      // change a topic's state. unknown_tab names no tab, so the whole topic is forgotten.
+      if (message.topic !== undefined) {
+        reportedTabs.delete(message.topic);
+        if (message.code === "unknown_topic") refusedTabTopics.add(message.topic);
+      } else {
+        reportedTabs.clear();
+      }
+      console.info("tab report refused", {
+        code: message.code,
+        message: message.message,
+        topic: message.topic,
+      });
+      return;
+    }
     if (message.code === "view_only") patch({ viewOnly: true });
     if (message.id !== undefined) {
       const request = pendingRequests.get(message.id);
@@ -390,6 +422,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     }
     if (message.topic !== undefined) {
       if (message.code === "topic_removed") {
+        reportedTabs.delete(message.topic);
         wanted.delete(message.topic);
         topicStates.set(message.topic, { status: "removed" });
         if (get(state).topics.includes(message.topic)) {
@@ -602,6 +635,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     },
     subscribe(topic: string): Readable<TopicState> {
       wanted.add(topic);
+      refusedTabTopics.delete(topic);
       const current = get(topicStates).get(topic);
       if (current === undefined || current.status === "removed" || current.status === "error") {
         topicStates.set(topic, PENDING);
@@ -613,7 +647,22 @@ export function createConnection(options: ConnectionOptions): Connection {
       wanted.delete(topic);
       if (isWatched(topic)) return;
       topicStates.drop(topic);
+      reportedTabs.delete(topic);
       send({ v: PROTOCOL_VERSION, type: "unsubscribe", topic });
+    },
+    reportTab(topic: string, tab: string): boolean {
+      if (refusedTabTopics.has(topic) || reportedTabs.get(topic)?.has(tab) === true) return false;
+      if (!send({ v: PROTOCOL_VERSION, type: "tab_selected", topic, tab })) return false;
+      const reported = reportedTabs.get(topic);
+      if (reported === undefined) reportedTabs.set(topic, new Set([tab]));
+      else reported.add(tab);
+      return true;
+    },
+    forgetTab(topic: string, tab: string): void {
+      const reported = reportedTabs.get(topic);
+      if (reported === undefined) return;
+      reported.delete(tab);
+      if (reported.size === 0) reportedTabs.delete(topic);
     },
     watch(
       topic: string,
@@ -646,6 +695,7 @@ export function createConnection(options: ConnectionOptions): Connection {
         watchers.delete(topic);
         if (wanted.has(topic)) return;
         topicStates.drop(topic);
+        reportedTabs.delete(topic);
         send({ v: PROTOCOL_VERSION, type: "unsubscribe", topic });
       };
     },

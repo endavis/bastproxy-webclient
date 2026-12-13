@@ -357,6 +357,43 @@ describe("PoppedWindow link results", () => {
   });
 });
 
+describe("PoppedWindow tab reports", () => {
+  const tabsView = {
+    v: 1,
+    type: "view",
+    body: [
+      {
+        type: "tabs",
+        tabs: ["one", "two"].map((id) => ({
+          type: "tab",
+          id,
+          label: id,
+          body: [{ type: "text", lines: [{ spans: [{ text: `body ${id}` }] }] }],
+        })),
+      },
+    ],
+  };
+  const sentTabs = (): Record<string, unknown>[] =>
+    last().sent.filter((message) => message["type"] === "tab_selected");
+
+  it("reports the shown tab on its own socket, with no channel message", async () => {
+    render(topicTarget);
+    hello(["test.alpha"]);
+    last().receive({ type: "snapshot", topic: "test.alpha", data: tabsView });
+    await settle();
+    expect(sentTabs()).toEqual([{ v: 1, type: "tab_selected", topic: "test.alpha", tab: "one" }]);
+    host.querySelectorAll<HTMLButtonElement>(".tabs button")[1]?.click();
+    await settle();
+    expect(sentTabs().at(-1)).toEqual({
+      v: 1,
+      type: "tab_selected",
+      topic: "test.alpha",
+      tab: "two",
+    });
+    expect(channel.posted.map((message) => message.type)).not.toContain("tab_selected");
+  });
+});
+
 describe("PoppedWindow plugin", () => {
   const plugin = {
     id: "c.web",
