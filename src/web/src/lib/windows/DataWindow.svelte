@@ -9,6 +9,7 @@
   import { LOCAL_MAP_TOPIC, parseLocalMap } from "../map/localMap";
   import { linkTitle } from "../view/links";
   import { parseView, type ViewMenuItem } from "../view/model";
+  import type { TabReporter } from "../view/tabReport";
   import ViewRenderer from "../view/ViewRenderer.svelte";
   import DataView from "./DataView.svelte";
   import type { Appearance } from "./appearance";
@@ -23,6 +24,10 @@
     unsubscribe(topic: string): void;
     /** Runs a command for a link in a view; without it links say they need a connection. */
     call?(command: string, args?: string | string[] | null): Promise<Reply>;
+    /** Tells the proxy which tab a view window shows; without it nothing is reported. */
+    reportTab?(topic: string, tab: string): boolean;
+    /** Forgets a reported tab, so a later report of it sends again. */
+    forgetTab?(topic: string, tab: string): void;
   }
 
   let {
@@ -112,6 +117,19 @@
       : null,
   );
   const call = $derived(source.call === undefined ? undefined : source.call.bind(source));
+  // The window reports the tab it shows for its topic; a source that cannot report gives none.
+  const tabReport = $derived<TabReporter | undefined>(
+    source.reportTab === undefined
+      ? undefined
+      : {
+          report: (tab) => {
+            source.reportTab?.(topic, tab);
+          },
+          forget: (tab) => {
+            source.forgetTab?.(topic, tab);
+          },
+        },
+  );
   const title = $derived(hints?.title ?? view?.title ?? topic);
   const hinted = $derived(
     hints !== null &&
@@ -223,7 +241,7 @@
         <p class="note">Unavailable: {topicState.unavailable}</p>
       {:else}
         {#if view !== null}
-          <ViewRenderer bind:this={renderer} {view} {tabs} {call} />
+          <ViewRenderer bind:this={renderer} {view} {tabs} {call} {tabReport} />
         {:else if localMap !== null}
           <LocalMap map={localMap} />
         {:else if hinted && hints !== null}

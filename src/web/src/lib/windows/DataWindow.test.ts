@@ -1,4 +1,4 @@
-import { flushSync, mount, tick, unmount } from "svelte";
+import { flushSync, mount, tick, unmount, type ComponentProps } from "svelte";
 import { writable, type Writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1255,5 +1255,65 @@ describe("DataWindow menu items with a prompt", () => {
       expect(call).toHaveBeenCalledWith("demo:plain", ["a"]);
     });
     expect(promptDialog()).toBeNull();
+  });
+});
+
+describe("DataWindow tab reports", () => {
+  const reportTab = vi.fn<(topic: string, tab: string) => boolean>();
+  const forgetTab = vi.fn<(topic: string, tab: string) => void>();
+  const label = (id: string): Record<string, unknown> => ({
+    type: "tab",
+    id,
+    label: id,
+    body: [{ type: "text", lines: [{ spans: [{ text: `body ${id}` }] }] }],
+  });
+  const tabsView = {
+    v: 1,
+    type: "view",
+    body: [{ type: "tabs", tabs: [label("one"), label("two")] }],
+  };
+
+  function mountWith(data: unknown, source: ComponentProps<typeof DataWindow>["source"]): void {
+    store = writable<TopicState>({ status: "ready", data, unavailable: null });
+    subscribe.mockReturnValue(store);
+    app = mount(DataWindow, {
+      target,
+      props: { topic: "test.alpha", source, rect, onmove, onclose, onremoved },
+    });
+    flushSync();
+  }
+
+  beforeEach(() => {
+    reportTab.mockReset().mockReturnValue(true);
+    forgetTab.mockReset();
+  });
+
+  it("reports the shown tab of a tabs view for its topic", () => {
+    mountWith(tabsView, { subscribe, unsubscribe, reportTab, forgetTab });
+    expect(reportTab).toHaveBeenCalledWith("test.alpha", "one");
+    reportTab.mockClear();
+    target.querySelectorAll<HTMLButtonElement>(".tabs button")[1]?.click();
+    flushSync();
+    expect(forgetTab).toHaveBeenCalledWith("test.alpha", "one");
+    expect(reportTab).toHaveBeenCalledWith("test.alpha", "two");
+  });
+
+  it("reports nothing for data that is not a view", () => {
+    mountWith({ hp: 5 }, { subscribe, unsubscribe, reportTab, forgetTab });
+    expect(reportTab).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing for a view with no tabs", () => {
+    mountWith(
+      { v: 1, type: "view", body: [{ type: "text", lines: [{ spans: [{ text: "x" }] }] }] },
+      { subscribe, unsubscribe, reportTab, forgetTab },
+    );
+    expect(reportTab).not.toHaveBeenCalled();
+  });
+
+  it("shows the view without a source that cannot report", () => {
+    mountWith(tabsView, { subscribe, unsubscribe });
+    expect(target.textContent).toContain("body one");
+    expect(reportTab).not.toHaveBeenCalled();
   });
 });

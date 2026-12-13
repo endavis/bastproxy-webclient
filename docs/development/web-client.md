@@ -165,7 +165,16 @@ record and sent the whole buffer, which replaces the panel as before. The store 
 [core docs](https://github.com/endavis/bastproxy/blob/main/docs/web-server.md#client-socket).
 
 `createConnection({ url })` returns Svelte stores (`state`, `lines`) and these methods: `connect`,
-`close`, `sendInput`, `sendCols`, `call`, `request`, `subscribe`/`unsubscribe` and `watch`. `state.topicHints` holds
+`close`, `sendInput`, `sendCols`, `call`, `request`, `subscribe`/`unsubscribe`, `watch`, `reportTab` and
+`forgetTab`. `reportTab(topic, tab)` sends core's `tab_selected` message (core #1066) and returns whether one
+went. It sends once per topic and tab: a tab already reported, a topic the proxy refused as not a
+followed view topic, and a socket that is not open send nothing. The memory of what was reported is
+cleared on a new socket, on `unsubscribe` of the topic (or the last `watch` stopping), on a
+`topic_removed` error and on any error `for: "tab_selected"` (an `unknown_tab` names no tab, so the whole
+topic is forgotten); an `unknown_topic` for `tab_selected` also stops reports for that topic until a new
+socket or `subscribe(topic)`. Such errors are logged with `console.info` and never touch a topic's
+state, `wanted` or `state.message`. `forgetTab(topic, tab)` drops one tab from the memory, so a strip that
+leaves a tab and comes back reports it again. `state.topicHints` holds
 the provider display hints of the last hello (below) and `state.packages` the plugin packages of the last hello (below). The optional `checkSession` option
 (`() => Promise<"expired" | "valid" | "unknown">`, wired in `main.ts` to `checkSession()`) is asked once
 when a socket closes before any hello and not with 4001, while the normal retry stays scheduled. Only
@@ -241,7 +250,9 @@ enforce https, so the client does). `schema.test.ts` checks `PACKAGE_KEYS` and t
 against `$defs/package`.
 
 An output span may carry a `link` (`$defs/outputSpan`, `$defs/link`, core ADR-0030); `schema.test.ts`
-checks `OUTPUT_SPAN_KEYS` and `LINK_KEYS` in `types.ts` against them.
+checks `OUTPUT_SPAN_KEYS` and `LINK_KEYS` in `types.ts` against them. `LINK_KEYS` includes `prompt`
+(core #1066 re-vendor); the client sends `tab_selected` (`{v, type, topic, tab}`), and `ERROR_CODES`
+lists `unknown_tab`.
 
 To re-vendor: copy [core's schema](https://github.com/endavis/bastproxy/blob/main/src/bastproxy/plugins/core/web/schema/socket-v1.schema.json)
 over the copy, update `commit` and `sha256` in the source file, then update `types.ts` until the schema tests
@@ -457,6 +468,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
 | `ViewCountdown.svelte`                 | A span's countdown: the time left, ticking from the shared `clock`, then the span's text                                                                                                                                                                                                                                                                                                         |
 | `ViewTable.svelte`                     | A table: column headers, optional header row, rows, footer, alignment and widths                                                                                                                                                                                                                                                                                                                 |
 | `ViewTabs.svelte`                      | An in-content tab strip (`role="tablist"`; Left, Right, Home, End), keyed by tab id, following `selected` when it changes, with span labels                                                                                                                                                                                                                                                      |
+| `tabReport.ts`                         | `TabReporter` (report and forget for one topic), the `setTabReportContext` / `getTabReportContext` pair that gives nested `ViewTabs` the window's reporter, and `ShownTab` (forgets the tab a strip leaves, then reports the new one; `clear` on unmount)                                                                                                                                         |
 | `follow.ts`                            | `EndFollower` (pins a scroller to its end; `attach`, `update`, `reveal`), `atBottom` and the `setFollowContext` / `getFollowContext` pair a `ViewTabs` uses to open a tab at the end                                                                                                                                                                                                              |
 | `testing/`                             | `ViewShell.svelte`, a `WindowShell` around a `ViewRenderer` for the tests                                                                                                                                                                                                                                                                                                                        |
 
@@ -508,6 +520,13 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     followed when its value changes, not on every render, so a click stands until the view asks for
     another tab. On first sight a saved choice that names a declared tab wins. In the window's tab
     bar a followed switch is saved through `ontab`. Both strips draw the label with its colours.
+    Each strip also reports the tab it shows to the proxy (`tab_selected`, see the connection
+    methods): on first render, on a click or key, when a changed `selected` moves it, and again on a
+    re-render after the proxy lost the earlier report. The window's tab bar reports `tabs.active` only
+    when it names one of the view's tabs, so the fallback to the first tab never overrides a saved
+    choice. Nested strips report their tab id too; core cannot tell duplicated ids apart. Only view
+    windows report (`DataWindow` passes a `TabReporter` for its topic to `ViewRenderer`); plugin
+    windows have no view, and a popped-out window reports on its own socket.
   - **Details.** A `details` node (core #1020) is a native `<details>` and `<summary>`, collapsed unless
     `open` is exactly `true`; `open` is the initial state only, so the user's toggling is the client's own.
     Enter and Space toggle it and `data-owns-focus` keeps the keys off the command line (the same as a
@@ -959,7 +978,7 @@ Tests: `layouts.test.ts`, `menu.test.ts`, `LayoutDialog.test.ts`, the `request` 
 `e2e/layouts.spec.ts` drives a mocked proxy (`layoutProxy` in `e2e/socket.ts`, which stores layouts
 the way the plugin does): save then load, loading closes other windows, rename, default and delete, an
 error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, a saved layout restoring a window's colours and transparency, and a layout's global appearance recolouring windows and a layout without one clearing it.
-`e2e/popout.spec.ts` drives two pages of one context on a mocked proxy (`context.routeWebSocket`): the popped tab shows the window alone while the main page hides it and marks the menu, a live update reaches the tab, a link click sends its `call` on the tab's own socket, closing the tab brings the window back, a reload of the main page does not show it twice, bringing it back from the menu or the tab's Return button closes the tab, and a blocked `window.open` shows the alert.
+`e2e/popout.spec.ts` drives two pages of one context on a mocked proxy (`context.routeWebSocket`): the popped tab shows the window alone while the main page hides it and marks the menu, a live update reaches the tab, a link click sends its `call` on the tab's own socket, a click on a tab sends `tab_selected` on the tab's own socket, closing the tab brings the window back, a reload of the main page does not show it twice, bringing it back from the menu or the tab's Return button closes the tab, and a blocked `window.open` shows the alert.
 `e2e/header-rows.spec.ts` drives a mocked view with `header_rows` and checks the band's height, clipping, colours and width. `e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
 
 ## Plugin menu
@@ -1216,6 +1235,10 @@ empty|short|long`, keeps its header band the same height and clips long text;
   alone, `#bp.test.cookbook.greet` in the main page updates the tab's visit count live, the main page
   hides the window and marks it "(popped out)", a reload of the main page keeps it hidden, closing the
   tab brings it back, and popping out again and choosing the "(popped out)" entry closes the tab;
+- `tab-report.spec.ts`: the "Cookbook tabs" footer (`Last opened: <tab>`, set by the cookbook's
+  `web_tab_selected` listener) shows the tab the window reported: the first render, a tab the view
+  selects, a click and a click back, a new browser context with no saved choice, and a click in a
+  popped-out window;
 - `view-prompt.spec.ts`: the cookbook's "Select and relabel a tab" menu item (core #1069) opens a
   dialog with the Tab field, a dropdown of the three tabs, focused and starting on "one"; OK with a
   tab and a label selects and relabels it and shows "The selected tab is now two"; Cancel and Escape run

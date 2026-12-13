@@ -21,6 +21,7 @@ export const CLIENT_MESSAGE_TYPES = [
   "unsubscribe",
   "call",
   "request",
+  "tab_selected",
 ] as const;
 export const ERROR_CODES = [
   "bad_json",
@@ -33,6 +34,7 @@ export const ERROR_CODES = [
   "topic_removed",
   "view_only",
   "unknown_request",
+  "unknown_tab",
 ] as const;
 export const CALL_REASONS = [
   "unknown_command",
@@ -74,7 +76,7 @@ interface OutputSpan extends Span {
 /** The keys of an output span; schema.test.ts checks them against the schema. */
 export const OUTPUT_SPAN_KEYS = ["text", "fg", "bg", "bold", "link"] as const;
 /** The keys of an output span's link; schema.test.ts checks them against the schema. */
-export const LINK_KEYS = ["command", "args", "hint"] as const;
+export const LINK_KEYS = ["command", "args", "hint", "prompt"] as const;
 
 /** The reply of a command: one list of spans per output line, and the data it set (else null). */
 export interface Reply {
@@ -196,8 +198,18 @@ interface RequestMessage extends Envelope<"request"> {
   name: string;
   data?: Record<string, unknown>;
 }
+interface TabSelectedMessage extends Envelope<"tab_selected"> {
+  topic: string;
+  tab: string;
+}
 export type ClientMessage =
-  InputMessage | ColsMessage | SubscribeMessage | UnsubscribeMessage | CallMessage | RequestMessage;
+  | InputMessage
+  | ColsMessage
+  | SubscribeMessage
+  | UnsubscribeMessage
+  | CallMessage
+  | RequestMessage
+  | TabSelectedMessage;
 
 interface FieldSpec {
   readonly required: readonly string[];
@@ -226,6 +238,7 @@ export const MESSAGE_FIELDS = {
   unsubscribe: { required: [...BASE, "topic"], optional: [] },
   call: { required: [...BASE, "id", "command"], optional: ["args"] },
   request: { required: [...BASE, "id", "name"], optional: ["data"] },
+  tab_selected: { required: [...BASE, "topic", "tab"], optional: [] },
 } as const satisfies Record<MessageType, FieldSpec>;
 
 type Fields = Record<string, unknown>;

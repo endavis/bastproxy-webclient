@@ -11,16 +11,20 @@
   import ViewLines from "./ViewLines.svelte";
   import { promptLink } from "./prompt";
   import ViewNodes from "./ViewNodes.svelte";
+  import { setTabReportContext, ShownTab, type TabReporter } from "./tabReport";
 
   let {
     view,
     tabs,
     call,
+    tabReport,
   }: {
     view: View;
     tabs: WindowTabs;
     /** Runs a link's command; without it a link says it needs a connection. */
     call?: (command: string, args?: string | string[] | null) => Promise<Reply>;
+    /** Tells the proxy which tab the window shows; without it nothing is reported. */
+    tabReport?: TabReporter | undefined;
   } = $props();
 
   // A view that is one tabs node drives the window's tab bar; any other tabs are drawn inside.
@@ -33,6 +37,11 @@
     const ids = split.tabs.map((tab) => tab.id);
     return ids[Math.max(0, ids.indexOf(tabs.active ?? ""))] ?? null;
   });
+  // The tab the window's bar shows when it names one of the view's tabs, else null: a fallback to
+  // the first tab, before a saved or asked-for choice applies, is not reported.
+  const reportable = $derived(
+    split !== null && split.tabs.some((tab) => tab.id === tabs.active) ? tabs.active : null,
+  );
   const shown = $derived.by(() => {
     if (split === null) return view.body;
     const ids = split.tabs.map((tab) => tab.id);
@@ -81,6 +90,25 @@
     untrack(() => {
       tabs.follow(wanted, first);
     });
+  });
+
+  // The window's tab bar and the nested strips report the tab they show through the same
+  // reporter, read at call time so a change of the prop is followed.
+  const reporter: TabReporter = {
+    report: (tab) => {
+      tabReport?.report(tab);
+    },
+    forget: (tab) => {
+      tabReport?.forget(tab);
+    },
+  };
+  setTabReportContext(reporter);
+  const windowTab = new ShownTab(reporter);
+  $effect(() => {
+    windowTab.show(reportable);
+  });
+  $effect(() => () => {
+    windowTab.clear();
   });
 
   // Content that goes away (the topic stopped sending a view) takes its tab bar with it.
