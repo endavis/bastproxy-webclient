@@ -2,7 +2,7 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import InputLine from "../terminal/InputLine.svelte";
-import { measureHeight, measureTitleWidth, measureWidth } from "./autosize";
+import { measureHeight, measureTabsWidth, measureTitleWidth, measureWidth } from "./autosize";
 import BadgeShell from "./testing/BadgeShell.svelte";
 import RenamableShell from "./testing/RenamableShell.svelte";
 import TabbedShell from "./testing/TabbedShell.svelte";
@@ -11,6 +11,7 @@ vi.mock("./autosize", () => ({
   measureWidth: vi.fn(),
   measureHeight: vi.fn(),
   measureTitleWidth: vi.fn(),
+  measureTabsWidth: vi.fn(),
 }));
 
 let target: HTMLDivElement;
@@ -498,6 +499,7 @@ describe("auto width", () => {
   const measure = vi.mocked(measureWidth);
   const measureTall = vi.mocked(measureHeight);
   const measureBar = vi.mocked(measureTitleWidth);
+  const measureTabs = vi.mocked(measureTabsWidth);
 
   async function menuItems(): Promise<HTMLButtonElement[]> {
     target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
@@ -520,6 +522,8 @@ describe("auto width", () => {
     measureTall.mockReturnValue(rect.height);
     measureBar.mockReset();
     measureBar.mockReturnValue(0);
+    measureTabs.mockReset();
+    measureTabs.mockReturnValue(0);
   });
 
   it("has no menu item without onautowidth", async () => {
@@ -625,6 +629,31 @@ describe("auto width", () => {
     measure.mockReturnValue(450);
     onmove.mockReset();
     target.querySelector(".body")?.append(document.createElement("p"));
+    await settle();
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 450 });
+  });
+
+  it("takes the tab bar's width when it is the widest", () => {
+    measure.mockReturnValue(300);
+    measureBar.mockReturnValue(320);
+    measureTabs.mockReturnValue(480);
+    render({ autoWidth: true }, ["one", "two"]);
+    expect(section().style.width).toBe("480px");
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 480 });
+  });
+
+  it("does not measure a tab bar a window without tabs does not have", () => {
+    render({ autoWidth: true }, ["one"]);
+    expect(measureTabs).not.toHaveBeenCalled();
+  });
+
+  it("measures again when a tab label grows", async () => {
+    render({ autoWidth: true }, ["one", "two"]);
+    measureTabs.mockReturnValue(450);
+    onmove.mockReset();
+    const label = target.querySelector('[role="tab"] span');
+    if (!label) throw new Error("no label");
+    label.append(" (12)");
     await settle();
     expect(onmove).toHaveBeenCalledWith({ ...rect, width: 450 });
   });
