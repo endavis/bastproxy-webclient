@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797200343021,
+  "lastUpdate": 1797201839916,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5015,6 +5015,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7128518096408113e-7",
             "extra": "mean: 2.2502803588968168 usec\nrounds: 45807"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "00b2af56671f9deb177160279fef988d9a8b35e2",
+          "message": "feat: report the selected view tab to the proxy (merges PR #191, addresses #169)\n\nSend core's tab_selected message (topic, tab) when a view window shows a\ntab: on a click or key, on first render, when a server-set selected\nchanges the tab, and from popped-out windows (which have their own\nsocket). Nested tabs nodes report the tab id; core cannot tell duplicated\nids apart.\n\nThe connection keeps the tabs it has reported and sends each only once.\nIt forgets them when the socket drops, on unsubscribe, on topic_removed\nand on any tab_selected error, so a re-render after the proxy lost the\nstate reports again. tab_selected errors never change a topic's state.\nView-only sessions report too, as core accepts them.\n\nRe-vendor the socket schema from core ea4733e1, which also fixes the\nbyte-compare under BASTPROXY_CORE_DIR, and update types.ts to match.\n\nAddresses #169\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T22:43:23Z",
+          "tree_id": "647099d14c42674f885f96c758bab69092bc1abe",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/00b2af56671f9deb177160279fef988d9a8b35e2"
+        },
+        "date": 1797201839585,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10302254.11253264,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1364388402575264e-8",
+            "extra": "mean: 97.0661361170955 nsec\nrounds: 103264"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10400393.360644603,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0392104248929852e-8",
+            "extra": "mean: 96.15020945111841 nsec\nrounds: 104559"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8484605.202523114,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1118729128654165e-8",
+            "extra": "mean: 117.86052222001143 nsec\nrounds: 85194"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2887732.341848276,
+            "unit": "iter/sec",
+            "range": "stddev: 7.314544541913292e-8",
+            "extra": "mean: 346.29248199642905 nsec\nrounds: 189826"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 543912.2171517994,
+            "unit": "iter/sec",
+            "range": "stddev: 4.083461223545354e-7",
+            "extra": "mean: 1.8385319698029727 usec\nrounds: 63316"
           }
         ]
       }
