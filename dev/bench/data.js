@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797160505063,
+  "lastUpdate": 1797184792547,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4779,6 +4779,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.6000417285393309e-7",
             "extra": "mean: 1.6467307536197673 usec\nrounds: 63573"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "029f40a095615d58646e15e3a29d7dba80133487",
+          "message": "feat: show a prompt field's choices as a dropdown and preselect the shown tab (merges PR #185, addresses #179)\n\nA prompt field with `choices` (core endavis/bastproxy#1073, vendored from\n88539adc) renders as a labelled select and sends the chosen value. With\n`default_selected_tab` the dialog preselects the choice equal to the id\nof the tab the invoking window shows, else `default`, else the first\nchoice (required) or a blank option (optional). Docked and popped-out\nwindows, menu items, submenu children, span links and plugin extra tabs\npass the shown tab; main-output links have none and use `default`. A\nmalformed `choices` or `default_selected_tab` drops the link. Only the\nview schema and views/prompt.json are vendored; the socket schema waits\nfor #169. Unit, e2e, a11y and integration tests and docs are updated.\n\nAddresses #179\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T17:59:12Z",
+          "tree_id": "fdc70c9b96fcde269d45cdb8aa1d82a35f2188c6",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/029f40a095615d58646e15e3a29d7dba80133487"
+        },
+        "date": 1797184791799,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10468510.850589937,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4495543851880478e-8",
+            "extra": "mean: 95.52457023470978 nsec\nrounds: 112957"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10240916.822725076,
+            "unit": "iter/sec",
+            "range": "stddev: 1.960119140635651e-8",
+            "extra": "mean: 97.64750727991002 nsec\nrounds: 106113"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7890921.518830085,
+            "unit": "iter/sec",
+            "range": "stddev: 2.4327808317044528e-8",
+            "extra": "mean: 126.72791100680736 nsec\nrounds: 83557"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2885364.740864926,
+            "unit": "iter/sec",
+            "range": "stddev: 5.5474459450258245e-8",
+            "extra": "mean: 346.57663408621147 nsec\nrounds: 189502"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 585663.4413113534,
+            "unit": "iter/sec",
+            "range": "stddev: 2.8980143249574755e-7",
+            "extra": "mean: 1.7074652939936112 usec\nrounds: 62093"
           }
         ]
       }
