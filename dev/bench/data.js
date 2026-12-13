@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797093802748,
+  "lastUpdate": 1797120054465,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4602,6 +4602,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.999020530576057e-7",
             "extra": "mean: 1.6266095206525784 usec\nrounds: 70867"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "be5c7a73f72a37c1216247903483b3e35a42c8da",
+          "message": "fix: auto-size fits a window's tab bar (merges PR #174, addresses #173)\n\nfix: fit a window's tab bar when auto-sizing\n\nAuto size took the width of the body and the title bar only, so a view\nwhose tab labels are wider than its content got a horizontal scrollbar\nunder the tab bar. The width is now the largest of the body, the title\nbar and the tab bar, measured the same way as the title bar so the\nfractional devicePixelRatio slack and exact border from #165 and #166\nstill apply. The tab bar is watched, so a label that grows (a count, an\nunread number) re-fits the window.\n\nAddresses #173\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T00:00:08Z",
+          "tree_id": "a3f43b6d888b82b1d149c1c254e55e23e386d559",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/be5c7a73f72a37c1216247903483b3e35a42c8da"
+        },
+        "date": 1797120054068,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12511797.25976281,
+            "unit": "iter/sec",
+            "range": "stddev: 8.933629642201837e-9",
+            "extra": "mean: 79.92456872810273 nsec\nrounds: 133941"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13195303.809184272,
+            "unit": "iter/sec",
+            "range": "stddev: 8.73659792221127e-9",
+            "extra": "mean: 75.7845377765364 nsec\nrounds: 137704"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9974205.164773403,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1213075189353683e-8",
+            "extra": "mean: 100.25861544654904 nsec\nrounds: 104178"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3459391.412778215,
+            "unit": "iter/sec",
+            "range": "stddev: 4.204494497338324e-8",
+            "extra": "mean: 289.0681858971566 nsec\nrounds: 194138"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 773342.8607934634,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3238759464493498e-7",
+            "extra": "mean: 1.293087517448577 usec\nrounds: 83837"
           }
         ]
       }
