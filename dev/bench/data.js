@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797120716412,
+  "lastUpdate": 1797160505063,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4720,6 +4720,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 3.4252856914474484e-7",
             "extra": "mean: 1.829892212189988 usec\nrounds: 59362"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "73e61c70e964fdbcf2dd21c84b598581538543d3",
+          "message": "feat: ask for a view link's prompt fields before running it (merges PR #178, addresses #172)\n\n* feat: ask for a view link's prompt fields before running it\n\nVendor the view schema and the prompt example from core 37f76172\n(endavis/bastproxy#1069, PR #1071). A link or view menu item with a\nprompt opens a dialog with one input per field (label, placeholder,\ndefault, optional marker). OK is disabled until the required fields are\nfilled, Enter submits, Escape and Cancel run nothing, and focus starts\non the first field. The typed values are appended positionally after the\nfixed args, trailing blank optional fields are dropped and the field\nname is never sent. Span links, main-output links, menu items and submenu\nchildren share the path, in docked and popped-out windows. A malformed\nprompt drops the link. Items without a prompt behave as before.\n\nAddresses #172\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* chore: pin the vendored prompt schema to the merged core commit\n\nCore PR #1071 merged as 0606e6a5. The vendored view-v1.schema.json and\nviews/prompt.json are byte-identical to the copies taken from 37f76172,\nso only the recorded commit changes in the two .source.json files.\n\nAddresses #172\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T11:14:31Z",
+          "tree_id": "377df7a0546dec93cfb0bda190ce3c994714fada",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/73e61c70e964fdbcf2dd21c84b598581538543d3"
+        },
+        "date": 1797160504598,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10143376.951423004,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0437914821132188e-8",
+            "extra": "mean: 98.58649686283334 nsec\nrounds: 102000"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10401211.409380615,
+            "unit": "iter/sec",
+            "range": "stddev: 9.182081931747156e-9",
+            "extra": "mean: 96.1426472976141 nsec\nrounds: 104669"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8221246.440034134,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3518026946447569e-8",
+            "extra": "mean: 121.63605692810836 nsec\nrounds: 85933"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2812534.8977288576,
+            "unit": "iter/sec",
+            "range": "stddev: 4.3611583856580474e-8",
+            "extra": "mean: 355.5511438480309 nsec\nrounds: 195772"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 607263.8151694479,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6000417285393309e-7",
+            "extra": "mean: 1.6467307536197673 usec\nrounds: 63573"
           }
         ]
       }
