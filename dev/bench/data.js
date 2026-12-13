@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797194836578,
+  "lastUpdate": 1797198892029,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4897,6 +4897,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.5438765414075544e-7",
             "extra": "mean: 1.3108058028896916 usec\nrounds: 83355"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1cfafb7cf7bef5125f942a81dee727a647611698",
+          "message": "feat: start a prompt text field on the value picked in an earlier dropdown (merges PR #189, addresses #186)\n\nA prompt choice may carry fill and a text field may carry default_from,\nthe name of an earlier choices field (core endavis/bastproxy#1077).\nThe dialog starts that field on the picked choice's fill, else its\nlabel, including the tab preselected by default_selected_tab, and\nfollows later choice changes until the user types in the field. An\nempty fill starts it blank.\n\nVendor the updated view schema and prompt.json at core ea4733e1, parse\nand validate the two keys, add unit, e2e and a11y tests, a prompted\nitem to the menuview integration fixture, and the docs.\n\nAddresses #186\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T21:54:11Z",
+          "tree_id": "f35693353e1164ae93e4020584adb4f301f0ab8e",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/1cfafb7cf7bef5125f942a81dee727a647611698"
+        },
+        "date": 1797198891437,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12680925.236574735,
+            "unit": "iter/sec",
+            "range": "stddev: 8.301773391125291e-9",
+            "extra": "mean: 78.85859914352051 nsec\nrounds: 131234"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13052365.94091852,
+            "unit": "iter/sec",
+            "range": "stddev: 8.602941599353377e-9",
+            "extra": "mean: 76.61446242976146 nsec\nrounds: 137024"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 10100703.349186137,
+            "unit": "iter/sec",
+            "range": "stddev: 9.70048716311437e-9",
+            "extra": "mean: 99.00300656593136 nsec\nrounds: 103703"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3490528.7440364296,
+            "unit": "iter/sec",
+            "range": "stddev: 3.905825302486957e-8",
+            "extra": "mean: 286.48954738118135 nsec\nrounds: 193686"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 762432.0710676471,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2608380659698429e-7",
+            "extra": "mean: 1.3115922558185182 usec\nrounds: 82604"
           }
         ]
       }
