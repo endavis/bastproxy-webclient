@@ -1473,6 +1473,57 @@ describe("extra view tabs", () => {
         expect(call).not.toHaveBeenCalled();
         expect(published).toEqual([]);
       });
+
+      describe("with a dropdown that starts on the shown tab", () => {
+        const picking = (): Record<string, unknown> => ({
+          type: "text",
+          lines: [
+            {
+              spans: [
+                {
+                  text: "pick",
+                  link: {
+                    command: "#bp.x.pick",
+                    prompt: [
+                      {
+                        name: "tab",
+                        label: "Tab",
+                        choices: [
+                          { value: "api", label: "API" },
+                          { value: "events", label: "Events" },
+                        ],
+                        default: "api",
+                        default_selected_tab: true,
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        });
+
+        it("preselects the extra tab the link sits in", async () => {
+          call.mockResolvedValue(reply("picked"));
+          await renderWith(tabsOf(viewTab("API", [picking()]), viewTab("Events", [picking()])));
+          await openTab("Events");
+          target.querySelector<HTMLButtonElement>("button.link")?.click();
+          const dialog = await openedPrompt();
+          expect(dialog.querySelector("select")?.value).toBe("events");
+          await submitPrompt();
+          await vi.waitFor(() => {
+            expect(call).toHaveBeenCalledWith("#bp.x.pick", ["events"]);
+          });
+        });
+
+        it("preselects the first extra tab when that is the one shown", async () => {
+          await renderWith(tabsOf(viewTab("API", [picking()]), viewTab("Events", [picking()])));
+          await openTab("API");
+          target.querySelector<HTMLButtonElement>("button.link")?.click();
+          const dialog = await openedPrompt();
+          expect(dialog.querySelector("select")?.value).toBe("api");
+        });
+      });
     });
   });
 });

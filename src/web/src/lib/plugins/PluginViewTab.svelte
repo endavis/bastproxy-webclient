@@ -12,14 +12,17 @@
   let {
     nodes,
     call,
+    tab,
   }: {
     nodes: readonly ViewNode[];
+    /** The id of the tab this view fills, for a prompt field that starts on the shown tab. */
+    tab: string;
     /** Runs a link's command; without it a link says it needs a connection. */
     call?: ((command: string, args?: string | string[] | null) => Promise<Reply>) | undefined;
   } = $props();
 
   async function onlink(link: ViewLink): Promise<void> {
-    const ready = await promptLink(link);
+    const ready = await promptLink(link, undefined, tab);
     if (ready === null) return;
     showLinkResult(await callLink(call, ready));
     await tick();

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BADGE_SPAN_KEYS,
   MAX_MENU_ITEMS,
+  MAX_PROMPT_CHOICES,
   MAX_PROMPT_FIELDS,
   MAX_PROMPT_NAME,
   MAX_PROMPT_TEXT,
@@ -1209,5 +1210,94 @@ describe("prompts on links and menu items", () => {
     const link = (result.body[0] as TextNode).lines[0]?.spans[0]?.link;
     expect(link?.prompt?.[1]).toMatchObject({ name: "minutes", default: "30", required: false });
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("parsePrompt choices", () => {
+  const choice = (value: string, label = value.toUpperCase()): Record<string, unknown> => ({
+    value,
+    label,
+  });
+  const field = (extra: Record<string, unknown>): Record<string, unknown> => ({
+    name: "tab",
+    label: "Tab",
+    ...extra,
+  });
+  const many = (count: number): Record<string, unknown>[] =>
+    Array.from({ length: count }, (_, index) => choice(`v${String(index)}`));
+
+  it("keeps the choices, the default and the tab flag", () => {
+    expect(
+      parsePrompt([
+        field({
+          choices: [choice("one"), choice("two", "Second")],
+          default: "two",
+          default_selected_tab: true,
+        }),
+      ]),
+    ).toEqual([
+      {
+        name: "tab",
+        label: "Tab",
+        required: true,
+        choices: [
+          { value: "one", label: "ONE" },
+          { value: "two", label: "Second" },
+        ],
+        default: "two",
+        defaultSelectedTab: true,
+      },
+    ]);
+  });
+
+  it("keeps a false flag and a field without one", () => {
+    const result = parsePrompt([field({ choices: [choice("a")], default_selected_tab: false })]);
+    expect(result?.[0]?.defaultSelectedTab).toBe(false);
+    expect(parsePrompt([field({ choices: [choice("a")] })])?.[0]).not.toHaveProperty(
+      "defaultSelectedTab",
+    );
+  });
+
+  it("allows the most choices and no more", () => {
+    expect(parsePrompt([field({ choices: many(MAX_PROMPT_CHOICES) })])).toHaveLength(1);
+    expect(parsePrompt([field({ choices: many(MAX_PROMPT_CHOICES + 1) })])).toBeNull();
+    expect(parsePrompt([field({ choices: [] })])).toBeNull();
+  });
+
+  it.each([
+    ["choices that are not a list", { choices: "a" }],
+    ["a choice that is not an object", { choices: ["a"] }],
+    ["a choice without a value", { choices: [{ label: "A" }] }],
+    ["a choice without a label", { choices: [{ value: "a" }] }],
+    ["an empty value", { choices: [choice("")] }],
+    ["an empty label", { choices: [choice("a", "")] }],
+    ["a multi-line value", { choices: [choice("a\nb")] }],
+    ["a multi-line label", { choices: [choice("a", "a\rb")] }],
+    ["a value past the limit", { choices: [choice("v".repeat(MAX_PROMPT_TEXT + 1))] }],
+    ["a label past the limit", { choices: [choice("a", "l".repeat(MAX_PROMPT_TEXT + 1))] }],
+    ["an unknown choice key", { choices: [{ value: "a", label: "A", extra: 1 }] }],
+    ["a repeated value", { choices: [choice("a"), choice("a", "Again")] }],
+    ["a default that is not a choice", { choices: [choice("a")], default: "b" }],
+    ["a flag that is not a boolean", { choices: [choice("a")], default_selected_tab: "yes" }],
+    ["a flag without choices", { default_selected_tab: true }],
+  ])("rejects %s", (_name, extra) => {
+    expect(parsePrompt([field(extra)])).toBeNull();
+  });
+
+  it("drops a link whose choices are malformed", () => {
+    const prompt = [field({ choices: [] })];
+    expect(parseLink({ command: "a", prompt })).toBeUndefined();
+  });
+
+  it("parses the vendored prompt example's choices", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const example = JSON.parse(readFileSync(join(dir, "prompt.json"), "utf8")) as unknown;
+    const result = parseView(example);
+    const select = result?.menu?.[2]?.prompt?.[0];
+    expect(select?.choices).toEqual([
+      { value: "one", label: "One" },
+      { value: "two", label: "Two" },
+    ]);
+    expect(select).toMatchObject({ default: "one", defaultSelectedTab: true });
   });
 });

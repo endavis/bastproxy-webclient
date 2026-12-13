@@ -33,10 +33,8 @@ test("a view's menu item asks for input, then selects and relabels the tab", asy
   const tab = dialog.getByLabel("Tab", { exact: true });
   await expect(tab).toBeFocused();
   await expect(tab).toHaveValue("one");
-  await expect(tab).toHaveAttribute("placeholder", "one, two or three");
-  await tab.fill("");
-  await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
-  await tab.fill("two");
+  await expect(tab.locator("option")).toHaveText(["One", "Two", "Three"]);
+  await tab.selectOption("two");
   await dialog.getByLabel("New label (optional)").fill("Second");
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(dialog).toBeHidden();
@@ -52,6 +50,31 @@ test("a view's menu item asks for input, then selects and relabels the tab", asy
   expect(problems).toEqual([]);
 });
 
+test("the dropdown starts on the tab the window shows", async ({ page }) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await openWindow(page, TITLE);
+  const box = page.getByRole("region", { name: TITLE });
+  const dialog = page.getByRole("dialog", { name: ITEM });
+
+  await box.getByRole("tab", { name: "Three" }).click();
+  await openItem(page);
+  await expect(dialog.getByLabel("Tab", { exact: true })).toHaveValue("three");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  await box.getByRole("tab", { name: "Two" }).click();
+  await openItem(page);
+  await expect(dialog.getByLabel("Tab", { exact: true })).toHaveValue("two");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  // A click is kept until the proxy changes the selected id, so click the tab back too.
+  await box.getByRole("tab", { name: "One" }).click();
+  await restore(page);
+  expect(problems).toEqual([]);
+});
+
 test("cancelling the prompt, with Cancel or Escape, runs nothing", async ({ page }) => {
   const problems = trackProblems(page);
   await login(page, PASSWORD);
@@ -62,13 +85,13 @@ test("cancelling the prompt, with Cancel or Escape, runs nothing", async ({ page
   await expect(box.getByRole("tab", { name: "One" })).toHaveAttribute("aria-selected", "true");
 
   await openItem(page);
-  await dialog.getByLabel("Tab", { exact: true }).fill("three");
+  await dialog.getByLabel("Tab", { exact: true }).selectOption("three");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByLabel("Command")).toBeFocused();
 
   await openItem(page);
-  await dialog.getByLabel("Tab", { exact: true }).fill("three");
+  await dialog.getByLabel("Tab", { exact: true }).selectOption("three");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page.getByLabel("Command")).toBeFocused();
@@ -99,7 +122,7 @@ test("a popped-out view asks in its own tab and the result shows on the main pag
   await popup.getByRole("menuitem", { name: ITEM, exact: true }).click();
   const dialog = popup.getByRole("dialog", { name: ITEM });
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await dialog.getByLabel("Tab", { exact: true }).fill("three");
+  await dialog.getByLabel("Tab", { exact: true }).selectOption("three");
   await dialog.getByRole("button", { name: "OK" }).click();
   await expect(dialog).toBeHidden();
   await expect(box.getByRole("tab", { name: "Three" })).toHaveAttribute("aria-selected", "true");

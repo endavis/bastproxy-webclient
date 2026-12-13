@@ -1338,6 +1338,75 @@ describe("links with a prompt", () => {
     expect(published).toEqual([]);
   });
 
+  describe("with a dropdown that starts on the shown tab", () => {
+    const select = [
+      {
+        name: "tab",
+        label: "Tab",
+        choices: [
+          { value: "overview", label: "Overview" },
+          { value: "actions", label: "Actions" },
+        ],
+        default: "overview",
+        default_selected_tab: true,
+      },
+    ];
+    const chooser = (): Record<string, unknown> => ({
+      type: "text",
+      lines: [{ spans: [span("pick", { link: { command: "pick", prompt: select } })] }],
+    });
+    const selected = (): string => {
+      const dropdown = promptDialog()?.querySelector("select");
+      if (!dropdown) throw new Error("no dropdown");
+      return dropdown.value;
+    };
+
+    it("preselects the window tab that is shown", async () => {
+      show(
+        view([
+          {
+            type: "tabs",
+            tabs: [tab("Overview", [chooser()]), tab("Actions", [chooser()])],
+          },
+        ]),
+      );
+      windowTabButtons()[1]?.click();
+      await tick();
+      flushSync();
+      click();
+      await openedPrompt();
+      expect(selected()).toBe("actions");
+    });
+
+    it("preselects the first tab before another is chosen", async () => {
+      show(view([{ type: "tabs", tabs: [tab("Overview", [chooser()]), tab("Actions", [])] }]));
+      click();
+      await openedPrompt();
+      expect(selected()).toBe("overview");
+    });
+
+    it("preselects the shown tab for a header link too", async () => {
+      show(
+        view([{ type: "tabs", tabs: [tab("Overview", []), tab("Actions", [])] }], {
+          header: [{ spans: [span("pick", { link: { command: "pick", prompt: select } })] }],
+        }),
+      );
+      windowTabButtons()[1]?.click();
+      await tick();
+      flushSync();
+      click();
+      await openedPrompt();
+      expect(selected()).toBe("actions");
+    });
+
+    it("uses the default when the view is not one tabs node", async () => {
+      show(view([chooser()]));
+      click();
+      await openedPrompt();
+      expect(selected()).toBe("overview");
+    });
+  });
+
   it("leaves a link without a prompt unchanged: no dialog, one call", async () => {
     const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
     show(view([link("go", "status", ["--verbose"])]), { call });

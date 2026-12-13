@@ -11,6 +11,8 @@ export interface PromptRequest {
   /** The command line the link runs, shown under the title. */
   hint: string;
   fields: readonly PromptField[];
+  /** The id of the tab the window shows, or null when there is none; see initialValue. */
+  tab: string | null;
   settle: (values: string[] | null) => void;
 }
 
@@ -37,6 +39,7 @@ export function askPrompt(
   title: string,
   hint: string,
   fields: readonly PromptField[],
+  tab: string | null = null,
 ): Promise<string[] | null> {
   if (host === null) {
     console.warn("a link asked for input but no prompt dialog is mounted");
@@ -49,6 +52,7 @@ export function askPrompt(
       title,
       hint,
       fields,
+      tab,
       settle: (values) => {
         if (pending === request) pending = null;
         resolve(values);
@@ -57,6 +61,21 @@ export function askPrompt(
     pending = request;
     show(request);
   });
+}
+
+/**
+ * What a field starts with. A text field starts with its default. A choices field starts on the
+ * choice whose value is the shown tab when `default_selected_tab` is set, else on its default,
+ * else on the first choice (required) or no choice (optional).
+ */
+export function initialValue(field: PromptField, tab: string | null): string {
+  const choices = field.choices;
+  if (choices === undefined) return field.default ?? "";
+  if (field.defaultSelectedTab === true && tab !== null) {
+    if (choices.some((choice) => choice.value === tab)) return tab;
+  }
+  if (field.default !== undefined) return field.default;
+  return field.required ? (choices[0]?.value ?? "") : "";
 }
 
 /**
@@ -87,12 +106,17 @@ export function promptReady(fields: readonly PromptField[], values: readonly str
 
 /**
  * The link to run: unchanged when it has no prompt, else its command with the typed values
- * appended to the args. Null when the user cancels, so nothing runs.
+ * appended to the args. Null when the user cancels, so nothing runs. `tab` is the tab the
+ * window shows, for a field that starts on it.
  */
-export async function promptLink(link: ViewLink, title = link.command): Promise<ViewLink | null> {
+export async function promptLink(
+  link: ViewLink,
+  title = link.command,
+  tab: string | null = null,
+): Promise<ViewLink | null> {
   const fields = link.prompt;
   if (fields === undefined) return link;
-  const values = await askPrompt(title, linkTitle(link), fields);
+  const values = await askPrompt(title, linkTitle(link), fields, tab);
   if (values === null) return null;
   const run: ViewLink = { command: link.command, args: promptArgs(link.args, values) };
   if (link.hint !== undefined) run.hint = link.hint;

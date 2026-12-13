@@ -31,6 +31,7 @@
       title={request.title}
       hint={request.hint}
       fields={request.fields}
+      tab={request.tab}
       onsubmit={(values: string[]) => {
         void finish(values);
       }}

@@ -1037,10 +1037,13 @@ describe("DataWindow menu items with a prompt", () => {
   let unstub: () => void;
   let unmountHost: () => void;
   const prompt = [{ name: "name", label: "Name" }];
-  const viewWith = (menu: unknown[]): Record<string, unknown> => ({
+  const viewWith = (
+    menu: unknown[],
+    body: unknown[] = [{ type: "text", lines: [{ spans: [{ text: "hello" }] }] }],
+  ): Record<string, unknown> => ({
     v: 1,
     type: "view",
-    body: [{ type: "text", lines: [{ spans: [{ text: "hello" }] }] }],
+    body,
     menu,
   });
 
@@ -1054,8 +1057,12 @@ describe("DataWindow menu items with a prompt", () => {
     unstub();
   });
 
-  function mountWith(call: Call, menu: unknown[]): void {
-    store = writable<TopicState>({ status: "ready", data: viewWith(menu), unavailable: null });
+  function mountWith(call: Call, menu: unknown[], body?: unknown[]): void {
+    store = writable<TopicState>({
+      status: "ready",
+      data: viewWith(menu, body),
+      unavailable: null,
+    });
     subscribe.mockReturnValue(store);
     app = mount(DataWindow, {
       target,
@@ -1129,6 +1136,73 @@ describe("DataWindow menu items with a prompt", () => {
     expect(promptDialog()).toBeNull();
     expect(call).not.toHaveBeenCalled();
     expect(published).toEqual([]);
+  });
+
+  describe("with a dropdown that starts on the shown tab", () => {
+    const select = [
+      {
+        name: "tab",
+        label: "Tab",
+        choices: [
+          { value: "one", label: "One" },
+          { value: "two", label: "Two" },
+        ],
+        default: "one",
+        default_selected_tab: true,
+      },
+    ];
+    const tabsBody = (): unknown[] => [
+      {
+        type: "tabs",
+        tabs: [
+          { type: "tab", id: "one", label: "One", body: [] },
+          { type: "tab", id: "two", label: "Two", body: [] },
+        ],
+      },
+    ];
+    const selected = async (): Promise<string> => {
+      const dialog = await openedPrompt();
+      return dialog.querySelector("select")?.value ?? "none";
+    };
+
+    it("preselects the shown tab for a menu item", async () => {
+      const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+      mountWith(call, [{ label: "Pick", command: "demo:pick", prompt: select }], tabsBody());
+      [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        .find((node) => node.textContent.trim() === "Two")
+        ?.click();
+      await tick();
+      flushSync();
+      await choose("Pick");
+      expect(await selected()).toBe("two");
+      await submitPrompt();
+      await vi.waitFor(() => {
+        expect(call).toHaveBeenCalledWith("demo:pick", ["two"]);
+      });
+    });
+
+    it("preselects the shown tab for a submenu child", async () => {
+      const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+      mountWith(
+        call,
+        [{ label: "Tools", items: [{ label: "Pick", command: "demo:pick", prompt: select }] }],
+        tabsBody(),
+      );
+      [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        .find((node) => node.textContent.trim() === "Two")
+        ?.click();
+      await tick();
+      flushSync();
+      await choose("Tools", "Pick");
+      expect(await selected()).toBe("two");
+    });
+
+    it("starts on the default when the view has no window tabs", async () => {
+      const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+      mountWith(call, [{ label: "Pick", command: "demo:pick", prompt: select }]);
+      await choose("Pick");
+      expect(await selected()).toBe("one");
+    });
   });
 
   it("calls an item without a prompt at once, with no dialog", async () => {

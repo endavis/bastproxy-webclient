@@ -11,6 +11,7 @@ import {
   BADGE_SPAN_KEYS,
   MAX_COPY_TEXT,
   MAX_MENU_ITEMS,
+  MAX_PROMPT_CHOICES,
   MAX_PROMPT_FIELDS,
   MAX_PROMPT_NAME,
   MAX_PROMPT_TEXT,
@@ -18,6 +19,7 @@ import {
   MENU_ITEM_KEYS,
   SUBMENU_ITEM_KEYS,
   NODE_TYPES,
+  PROMPT_CHOICE_KEYS,
   PROMPT_FIELD_KEYS,
   SPAN_KEYS,
   VIEW_VERSION,
@@ -339,6 +341,29 @@ describe("the view renderer", () => {
       expect(props[key]?.["not"]).toEqual({ pattern: "[\\r\\n]" });
     }
     expect(props["required"]?.["type"]).toBe("boolean");
+  });
+
+  it("allows as many choices as the client keeps, each a single line of text", () => {
+    const props = viewDef("promptfield")["properties"] as Record<string, Json>;
+    expect(props["choices"]?.["$ref"]).toBe("#/$defs/promptchoices");
+    expect(props["default_selected_tab"]?.["type"]).toBe("boolean");
+    expect(viewDef("promptfield")["dependentRequired"]).toEqual({
+      default_selected_tab: ["choices"],
+    });
+    const choices = viewDef("promptchoices");
+    expect(choices["minItems"]).toBe(1);
+    expect(choices["maxItems"]).toBe(MAX_PROMPT_CHOICES);
+    expect((choices["items"] as Json)["$ref"]).toBe("#/$defs/promptchoice");
+    const choice = viewDef("promptchoice");
+    expect(sorted(Object.keys(choice["properties"] as Json))).toEqual(sorted(PROMPT_CHOICE_KEYS));
+    expect(choice["required"]).toEqual(["value", "label"]);
+    expect(choice["additionalProperties"]).toBe(false);
+    for (const key of PROMPT_CHOICE_KEYS) {
+      const text = (choice["properties"] as Record<string, Json>)[key];
+      expect(text?.["minLength"]).toBe(1);
+      expect(text?.["maxLength"]).toBe(MAX_PROMPT_TEXT);
+      expect(text?.["not"]).toEqual({ pattern: "[\\r\\n]" });
+    }
   });
 
   it("allows as many menu items as the client keeps", () => {
