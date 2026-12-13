@@ -676,6 +676,43 @@ describe("DataWindow view menu items", () => {
     expect(find("Plain")?.getAttribute("role")).toBe("menuitem");
   });
 
+  it("shows a submenu as a group whose children keep their checked state and run their command", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    mountWindow(call);
+    ready(
+      viewWith([
+        {
+          label: "Stamps",
+          items: [
+            { label: "Time", command: "demo:stamp", args: ["time"], checked: true },
+            { label: "Date", command: "demo:stamp", args: ["date"], checked: false },
+            { label: "Info", checked: true },
+          ],
+        },
+      ]),
+    );
+    const top = await items();
+    expect(names(top)).toEqual(["Stamps"]);
+    top[0]?.click();
+    await tick();
+    flushSync();
+    const list = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    const find = (label: string): HTMLButtonElement | undefined =>
+      list.find((node) => node.textContent.trim() === label);
+    expect(find("Time")?.getAttribute("aria-checked")).toBe("true");
+    expect(find("Date")?.getAttribute("aria-checked")).toBe("false");
+    expect(find("Info")?.getAttribute("aria-disabled")).toBe("true");
+    find("Date")?.click();
+    await tick();
+    expect(call).toHaveBeenCalledWith("demo:stamp", ["date"]);
+  });
+
+  it("drops a view submenu whose label is a built-in group", async () => {
+    mountWindow(undefined, { hints: { title: "T", open_on_change: true }, onfont: vi.fn() });
+    ready(viewWith([{ label: "Auto", items: [{ label: "Mine", command: "demo:run" }] }]));
+    expect(names(await items())).toEqual(["Auto", "Appearance"]);
+  });
+
   it("replaces the items when a new view arrives", async () => {
     mountWindow();
     ready(viewWith([{ label: "First", command: "demo:a", checked: false }]));
