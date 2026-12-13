@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
 
+  import { getFollowContext } from "./follow";
   import type { ViewLink, ViewTab } from "./model";
   import ViewSpans from "./ViewSpans.svelte";
 
@@ -30,6 +31,22 @@
   const found = $derived(tabs.findIndex((tab) => tab.id === wanted));
   const at = $derived(found === -1 ? 0 : found);
   const current = $derived(tabs[at]);
+
+  // A followed view opens a tab the reader switches to at its bottom.
+  const reveal = getFollowContext();
+  let seenTab: string | undefined;
+  let firstTab = true;
+  $effect(() => {
+    const now = current?.id;
+    if (firstTab) {
+      firstTab = false;
+      seenTab = now;
+      return;
+    }
+    if (now === seenTab) return;
+    seenTab = now;
+    reveal?.();
+  });
 
   const id = $props.id();
   const tabId = (index: number): string => `viewtab-${id}-${index}`;

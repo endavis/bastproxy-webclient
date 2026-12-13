@@ -4,6 +4,7 @@
   import type { Reply } from "../protocol/types";
   import { focusInput } from "../terminal/focus";
   import type { WindowTabs } from "../windows/tabs";
+  import { EndFollower, setFollowContext } from "./follow";
   import { callLink } from "./links";
   import { showLinkResult } from "./linkResult";
   import { applyHeaderRows, hasDetails, windowTabs, type View, type ViewLink } from "./model";
@@ -37,6 +38,27 @@
     const ids = split.tabs.map((tab) => tab.id);
     const at = Math.max(0, ids.indexOf(tabs.active ?? ""));
     return split.bodies[at] ?? [];
+  });
+
+  // A view that follows its end pins the window's scroller to the bottom; centring wins.
+  const follows = $derived(view.followEnd === true && view.center !== true);
+  const follower = new EndFollower();
+  setFollowContext(() => {
+    if (follows) follower.reveal();
+  });
+  // An update keeps a reader at the bottom there; a reader scrolled up keeps the place.
+  $effect(() => {
+    void view;
+    if (follows) follower.update();
+  });
+  // Another tab of the window opens at the bottom.
+  let seenTab: string | null | undefined;
+  $effect(() => {
+    const now = shownTab;
+    const first = seenTab === undefined;
+    const changed = now !== seenTab;
+    seenTab = now;
+    if (!first && changed && follows) follower.reveal();
   });
 
   $effect(() => {
@@ -127,6 +149,17 @@
     {@render header()}
     <div class="fill"><div class="block">{@render body()}</div></div>
     <ViewLines lines={view.footer} {onlink} />
+  </div>
+{:else if follows}
+  <div
+    class="follow"
+    class:gutter
+    {@attach (element) => {
+      const scroller = element.parentElement;
+      return scroller ? follower.attach(scroller) : undefined;
+    }}
+  >
+    {@render content()}
   </div>
 {:else if gutter}
   <div class="gutter">{@render content()}</div>

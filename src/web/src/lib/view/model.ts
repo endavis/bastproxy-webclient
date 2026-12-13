@@ -204,6 +204,8 @@ export interface View {
   body: ViewNode[];
   /** The body is centred as one block in the window's content area. */
   center?: boolean;
+  /** The window's scroller stays pinned to the bottom of the view, as a log's does. */
+  followEnd?: boolean;
   /** Items for the window's menu; an empty list means none. */
   menu?: ViewMenuItem[];
   /** Spans shown in the window's title bar; absent when the view has none worth showing. */
@@ -667,6 +669,7 @@ export function parseView(value: unknown): View | null {
   };
   if (typeof value["title"] === "string" && value["title"] !== "") view.title = value["title"];
   if (value["center"] === true) view.center = true;
+  if (value["follow_end"] === true) view.followEnd = true;
   const rows = value["header_rows"];
   if (
     Array.isArray(value["header"]) &&

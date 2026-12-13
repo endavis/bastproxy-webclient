@@ -2,7 +2,7 @@ import checkChromium from "../e2e/global-setup";
 import { requireEnv } from "./proxy";
 
 const READY_SECONDS = 60;
-const PROVIDERS = ["test.cookbook", "bpwce2e.menuview"];
+const PROVIDERS = ["test.cookbook", "bpwce2e.menuview", "bpwce2e.followview"];
 
 /**
  * Check Chromium, the environment `doit web_integration` sets, and that the proxy lists the
