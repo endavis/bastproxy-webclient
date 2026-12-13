@@ -1205,6 +1205,48 @@ describe("DataWindow menu items with a prompt", () => {
     });
   });
 
+  it("starts a default_from field on the shown tab's fill", async () => {
+    const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
+    const renaming = [
+      {
+        name: "tab",
+        label: "Tab",
+        choices: [
+          { value: "one", label: "One", fill: "First" },
+          { value: "two", label: "Two", fill: "Second" },
+        ],
+        default_selected_tab: true,
+      },
+      { name: "label", label: "Label", default_from: "tab" },
+    ];
+    mountWith(
+      call,
+      [{ label: "Rename", command: "demo:rename", prompt: renaming }],
+      [
+        {
+          type: "tabs",
+          tabs: [
+            { type: "tab", id: "one", label: "One", body: [] },
+            { type: "tab", id: "two", label: "Two", body: [] },
+          ],
+        },
+      ],
+    );
+    [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find((node) => node.textContent.trim() === "Two")
+      ?.click();
+    await tick();
+    flushSync();
+    await choose("Rename");
+    const dialog = await openedPrompt();
+    expect(dialog.querySelector("select")?.value).toBe("two");
+    expect(dialog.querySelector("input")?.value).toBe("Second");
+    await submitPrompt();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo:rename", ["two", "Second"]);
+    });
+  });
+
   it("calls an item without a prompt at once, with no dialog", async () => {
     const call = vi.fn<Call>().mockResolvedValue({ lines: [], data: null });
     mountWith(call, [{ label: "Plain", command: "demo:plain", args: ["a"] }]);

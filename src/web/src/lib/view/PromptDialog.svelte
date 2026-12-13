@@ -2,7 +2,7 @@
   import type { Attachment } from "svelte/attachments";
 
   import type { PromptField } from "./model";
-  import { initialValue, promptReady } from "./prompt";
+  import { followChoice, initialValues, promptReady } from "./prompt";
 
   let {
     title,
@@ -31,7 +31,10 @@
 
   // The fields start with their defaults once; later changes to the prop do not overwrite typing.
   // svelte-ignore state_referenced_locally
-  let values = $state(fields.map((field) => initialValue(field, tab)));
+  let values = $state(initialValues(fields, tab));
+  // Fields the user has typed in; a `default_from` field stops following its choice once edited.
+  // svelte-ignore state_referenced_locally
+  let edited = $state(fields.map(() => false));
   const ready = $derived(promptReady(fields, values));
   // Every required field is filled yet a blank field sits before a filled one.
   const gap = $derived(
@@ -91,6 +94,9 @@
           autofocus={index === 0}
           aria-required={field.required}
           bind:value={values[index]}
+          onchange={(event) => {
+            values = followChoice(fields, values, edited, index, event.currentTarget.value);
+          }}
         >
           {#if !field.required}
             <option value=""></option>
@@ -109,6 +115,9 @@
           aria-required={field.required}
           placeholder={field.placeholder}
           bind:value={values[index]}
+          oninput={() => {
+            edited[index] = true;
+          }}
         />
       {/if}
     {/each}

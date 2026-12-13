@@ -1296,6 +1296,51 @@ describe("parsePrompt choices", () => {
     expect(parseLink({ command: "a", prompt })).toBeUndefined();
   });
 
+  it("keeps a fill, an empty fill and no fill property when absent", () => {
+    const result = parsePrompt([
+      field({
+        choices: [{ ...choice("a"), fill: "first" }, { ...choice("b"), fill: "" }, choice("c")],
+      }),
+    ]);
+    const kept = result?.[0]?.choices;
+    expect(kept?.[0]?.fill).toBe("first");
+    expect(kept?.[1]).toHaveProperty("fill", "");
+    expect(kept?.[2]).not.toHaveProperty("fill");
+  });
+
+  it("allows a fill of the most characters and no more", () => {
+    const fill = (text: string): unknown[] => [
+      field({ choices: [{ ...choice("a"), fill: text }] }),
+    ];
+    expect(parsePrompt(fill("f".repeat(MAX_PROMPT_TEXT)))).toHaveLength(1);
+    expect(parsePrompt(fill("f".repeat(MAX_PROMPT_TEXT + 1)))).toBeNull();
+  });
+
+  it.each([
+    ["a fill that is not text", 5],
+    ["a multi-line fill", "a\nb"],
+    ["a fill with a carriage return", "a\rb"],
+  ])("rejects %s", (_name, fill) => {
+    expect(parsePrompt([field({ choices: [{ ...choice("a"), fill }] })])).toBeNull();
+  });
+
+  it("drops a link whose fill is malformed", () => {
+    const prompt = [field({ choices: [{ ...choice("a"), fill: "a\nb" }] })];
+    expect(parseLink({ command: "a", prompt })).toBeUndefined();
+  });
+
+  it("parses the vendored prompt example's fill menu item", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const example = JSON.parse(readFileSync(join(dir, "prompt.json"), "utf8")) as unknown;
+    const prompt = parseView(example)?.menu?.[3]?.prompt;
+    expect(prompt?.[0]?.choices).toEqual([
+      { value: "one", label: "One", fill: "first" },
+      { value: "two", label: "Two", fill: "" },
+      { value: "three", label: "Three" },
+    ]);
+    expect(prompt?.[1]).toMatchObject({ name: "name", defaultFrom: "tab" });
+  });
+
   it("parses the vendored prompt example's choices", () => {
     const dir = join(process.cwd(), "src", "lib", "protocol", "views");
     const example = JSON.parse(readFileSync(join(dir, "prompt.json"), "utf8")) as unknown;
@@ -1306,5 +1351,58 @@ describe("parsePrompt choices", () => {
       { value: "two", label: "Two" },
     ]);
     expect(select).toMatchObject({ default: "one", defaultSelectedTab: true });
+  });
+});
+
+describe("parsePrompt default_from", () => {
+  const source = {
+    name: "tab",
+    label: "Tab",
+    choices: [{ value: "one", label: "One" }],
+  };
+  const dependent = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    name: "label",
+    label: "Label",
+    default_from: "tab",
+    ...extra,
+  });
+
+  it("keeps the name of an earlier choices field", () => {
+    const result = parsePrompt([source, dependent()]);
+    expect(result?.[1]?.defaultFrom).toBe("tab");
+    expect(result?.[0]).not.toHaveProperty("defaultFrom");
+  });
+
+  it("lets several fields name one source", () => {
+    const result = parsePrompt([source, dependent(), dependent({ name: "other" })]);
+    expect(result?.map((entry) => entry.defaultFrom)).toEqual([undefined, "tab", "tab"]);
+  });
+
+  it("allows the longest source name and no more", () => {
+    const name = "n".repeat(MAX_PROMPT_NAME);
+    expect(parsePrompt([{ ...source, name }, dependent({ default_from: name })])).toHaveLength(2);
+    expect(parsePrompt([{ ...source, name }, dependent({ default_from: name + "n" })])).toBeNull();
+  });
+
+  it.each([
+    ["a name that is not text", { default_from: 5 }],
+    ["an empty name", { default_from: "" }],
+    ["a multi-line name", { default_from: "t\nb" }],
+    ["a name past the limit", { default_from: "n".repeat(MAX_PROMPT_NAME + 1) }],
+    ["a default beside it", { default: "x" }],
+    ["choices beside it", { choices: [{ value: "a", label: "A" }] }],
+    ["a name no field has", { default_from: "missing" }],
+    ["the field's own name", { default_from: "label" }],
+  ])("rejects %s", (_name, extra) => {
+    expect(parsePrompt([source, dependent(extra)])).toBeNull();
+  });
+
+  it("rejects a source that comes later or is not a choices field", () => {
+    expect(parsePrompt([dependent(), source])).toBeNull();
+    expect(parsePrompt([{ name: "tab", label: "Tab" }, dependent()])).toBeNull();
+  });
+
+  it("drops a link whose default_from is malformed", () => {
+    expect(parseLink({ command: "a", prompt: [dependent()] })).toBeUndefined();
   });
 });

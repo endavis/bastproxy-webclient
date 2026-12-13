@@ -39,7 +39,8 @@ export interface OutputLinkTarget {
     placeholder?: string;
     default?: string;
     required?: boolean;
-    choices?: { value: string; label: string }[];
+    choices?: { value: string; label: string; fill?: string }[];
+    default_from?: string;
   }[];
 }
 

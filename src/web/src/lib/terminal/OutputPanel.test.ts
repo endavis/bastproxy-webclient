@@ -845,6 +845,29 @@ describe("OutputPanel links with a prompt", () => {
     });
   });
 
+  it("stays a link with fill and default_from, and starts the field on the first fill", async () => {
+    const call = vi.fn<Call>().mockResolvedValue(ok);
+    const renaming = [
+      {
+        name: "tab",
+        label: "Tab",
+        choices: [
+          { value: "one", label: "One", fill: "First" },
+          { value: "two", label: "Two" },
+        ],
+      },
+      { name: "label", label: "Label", default_from: "tab" },
+    ];
+    render({ lines: [asking({ command: "demo.rename", prompt: renaming })], call });
+    button()?.click();
+    const dialog = await openedPrompt();
+    expect(dialog.querySelector("input")?.value).toBe("First");
+    await submitPrompt();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo.rename", ["one", "First"]);
+    });
+  });
+
   it("shows a link with a malformed prompt as plain text", () => {
     render({ lines: [asking({ command: "demo.mute", prompt: [] })] });
     expect(button()).toBeNull();

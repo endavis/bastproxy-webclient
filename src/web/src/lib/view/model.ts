@@ -48,9 +48,10 @@ export const PROMPT_FIELD_KEYS = [
   "required",
   "choices",
   "default_selected_tab",
+  "default_from",
 ] as const;
 /** The keys of a prompt choice; schema.test.ts checks them against the schema. */
-export const PROMPT_CHOICE_KEYS = ["value", "label"] as const;
+export const PROMPT_CHOICE_KEYS = ["value", "label", "fill"] as const;
 /** The most choices a prompt field may offer; schema.test.ts checks it against the schema. */
 export const MAX_PROMPT_CHOICES = 64;
 /** The most fields a prompt may ask for; schema.test.ts checks it against the schema. */
@@ -70,6 +71,8 @@ type Align = (typeof ALIGNS)[number];
 interface PromptChoice {
   value: string;
   label: string;
+  /** What a field with `default_from` starts on when this is picked; empty is allowed. */
+  fill?: string;
 }
 
 /** One input a prompt asks for before its link or menu item runs. */
@@ -84,6 +87,8 @@ export interface PromptField {
   choices?: PromptChoice[];
   /** Start on the choice whose value is the shown tab's id; needs `choices`. */
   defaultSelectedTab?: boolean;
+  /** The name of an earlier choices field whose pick (its fill, else its label) starts this text field. */
+  defaultFrom?: string;
 }
 
 export interface ViewLink {
@@ -263,6 +268,12 @@ function promptText(value: unknown, max: number): string | undefined {
   return value.length <= max ? value : undefined;
 }
 
+/** A choice's fill: one line of 0 to MAX_PROMPT_TEXT characters; empty is allowed. */
+function promptFill(value: unknown): string | undefined {
+  if (typeof value !== "string" || /[\r\n]/.test(value)) return undefined;
+  return value.length <= MAX_PROMPT_TEXT ? value : undefined;
+}
+
 function parsePromptChoices(value: unknown, fallback: string | undefined): PromptChoice[] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PROMPT_CHOICES) return null;
   const choices: PromptChoice[] = [];
@@ -277,8 +288,14 @@ function parsePromptChoices(value: unknown, fallback: string | undefined): Promp
     const choiceValue = promptText(entry["value"], MAX_PROMPT_TEXT);
     const label = promptText(entry["label"], MAX_PROMPT_TEXT);
     if (choiceValue === undefined || label === undefined || seen.has(choiceValue)) return null;
+    const choice: PromptChoice = { value: choiceValue, label };
+    if (entry["fill"] !== undefined) {
+      const fill = promptFill(entry["fill"]);
+      if (fill === undefined) return null;
+      choice.fill = fill;
+    }
     seen.add(choiceValue);
-    choices.push({ value: choiceValue, label });
+    choices.push(choice);
   }
   if (fallback !== undefined && !seen.has(fallback)) return null;
   return choices;
@@ -308,6 +325,13 @@ function parsePromptField(value: unknown): PromptField | null {
     if (typeof byTab !== "boolean" || field.choices === undefined) return null;
     field.defaultSelectedTab = byTab;
   }
+  if (value["default_from"] !== undefined) {
+    const from = promptText(value["default_from"], MAX_PROMPT_NAME);
+    if (from === undefined || field.default !== undefined || field.choices !== undefined) {
+      return null;
+    }
+    field.defaultFrom = from;
+  }
   return field;
 }
 
@@ -319,11 +343,14 @@ export function parsePrompt(value: unknown): PromptField[] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PROMPT_FIELDS) return null;
   const fields: PromptField[] = [];
   const names = new Set<string>();
+  const choiceNames = new Set<string>();
   let optional = false;
   for (const entry of value as unknown[]) {
     const field = parsePromptField(entry);
     if (field === null || names.has(field.name) || (optional && field.required)) return null;
+    if (field.defaultFrom !== undefined && !choiceNames.has(field.defaultFrom)) return null;
     names.add(field.name);
+    if (field.choices !== undefined) choiceNames.add(field.name);
     if (!field.required) optional = true;
     fields.push(field);
   }

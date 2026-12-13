@@ -136,3 +136,62 @@ test("a popped-out view asks in its own tab and the result shows on the main pag
   expect(popupProblems).toEqual([]);
   expect(problems).toEqual([]);
 });
+
+test("a text field starts on the fill of the picked tab and follows it until typed in", async ({
+  page,
+}) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await openWindow(page, "Integration menu");
+  await page.getByRole("button", { name: "M: Menu for Integration menu" }).click();
+  await page.getByRole("menuitem", { name: "Rename a cookbook tab", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename a cookbook tab" });
+  const tab = dialog.getByLabel("Tab", { exact: true });
+  const label = dialog.getByLabel("New label (optional)");
+  await expect(tab).toHaveValue("one");
+  await expect(label).toHaveValue("First tab");
+  await tab.selectOption("two");
+  await expect(label).toHaveValue("");
+  await tab.selectOption("three");
+  await expect(label).toHaveValue("Three");
+  await label.fill("Mine");
+  await tab.selectOption("one");
+  await expect(label).toHaveValue("Mine");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText(
+    "The selected tab is now one",
+  );
+  await openWindow(page, TITLE);
+  await expect(
+    page.getByRole("region", { name: TITLE }).getByRole("tab", { name: "Mine" }),
+  ).toHaveAttribute("aria-selected", "true");
+
+  await restore(page);
+  expect(problems).toEqual([]);
+});
+
+test("an empty fill leaves an optional text field blank and sends only the tab", async ({
+  page,
+}) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await openWindow(page, "Integration menu");
+  await page.getByRole("button", { name: "M: Menu for Integration menu" }).click();
+  await page.getByRole("menuitem", { name: "Rename a cookbook tab", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename a cookbook tab" });
+  await dialog.getByLabel("Tab", { exact: true }).selectOption("two");
+  await expect(dialog.getByLabel("New label (optional)")).toHaveValue("");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText(
+    "The selected tab is now two",
+  );
+  await openWindow(page, TITLE);
+  await expect(
+    page.getByRole("region", { name: TITLE }).getByRole("tab", { name: "Two" }),
+  ).toHaveAttribute("aria-selected", "true");
+
+  await restore(page);
+  expect(problems).toEqual([]);
+});
