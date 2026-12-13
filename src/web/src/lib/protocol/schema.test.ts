@@ -246,6 +246,11 @@ describe("the view renderer", () => {
     expect(viewSchema["dependentRequired"]).toEqual({ header_rows: ["header"] });
   });
 
+  it("declares follow_end as a boolean", () => {
+    const flag = (viewSchema["properties"] as Record<string, Json>)["follow_end"];
+    expect(flag?.["type"]).toBe("boolean");
+  });
+
   it("knows the node types the schema lists", () => {
     const refs = (viewDef("node")["oneOf"] as { $ref: string }[]).map((item) =>
       item.$ref.replace("#/$defs/", ""),

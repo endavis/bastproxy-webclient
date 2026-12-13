@@ -457,6 +457,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
 | `ViewCountdown.svelte`                 | A span's countdown: the time left, ticking from the shared `clock`, then the span's text                                                                                                                                                                                                                                                                                                         |
 | `ViewTable.svelte`                     | A table: column headers, optional header row, rows, footer, alignment and widths                                                                                                                                                                                                                                                                                                                 |
 | `ViewTabs.svelte`                      | An in-content tab strip (`role="tablist"`; Left, Right, Home, End), keyed by tab id, following `selected` when it changes, with span labels                                                                                                                                                                                                                                                      |
+| `follow.ts`                            | `EndFollower` (pins a scroller to its end; `attach`, `update`, `reveal`), `atBottom` and the `setFollowContext` / `getFollowContext` pair a `ViewTabs` uses to open a tab at the end                                                                                                                                                                                                              |
 | `testing/`                             | `ViewShell.svelte`, a `WindowShell` around a `ViewRenderer` for the tests                                                                                                                                                                                                                                                                                                                        |
 
 - **Views.** A topic whose value is an object with `type: "view"` and `v: 1` (`isView`) is rendered
@@ -483,6 +484,17 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     grows the box and scrolls from its start edge; it is scrolled to its middle once when it first
     appears, and later updates do not move the scroll. Auto-size measures the block as usual. A view
     without the flag renders as before.
+  - **Follow end.** A view root with `"follow_end": true` (core #1075; any other value is ignored)
+    pins the window's scroller to the bottom, as the main output's log is. `ViewRenderer` wraps the
+    content in a `.follow` box and `EndFollower` (`follow.ts`) scrolls that box's parent, the
+    window body. The first render is at the bottom. After an update the scroller stays at the bottom
+    when the reader was within 4 pixels of it and keeps its position when the reader scrolled up
+    (a scroll event above the last known position unpins; reaching the bottom pins again); one
+    follow-up scroll a frame later and a `ResizeObserver` catch content that lays out late or a
+    window that resizes. A tab switch opens the new tab at the bottom: a click or a saved choice on
+    the window's tab bar (`tabs.active`), and a click or a changed `selected` on an in-view
+    `ViewTabs` strip. The flag is ignored when `center` is also set, and a view without it renders
+    as before, with no `.follow` box.
   - **Tabs.** Tabs are keyed by `id` (core #1043); the label is display text only. A label is a string
     (one unstyled span) or a list of spans, kept as `spans` with the joined text in `label`; a tab
     whose label has no text, or whose `id` repeats an earlier one, is skipped with a warning. When
@@ -1200,6 +1212,10 @@ empty|short|long`, keeps its header band the same height and clips long text;
   nothing; the dropdown starts on the tab the window shows (core #1073); a popped-out window asks in its
   own tab and the result shows on the main page. Each test
   puts the tabs view back as `view-tabs.spec.ts` expects it;
+- `follow-end.spec.ts`: the fixture's "Integration follow" window (`bpwce2e/followview`, a
+  `follow_end` view of two 40-line tabs, grown with `#bp.bpwce2e.followview.add`) opens at the
+  bottom, stays there when lines are added, keeps its position when the reader scrolled up, and opens
+  the other tab at the bottom;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the

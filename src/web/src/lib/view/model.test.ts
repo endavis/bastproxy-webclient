@@ -119,6 +119,13 @@ describe("parseView", () => {
     expect(parsed(view([], { center: "yes" })).center).toBeUndefined();
   });
 
+  it("keeps follow_end only when it is exactly true", () => {
+    expect(parsed(view([], { follow_end: true })).followEnd).toBe(true);
+    expect(parsed(view([])).followEnd).toBeUndefined();
+    expect(parsed(view([], { follow_end: false })).followEnd).toBeUndefined();
+    expect(parsed(view([], { follow_end: "yes" })).followEnd).toBeUndefined();
+  });
+
   it("treats a body, header or footer that is not a list as empty", () => {
     const result = parsed({ v: 1, type: "view", body: "x", header: 1, footer: {} });
     expect(result.body).toEqual([]);

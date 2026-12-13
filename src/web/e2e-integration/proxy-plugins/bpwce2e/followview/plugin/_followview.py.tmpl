@@ -1,0 +1,60 @@
+"""Publish a view that follows its end; the integration test appends lines and switches tabs."""
+
+from typing import Any
+
+from bastproxy.libs.webview import ViewBuilder
+from bastproxy.plugins._baseplugin import BasePlugin, RegisterPluginHook
+from bastproxy.plugins.core.commands import AddArgument, AddParser, CommandResult
+
+START_LINES = 40
+TABS = ("main", "other")
+
+
+class FollowViewPlugin(BasePlugin):
+    """A plugin with one view of two long tabs and commands that grow them."""
+
+    @RegisterPluginHook("__init__")
+    def _phook_followview_init(self) -> None:
+        """Start both tabs at the same length."""
+        self.counts = dict.fromkeys(TABS, START_LINES)
+
+    @RegisterPluginHook("after_load", priority=60)
+    def _phook_followview_add_view(self) -> None:
+        """Publish the view as a data provider."""
+        self.api("plugins.core.web:web.provider.add")(
+            self.plugin_id,
+            "follow",
+            self._follow_snapshot,
+            kind="view",
+            title="Integration follow",
+        )
+
+    @AddParser(description="append lines to a tab of the follow view")
+    @AddArgument("tab", help="the tab to grow", choices=list(TABS))
+    @AddArgument("count", help="how many lines to add", nargs="?", default="1")
+    def _command_add(self) -> CommandResult:
+        """Append lines to a tab and tell web clients."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        self.counts[args["tab"]] += int(args["count"])
+        self.api("plugins.core.web:web.provider.changed.raise")(self.plugin_id, "follow")
+        return CommandResult(True, [f"The {args['tab']} tab has {self.counts[args['tab']]} lines"])
+
+    @AddParser(description="put both tabs of the follow view back to their first length")
+    def _command_reset(self) -> CommandResult:
+        """Reset both tabs and tell web clients."""
+        self.counts = dict.fromkeys(TABS, START_LINES)
+        self.api("plugins.core.web:web.provider.changed.raise")(self.plugin_id, "follow")
+        return CommandResult(True, ["Both tabs are back to their first length"])
+
+    def _follow_snapshot(self) -> dict[str, Any]:
+        """Build the view each time it is asked for."""
+        builder = ViewBuilder(self.api("plugins.core.colors:colorcode.to.spans"))
+        tabs = [
+            builder.tab(
+                name,
+                name.title(),
+                builder.text(*[f"{name} line {number}" for number in range(1, self.counts[name] + 1)]),
+            )
+            for name in TABS
+        ]
+        return builder.view(builder.tabs(*tabs), title="Integration follow", follow_end=True)

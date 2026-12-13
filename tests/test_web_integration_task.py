@@ -134,6 +134,7 @@ class TestWriteProfile:
         assert json.loads(text)["pluginstoload"] == [
             "plugins.test.cookbook",
             "plugins.bpwce2e.menuview",
+            "plugins.bpwce2e.followview",
             "plugins.web.plugins",
         ]
 

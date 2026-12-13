@@ -736,6 +736,158 @@ describe("center", () => {
   });
 });
 
+describe("follow_end", () => {
+  const rows = (prefix: string): unknown =>
+    text(...Array.from({ length: 5 }, (_, i) => `${prefix} ${i}`));
+  const flagged = (extra: Record<string, unknown> = {}): Record<string, unknown> =>
+    view([rows("row")], { follow_end: true, ...extra });
+  const tabbed = (selected?: string): Record<string, unknown> =>
+    view(
+      [
+        {
+          type: "tabs",
+          ...(selected === undefined ? {} : { selected }),
+          tabs: [tab("One", [rows("one")]), tab("Two", [rows("two")])],
+        },
+      ],
+      { follow_end: true },
+    );
+  const height = { value: 1000 };
+  let live: { setView(value: unknown): void } | undefined;
+
+  function scroller(): HTMLElement {
+    const body = target.querySelector<HTMLElement>(".body");
+    if (body === null) throw new Error("no body");
+    return body;
+  }
+
+  /** Sizes the window's scroller; the follow wrapper's parent is the one scrolled. */
+  function size(): HTMLElement {
+    const body = scroller();
+    Object.defineProperty(body, "scrollHeight", { get: () => height.value, configurable: true });
+    Object.defineProperty(body, "clientHeight", { value: 100, configurable: true });
+    return body;
+  }
+
+  async function showLive(value: Record<string, unknown>): Promise<HTMLElement> {
+    height.value = 1000;
+    const parsed = parseView(value);
+    if (parsed === null) throw new Error("not a view");
+    app = mount(LiveViewShell, {
+      target,
+      props: {
+        view: parsed,
+        title: "T",
+        name: "test.view",
+        rect,
+        onmove: vi.fn(),
+        onclose: vi.fn(),
+        ontab,
+      },
+    });
+    live = app as unknown as { setView(value: unknown): void };
+    flushSync();
+    const body = size();
+    await tick();
+    return body;
+  }
+
+  async function update(value: Record<string, unknown>): Promise<void> {
+    live?.setView(parseView(value));
+    flushSync();
+    await tick();
+  }
+
+  function scrollUp(body: HTMLElement, top: number): void {
+    body.scrollTop = top;
+    body.dispatchEvent(new Event("scroll"));
+  }
+
+  it("opens at the bottom", async () => {
+    const body = await showLive(flagged());
+    expect(target.querySelector(".body > .follow")).not.toBeNull();
+    expect(body.scrollTop).toBe(1000);
+  });
+
+  it("stays at the bottom when the view grows", async () => {
+    const body = await showLive(flagged());
+    height.value = 1400;
+    await update(view([rows("row"), rows("more")], { follow_end: true }));
+    expect(body.scrollTop).toBe(1400);
+  });
+
+  it("keeps the position of a reader who scrolled up", async () => {
+    const body = await showLive(flagged());
+    scrollUp(body, 100);
+    height.value = 1400;
+    await update(view([rows("row"), rows("more")], { follow_end: true }));
+    expect(body.scrollTop).toBe(100);
+  });
+
+  it("opens another window tab at the bottom", async () => {
+    const body = await showLive(tabbed());
+    scrollUp(body, 100);
+    windowTabButtons()[1]?.click();
+    flushSync();
+    await tick();
+    expect(body.scrollTop).toBe(1000);
+  });
+
+  const nested = (selected?: string): Record<string, unknown> =>
+    view(
+      [
+        text("lead"),
+        {
+          type: "tabs",
+          ...(selected === undefined ? {} : { selected }),
+          tabs: [tab("One", [rows("one")]), tab("Two", [rows("two")])],
+        },
+      ],
+      { follow_end: true },
+    );
+
+  it("opens another tab inside the view at the bottom", async () => {
+    const body = await showLive(nested());
+    scrollUp(body, 100);
+    contentTabButtons()[1]?.click();
+    flushSync();
+    await tick();
+    expect(body.scrollTop).toBe(1000);
+  });
+
+  it("opens a tab the provider selects inside the view at the bottom", async () => {
+    const body = await showLive(nested("one"));
+    scrollUp(body, 100);
+    await update(nested("two"));
+    expect(body.scrollTop).toBe(1000);
+  });
+
+  it("opens a tab the view selects at the bottom", async () => {
+    const body = await showLive(tabbed("one"));
+    scrollUp(body, 100);
+    await update(tabbed("two"));
+    expect(body.scrollTop).toBe(1000);
+  });
+
+  it("changes nothing for a view without the flag", async () => {
+    show(view([rows("row")]));
+    expect(target.querySelector(".follow")).toBeNull();
+    expect(target.textContent).toContain("row 0");
+  });
+
+  it("yields to center when both are set", () => {
+    show(flagged({ center: true }));
+    expect(target.querySelector(".center")).not.toBeNull();
+    expect(target.querySelector(".follow")).toBeNull();
+  });
+
+  it("keeps the details gutter on the follow wrapper", () => {
+    const section = { type: "details", summary: { spans: [span("More")] }, body: [text("in")] };
+    show(view([section], { follow_end: true }));
+    expect(target.querySelector(".follow.gutter")).not.toBeNull();
+  });
+});
+
 describe("header rows", () => {
   const head = (...texts: string[]): unknown[] => texts.map((t) => ({ spans: [span(t)] }));
   const band = (): HTMLElement | null => target.querySelector<HTMLElement>(".headerband");
