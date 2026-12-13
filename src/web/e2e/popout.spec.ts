@@ -322,3 +322,70 @@ test("a popped-out window's dropdown starts on the tab shown in its own tab", as
   expect(calls()[0]).toMatchObject({ command: "demo.pick", args: ["actions"] });
   expect(harness.problems).toEqual([]);
 });
+
+const renameView = (count: number): Record<string, unknown> => ({
+  v: 1,
+  type: "view",
+  title: TITLE,
+  body: [
+    {
+      type: "tabs",
+      tabs: [
+        {
+          type: "tab",
+          id: "overview",
+          label: "Overview",
+          body: [
+            {
+              type: "text",
+              lines: [{ spans: [{ text: `Count: ${count}`, fg: null, bg: null, bold: false }] }],
+            },
+          ],
+        },
+        { type: "tab", id: "actions", label: "Actions", body: [] },
+      ],
+    },
+  ],
+  menu: [
+    {
+      label: "Rename",
+      command: "demo.rename",
+      prompt: [
+        {
+          name: "tab",
+          label: "Tab",
+          choices: [
+            { value: "overview", label: "Overview page", fill: "Front" },
+            { value: "actions", label: "Actions page" },
+          ],
+          default_selected_tab: true,
+        },
+        { name: "label", label: "New label", default_from: "tab" },
+      ],
+    },
+  ],
+});
+
+test("a popped-out window's text field starts on the fill of the tab shown in its own tab", async ({
+  page,
+}) => {
+  const harness = await start(page, renameView);
+  const popup = await popOut(page);
+  const popupSocket = harness.sockets[1];
+  if (popupSocket === undefined) throw new Error("no popup socket");
+  const calls = (): Record<string, unknown>[] =>
+    popupSocket.received.filter((message) => message["type"] === "call");
+
+  await region(popup)
+    .getByRole("button", { name: `M: Menu for ${TITLE}` })
+    .click();
+  await popup.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const dialog = popup.getByRole("dialog", { name: "Rename" });
+  await expect(dialog.getByLabel("New label")).toHaveValue("Front");
+  await dialog.getByLabel("Tab").selectOption("actions");
+  await expect(dialog.getByLabel("New label")).toHaveValue("Actions page");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => calls().length).toBe(1);
+  expect(calls()[0]).toMatchObject({ command: "demo.rename", args: ["actions", "Actions page"] });
+  expect(harness.problems).toEqual([]);
+});

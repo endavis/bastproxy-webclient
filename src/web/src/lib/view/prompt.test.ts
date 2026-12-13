@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptField } from "./model";
 import {
   askPrompt,
+  choiceFill,
+  followChoice,
   initialValue,
+  initialValues,
   onPromptRequest,
   promptArgs,
   promptLink,
@@ -222,5 +225,75 @@ describe("tab on a prompt request", () => {
     expect(requests[0]?.tab).toBe("events");
     void promptLink({ command: "a", prompt: [field("a")] });
     expect(requests[1]?.tab).toBeNull();
+  });
+});
+
+describe("default_from", () => {
+  const source: PromptField = {
+    name: "tab",
+    label: "Tab",
+    required: true,
+    choices: [
+      { value: "one", label: "One", fill: "First" },
+      { value: "two", label: "Two", fill: "" },
+      { value: "three", label: "Three" },
+    ],
+  };
+  const dependent = (name: string): PromptField => ({ ...field(name), defaultFrom: "tab" });
+  const fields = [source, dependent("a"), dependent("b")];
+
+  it("fills from the choice's fill, else its label, else empty", () => {
+    expect(choiceFill(source, "one")).toBe("First");
+    expect(choiceFill(source, "two")).toBe("");
+    expect(choiceFill(source, "three")).toBe("Three");
+    expect(choiceFill(source, "")).toBe("");
+    expect(choiceFill(source, "missing")).toBe("");
+  });
+
+  it("starts each field, a dependent on the first choice's fill", () => {
+    expect(initialValues(fields, null)).toEqual(["one", "First", "First"]);
+    expect(initialValues([{ ...source, default: "three" }, dependent("a")], null)).toEqual([
+      "three",
+      "Three",
+    ]);
+  });
+
+  it("starts a dependent on the shown tab's fill", () => {
+    const byTab = { ...source, defaultSelectedTab: true };
+    expect(initialValues([byTab, dependent("a")], "two")).toEqual(["two", ""]);
+    expect(initialValues([byTab, dependent("a")], "three")).toEqual(["three", "Three"]);
+  });
+
+  it("starts a dependent of an optional blank source empty", () => {
+    expect(initialValues([{ ...source, required: false }, dependent("a")], null)).toEqual(["", ""]);
+  });
+
+  it("starts the other fields as initialValue does", () => {
+    expect(initialValues([{ ...field("p"), default: "d" }, field("q")], null)).toEqual(["d", ""]);
+  });
+
+  it("updates every unedited dependent when the pick changes", () => {
+    expect(
+      followChoice(fields, ["one", "First", "First"], [false, false, false], 0, "three"),
+    ).toEqual(["three", "Three", "Three"]);
+  });
+
+  it("leaves an edited dependent alone and updates the others", () => {
+    expect(followChoice(fields, ["one", "typed", "First"], [false, true, false], 0, "two")).toEqual(
+      ["two", "typed", ""],
+    );
+  });
+
+  it("blanks an unedited dependent when the optional source goes blank", () => {
+    const optional = [{ ...source, required: false }, dependent("a")];
+    expect(followChoice(optional, ["one", "First"], [false, false], 0, "")).toEqual(["", ""]);
+  });
+
+  it("does not change what it was given", () => {
+    const values = ["one", "First", "First"];
+    const edited = [false, false, false];
+    followChoice(fields, values, edited, 0, "two");
+    expect(values).toEqual(["one", "First", "First"]);
+    expect(edited).toEqual([false, false, false]);
   });
 });

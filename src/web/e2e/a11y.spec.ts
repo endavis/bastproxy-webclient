@@ -451,6 +451,43 @@ test("axe finds nothing with a prompt dropdown open, required and optional", asy
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing with a prompt text field filled from a dropdown", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(
+      linkedOutput(
+        "exits: ",
+        "go north",
+        {
+          command: "demo.go",
+          prompt: [
+            {
+              name: "a",
+              label: "Way",
+              choices: [
+                { value: "n", label: "North", fill: "Northward" },
+                { value: "s", label: "South", fill: "" },
+              ],
+            },
+            { name: "b", label: "Note", required: false, default_from: "a" },
+          ],
+        },
+        " end",
+        "r1",
+      ),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByLabel("Way")).toBeFocused();
+  await expect(dialog.getByLabel("Note (optional)")).toHaveValue("Northward");
+  expect(await violations(page)).toEqual([]);
+  await dialog.getByLabel("Way").selectOption("s");
+  await expect(dialog.getByLabel("Note (optional)")).toHaveValue("");
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with a badge in the title bar and display-only menu items open", async ({
   page,
 }) => {

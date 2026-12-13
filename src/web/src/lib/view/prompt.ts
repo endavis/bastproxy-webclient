@@ -79,6 +79,63 @@ export function initialValue(field: PromptField, tab: string | null): string {
 }
 
 /**
+ * What a field with `default_from` starts on for the picked `value` of its source field: the
+ * choice's fill (empty allowed), else its label, and "" when no choice is picked.
+ */
+export function choiceFill(source: PromptField, value: string): string {
+  const choice = source.choices?.find((entry) => entry.value === value);
+  return choice === undefined ? "" : (choice.fill ?? choice.label);
+}
+
+/** The text a field with `default_from` starts on, given the values of the fields before it. */
+function dependentValue(
+  fields: readonly PromptField[],
+  values: readonly string[],
+  field: PromptField,
+): string {
+  const at = fields.findIndex((entry) => entry.name === field.defaultFrom);
+  const source = fields[at];
+  return source === undefined ? "" : choiceFill(source, values[at] ?? "");
+}
+
+/** The starting value of every field: see initialValue; a `default_from` field follows its source. */
+export function initialValues(fields: readonly PromptField[], tab: string | null): string[] {
+  const values: string[] = [];
+  for (const field of fields) {
+    values.push(
+      field.defaultFrom === undefined
+        ? initialValue(field, tab)
+        : dependentValue(fields, values, field),
+    );
+  }
+  return values;
+}
+
+/**
+ * The values after the user picks `value` in the field at `index`: that field takes it, and each
+ * field that names it in `default_from` and is not yet edited starts on the pick's fill. Returns a
+ * new array.
+ */
+export function followChoice(
+  fields: readonly PromptField[],
+  values: readonly string[],
+  edited: readonly boolean[],
+  index: number,
+  value: string,
+): string[] {
+  const next = [...values];
+  next[index] = value;
+  const source = fields[index];
+  if (source === undefined) return next;
+  fields.forEach((field, at) => {
+    if (field.defaultFrom === source.name && edited[at] !== true) {
+      next[at] = choiceFill(source, value);
+    }
+  });
+  return next;
+}
+
+/**
  * The link's args with the typed values appended, one element per field. A text args counts as
  * one element and no args as none. Values are trimmed and trailing blanks dropped.
  */

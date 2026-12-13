@@ -1709,3 +1709,78 @@ test("a span link's dropdown starts on the tab it sits in", async ({ page }) => 
   });
   expect(harness.problems).toEqual([]);
 });
+
+const renameField = (): Record<string, unknown>[] => [
+  {
+    name: "tab",
+    label: "Tab",
+    choices: [
+      { value: "overview", label: "Overview page", fill: "Front" },
+      { value: "actions", label: "Actions page", fill: "" },
+    ],
+    default_selected_tab: true,
+  },
+  { name: "label", label: "New label", required: false, default_from: "tab" },
+];
+
+const renameView = (): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Rename view",
+  body: [
+    {
+      type: "tabs",
+      tabs: [
+        { type: "tab", id: "overview", label: "Overview", body: [] },
+        { type: "tab", id: "actions", label: "Actions", body: [] },
+      ],
+    },
+  ],
+  menu: [{ label: "Rename", command: "demo:rename", args: ["m"], prompt: renameField() }],
+});
+
+test("a menu item's text field starts on the shown tab's fill and follows the dropdown until typed in", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: renameView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Rename view");
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename" });
+  const tab = dialog.getByLabel("Tab");
+  const label = dialog.getByLabel("New label (optional)");
+  await expect(tab).toHaveValue("overview");
+  await expect(label).toHaveValue("Front");
+  await tab.selectOption("actions");
+  await expect(label).toHaveValue("");
+  await tab.selectOption("overview");
+  await expect(label).toHaveValue("Front");
+  await label.fill("mine");
+  await tab.selectOption("actions");
+  await expect(label).toHaveValue("mine");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:rename",
+    args: ["m", "actions", "mine"],
+  });
+  expect(harness.problems).toEqual([]);
+});
+
+test("a menu item's text field starts on the fill of the tab that is shown", async ({ page }) => {
+  const harness = await start(page, { data: renameView() });
+  await toggle(page, "test.alpha");
+  await win(page, "Rename view").getByRole("tab", { name: "Actions" }).click();
+  await openWindowMenu(page, "Rename view");
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename" });
+  await expect(dialog.getByLabel("Tab")).toHaveValue("actions");
+  await expect(dialog.getByLabel("New label (optional)")).toHaveValue("");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:rename",
+    args: ["m", "actions"],
+  });
+  expect(harness.problems).toEqual([]);
+});

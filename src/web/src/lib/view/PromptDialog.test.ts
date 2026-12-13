@@ -45,6 +45,12 @@ function render(
   return dialog;
 }
 
+function unmountApp(): void {
+  if (app) void unmount(app);
+  app = undefined;
+  target.replaceChildren();
+}
+
 const inputs = (): HTMLInputElement[] => [...target.querySelectorAll("input")];
 
 function ok(): HTMLButtonElement {
@@ -263,5 +269,91 @@ describe("PromptDialog choices", () => {
     expect(target.querySelector(".note")?.textContent).toContain("empty field");
     await choose(0, "two");
     expect(ok().disabled).toBe(false);
+  });
+});
+
+describe("PromptDialog default_from", () => {
+  const choices = [
+    { value: "one", label: "One", fill: "First" },
+    { value: "two", label: "Two", fill: "" },
+    { value: "three", label: "Three" },
+  ];
+  const source = (extra: Partial<PromptField> = {}): PromptField =>
+    field("tab", { choices, ...extra });
+  const dependent = (extra: Partial<PromptField> = {}): PromptField =>
+    field("label", { defaultFrom: "tab", ...extra });
+  const select = (): HTMLSelectElement => {
+    const found = target.querySelector("select");
+    if (!found) throw new Error("no select");
+    return found;
+  };
+
+  async function choose(value: string): Promise<void> {
+    select().value = value;
+    select().dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    flushSync();
+  }
+
+  it("starts the text field on the first choice's fill", () => {
+    render([source(), dependent()]);
+    expect(inputs()[0]?.value).toBe("First");
+  });
+
+  it("starts on the label when the choice has no fill", () => {
+    render([source({ default: "three" }), dependent()]);
+    expect(inputs()[0]?.value).toBe("Three");
+  });
+
+  it("starts on the shown tab's fill", () => {
+    render([source({ defaultSelectedTab: true }), dependent()], vi.fn(), vi.fn(), "three");
+    expect(select().value).toBe("three");
+    expect(inputs()[0]?.value).toBe("Three");
+  });
+
+  it("follows a later pick until the user types", async () => {
+    render([source(), dependent()]);
+    await choose("three");
+    expect(inputs()[0]?.value).toBe("Three");
+    await type(0, "mine");
+    await choose("one");
+    expect(inputs()[0]?.value).toBe("mine");
+  });
+
+  it("keeps the typed text even when it is edited back to the fill", async () => {
+    render([source(), dependent()]);
+    await type(0, "First");
+    await choose("three");
+    expect(inputs()[0]?.value).toBe("First");
+  });
+
+  it("feeds several dependents from one pick", async () => {
+    render([source(), dependent(), dependent({ name: "other" })]);
+    await choose("three");
+    expect(inputs().map((input) => input.value)).toEqual(["Three", "Three"]);
+  });
+
+  it("disables OK for a required dependent whose fill is empty, enables it for an optional one", async () => {
+    render([source({ default: "two" }), dependent()]);
+    expect(inputs()[0]?.value).toBe("");
+    expect(ok().disabled).toBe(true);
+    unmountApp();
+    render([source({ default: "two" }), dependent({ required: false })]);
+    expect(ok().disabled).toBe(false);
+  });
+
+  it("submits the pick and the filled text", async () => {
+    const onsubmit = vi.fn();
+    render([source(), dependent()], onsubmit);
+    await choose("three");
+    await submit();
+    expect(onsubmit).toHaveBeenCalledWith(["three", "Three"]);
+  });
+
+  it("blanks an unedited dependent when an optional source goes blank", async () => {
+    render([source({ required: false, default: "one" }), dependent({ required: false })]);
+    expect(inputs()[0]?.value).toBe("First");
+    await choose("");
+    expect(inputs()[0]?.value).toBe("");
   });
 });

@@ -363,12 +363,27 @@ describe("the view renderer", () => {
     expect(sorted(Object.keys(choice["properties"] as Json))).toEqual(sorted(PROMPT_CHOICE_KEYS));
     expect(choice["required"]).toEqual(["value", "label"]);
     expect(choice["additionalProperties"]).toBe(false);
-    for (const key of PROMPT_CHOICE_KEYS) {
+    for (const key of ["value", "label"]) {
       const text = (choice["properties"] as Record<string, Json>)[key];
       expect(text?.["minLength"]).toBe(1);
       expect(text?.["maxLength"]).toBe(MAX_PROMPT_TEXT);
       expect(text?.["not"]).toEqual({ pattern: "[\\r\\n]" });
     }
+    const fill = (choice["properties"] as Record<string, Json>)["fill"];
+    expect(fill?.["minLength"]).toBe(0);
+    expect(fill?.["maxLength"]).toBe(MAX_PROMPT_TEXT);
+    expect(fill?.["not"]).toEqual({ pattern: "[\\r\\n]" });
+  });
+
+  it("allows a default_from name as long as the client keeps, on one line, and not with default or choices", () => {
+    const from = (viewDef("promptfield")["properties"] as Record<string, Json>)["default_from"];
+    expect(from?.["type"]).toBe("string");
+    expect(from?.["minLength"]).toBe(1);
+    expect(from?.["maxLength"]).toBe(MAX_PROMPT_NAME);
+    expect(from?.["not"]).toEqual({ pattern: "[\\r\\n]" });
+    expect(viewDef("promptfield")["dependentSchemas"]).toEqual({
+      default_from: { not: { anyOf: [{ required: ["default"] }, { required: ["choices"] }] } },
+    });
   });
 
   it("allows as many menu items as the client keeps", () => {

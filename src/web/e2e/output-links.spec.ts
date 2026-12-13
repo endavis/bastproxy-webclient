@@ -255,6 +255,36 @@ test("an output link's dropdown starts on its default and sends the chosen value
   expect(calls[0]).toMatchObject({ command: "demo.go", args: ["north"] });
 });
 
+const renaming: OutputLinkTarget = {
+  command: "demo.go",
+  prompt: [
+    {
+      name: "way",
+      label: "Way",
+      choices: [
+        { value: "north", label: "Northward", fill: "N" },
+        { value: "south", label: "Southward" },
+      ],
+    },
+    { name: "note", label: "Note", default_from: "way" },
+  ],
+};
+
+test("an output link's text field starts on the first fill and follows the dropdown", async ({
+  page,
+}) => {
+  const calls = await open(page, { link: renaming });
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByLabel("Note")).toHaveValue("N");
+  await dialog.getByLabel("Way").selectOption("south");
+  await expect(dialog.getByLabel("Note")).toHaveValue("Southward");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ command: "demo.go", args: ["south", "Southward"] });
+});
+
 test("cancelling an output link's prompt sends nothing and shows no result", async ({ page }) => {
   const calls = await open(page, { link: prompting });
   await page.getByRole("button", { name: "go north" }).click();
