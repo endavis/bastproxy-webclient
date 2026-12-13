@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797198892029,
+  "lastUpdate": 1797200343021,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4956,6 +4956,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2608380659698429e-7",
             "extra": "mean: 1.3115922558185182 usec\nrounds: 82604"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "23f91b312f75dc09946056f30b38fbcd60967a4f",
+          "message": "fix: ignore an unknown key on a prompt choice instead of dropping the item (merges PR #190, addresses #188)\n\nparsePromptChoices refused a choice carrying any key outside value, label\nand fill, so a core that adds a choice key hid the whole link or menu item\nin an older client. Unknown choice keys are now ignored and not copied; the\nknown keys are still validated. Prompt fields already behaved this way.\nOther key lists are unchanged: none is a runtime reject.\n\nAddresses #188\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T22:18:27Z",
+          "tree_id": "6b8d0480de5457cfe5b0175d3223208cbf38c366",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/23f91b312f75dc09946056f30b38fbcd60967a4f"
+        },
+        "date": 1797200342290,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 7734720.453913049,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6686364653544005e-8",
+            "extra": "mean: 129.2871547146986 nsec\nrounds: 80238"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8044991.494048347,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3492595775202378e-8",
+            "extra": "mean: 124.30093937822014 nsec\nrounds: 82693"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5159483.050587556,
+            "unit": "iter/sec",
+            "range": "stddev: 4.4929874543946995e-8",
+            "extra": "mean: 193.81786706056167 nsec\nrounds: 54160"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2039682.0199988312,
+            "unit": "iter/sec",
+            "range": "stddev: 6.795355990835952e-8",
+            "extra": "mean: 490.272498455702 nsec\nrounds: 193088"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 444389.0718089201,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7128518096408113e-7",
+            "extra": "mean: 2.2502803588968168 usec\nrounds: 45807"
           }
         ]
       }
