@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797184792547,
+  "lastUpdate": 1797194836578,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -4838,6 +4838,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.8980143249574755e-7",
             "extra": "mean: 1.7074652939936112 usec\nrounds: 62093"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a68790ea75b7326f76380b452b2c7cdd6c0e8384",
+          "message": "feat: keep a view's newest lines in view when it sets follow_end (merges PR #187, addresses #184)\n\nVendor the view schema from core 40005d0c (endavis/bastproxy#1075) and\nrender the view-root follow_end flag. A flagged view starts at the bottom\nof its window, stays at the bottom when an update adds lines if the reader\nwas there, and keeps the reader's position if they scrolled up. Switching\na tab, in the window's tab bar or in a view's own tab strip, opens it at\nthe bottom. The flag is ignored together with center, and views without it\nare unchanged. The pinning logic follows the main output's, in a new\nview/follow.ts. A fixture plugin and an integration spec drive it against\na real proxy.\n\nAddresses #184\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-13T20:46:30Z",
+          "tree_id": "5cf0d109ac7fe5b1fcf2e665ac190fdd33782d4c",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/a68790ea75b7326f76380b452b2c7cdd6c0e8384"
+        },
+        "date": 1797194835901,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12608370.694170672,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0335270612227344e-8",
+            "extra": "mean: 79.31238890861115 nsec\nrounds: 132031"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13011858.97401722,
+            "unit": "iter/sec",
+            "range": "stddev: 9.868603319385925e-9",
+            "extra": "mean: 76.8529694332573 nsec\nrounds: 137666"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 10060131.45055519,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2649759953234714e-8",
+            "extra": "mean: 99.40227967347413 nsec\nrounds: 104243"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3482318.483124938,
+            "unit": "iter/sec",
+            "range": "stddev: 4.3628596109338054e-8",
+            "extra": "mean: 287.1650036738246 nsec\nrounds: 193611"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 762889.5125391454,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5438765414075544e-7",
+            "extra": "mean: 1.3108058028896916 usec\nrounds: 83355"
           }
         ]
       }
