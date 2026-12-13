@@ -50,7 +50,7 @@ export const PROMPT_FIELD_KEYS = [
   "default_selected_tab",
   "default_from",
 ] as const;
-/** The keys of a prompt choice; schema.test.ts checks them against the schema. */
+/** The keys of a prompt choice the client reads; others are ignored. schema.test.ts checks them against the schema. */
 export const PROMPT_CHOICE_KEYS = ["value", "label", "fill"] as const;
 /** The most choices a prompt field may offer; schema.test.ts checks it against the schema. */
 export const MAX_PROMPT_CHOICES = 64;
@@ -280,11 +280,6 @@ function parsePromptChoices(value: unknown, fallback: string | undefined): Promp
   const seen = new Set<string>();
   for (const entry of value as unknown[]) {
     if (!isRecord(entry)) return null;
-    if (
-      Object.keys(entry).some((key) => !(PROMPT_CHOICE_KEYS as readonly string[]).includes(key))
-    ) {
-      return null;
-    }
     const choiceValue = promptText(entry["value"], MAX_PROMPT_TEXT);
     const label = promptText(entry["label"], MAX_PROMPT_TEXT);
     if (choiceValue === undefined || label === undefined || seen.has(choiceValue)) return null;

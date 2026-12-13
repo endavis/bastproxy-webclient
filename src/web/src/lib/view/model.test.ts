@@ -1282,13 +1282,31 @@ describe("parsePrompt choices", () => {
     ["a multi-line label", { choices: [choice("a", "a\rb")] }],
     ["a value past the limit", { choices: [choice("v".repeat(MAX_PROMPT_TEXT + 1))] }],
     ["a label past the limit", { choices: [choice("a", "l".repeat(MAX_PROMPT_TEXT + 1))] }],
-    ["an unknown choice key", { choices: [{ value: "a", label: "A", extra: 1 }] }],
     ["a repeated value", { choices: [choice("a"), choice("a", "Again")] }],
     ["a default that is not a choice", { choices: [choice("a")], default: "b" }],
     ["a flag that is not a boolean", { choices: [choice("a")], default_selected_tab: "yes" }],
     ["a flag without choices", { default_selected_tab: true }],
   ])("rejects %s", (_name, extra) => {
     expect(parsePrompt([field(extra)])).toBeNull();
+  });
+
+  it("ignores an unknown choice key and does not copy it", () => {
+    const result = parsePrompt([field({ choices: [{ value: "a", label: "A", extra: 1 }] })]);
+    expect(result?.[0]?.choices).toEqual([{ value: "a", label: "A" }]);
+  });
+
+  it("still rejects a bad known key beside an unknown one", () => {
+    expect(parsePrompt([field({ choices: [{ value: "a", label: "", extra: 1 }] })])).toBeNull();
+    expect(
+      parsePrompt([field({ choices: [{ value: "a", label: "A", fill: 5, extra: 1 }] })]),
+    ).toBeNull();
+  });
+
+  it("keeps a link whose choice carries an unknown key", () => {
+    const prompt = [field({ choices: [{ value: "a", label: "A", extra: 1 }] })];
+    expect(parseLink({ command: "a", prompt })?.prompt?.[0]?.choices).toEqual([
+      { value: "a", label: "A" },
+    ]);
   });
 
   it("drops a link whose choices are malformed", () => {

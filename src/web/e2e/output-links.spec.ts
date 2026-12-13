@@ -285,6 +285,35 @@ test("an output link's text field starts on the first fill and follows the dropd
   expect(calls[0]).toMatchObject({ command: "demo.go", args: ["south", "Southward"] });
 });
 
+// A newer proxy may add a key to a choice; this client ignores it and keeps the item (#188).
+// Core's schema rejects unknown choice keys at the source, so the frame is mocked here.
+const futureChoice = {
+  command: "demo.go",
+  prompt: [
+    {
+      name: "way",
+      label: "Way",
+      choices: [
+        { value: "north", label: "Northward", future_key: 1 },
+        { value: "south", label: "Southward" },
+      ],
+    },
+  ],
+} as unknown as OutputLinkTarget;
+
+test("an output link whose choice carries an unknown key still asks and sends the value", async ({
+  page,
+}) => {
+  const calls = await open(page, { link: futureChoice });
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await dialog.getByLabel("Way").selectOption("south");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ command: "demo.go", args: ["south"] });
+});
+
 test("cancelling an output link's prompt sends nothing and shows no result", async ({ page }) => {
   const calls = await open(page, { link: prompting });
   await page.getByRole("button", { name: "go north" }).click();

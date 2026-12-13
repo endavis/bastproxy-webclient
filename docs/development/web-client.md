@@ -541,7 +541,8 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     `name` is at most 64 and the other texts at most 128 characters, all one line; names are unique and
     a required field never follows an optional one. `parsePrompt` (`view/model.ts`) checks that
     beyond the schema, and a link or item whose prompt is malformed is dropped (an item with a
-    `console.warn`). A submenu's own `prompt` is ignored; its children may carry one. Before the call,
+    `console.warn`). A choice's unknown keys are ignored and not copied (#188), so a newer proxy may add one;
+    a bad `value`, `label` or `fill` still drops the prompt. A submenu's own `prompt` is ignored; its children may carry one. Before the call,
     `promptLink` (`view/prompt.ts`) asks through `askPrompt`: `PromptHost` (mounted once in `App` and
     in `PoppedWindow`, so a popped-out window asks in its own tab) shows `PromptDialog`, a native
     modal `<dialog>` named by the link's label or the item's label (the command for a view link)
