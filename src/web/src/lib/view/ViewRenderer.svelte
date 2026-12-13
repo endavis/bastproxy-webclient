@@ -26,6 +26,12 @@
   const split = $derived(windowTabs(view));
   // #161: a view with a details node reserves the margin its markers hang in.
   const gutter = $derived(hasDetails(view.body));
+  // The id of the tab the window shows, for a prompt field that starts on it; null without one.
+  const shownTab = $derived.by(() => {
+    if (split === null) return null;
+    const ids = split.tabs.map((tab) => tab.id);
+    return ids[Math.max(0, ids.indexOf(tabs.active ?? ""))] ?? null;
+  });
   const shown = $derived.by(() => {
     if (split === null) return view.body;
     const ids = split.tabs.map((tab) => tab.id);
@@ -65,7 +71,7 @@
   // The reply shows in the main output's link result, which clears it.
   async function run(link: ViewLink, title?: string): Promise<void> {
     // A link with a prompt asks first; cancelling runs nothing.
-    const ready = await promptLink(link, title);
+    const ready = await promptLink(link, title, shownTab);
     if (ready === null) return;
     showLinkResult(await callLink(call, ready));
     await tick();

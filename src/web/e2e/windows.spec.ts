@@ -1594,3 +1594,118 @@ test("Clear all window overrides asks first, Escape dismisses only the confirmat
   await expect.poll(() => css(alpha, "color")).toBe("rgb(0, 255, 0)");
   expect(harness.problems).toEqual([]);
 });
+
+const choiceField = (): Record<string, unknown> => ({
+  name: "tab",
+  label: "Tab",
+  choices: [
+    { value: "overview", label: "Overview page" },
+    { value: "actions", label: "Actions page" },
+  ],
+  default: "overview",
+  default_selected_tab: true,
+});
+
+const choiceView = (): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Choice view",
+  body: [
+    {
+      type: "tabs",
+      tabs: [
+        {
+          type: "tab",
+          id: "overview",
+          label: "Overview",
+          body: [
+            {
+              type: "text",
+              lines: [
+                {
+                  spans: [
+                    {
+                      text: "pick here",
+                      fg: null,
+                      bg: null,
+                      bold: false,
+                      link: { command: "demo:pick", args: ["a"], prompt: [choiceField()] },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        { type: "tab", id: "actions", label: "Actions", body: [] },
+      ],
+    },
+  ],
+  menu: [
+    { label: "Pick", command: "demo:pick", args: ["m"], prompt: [choiceField()] },
+    {
+      label: "Tools",
+      items: [{ label: "Pick sub", command: "demo:pick", args: ["s"], prompt: [choiceField()] }],
+    },
+  ],
+});
+
+test("a menu item's dropdown starts on the shown tab and sends the chosen value", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: choiceView() });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Choice view");
+  await window.getByRole("tab", { name: "Actions" }).click();
+  await openWindowMenu(page, "Choice view");
+  await page.getByRole("menuitem", { name: "Pick", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick" });
+  const select = dialog.getByLabel("Tab");
+  await expect(select).toBeFocused();
+  await expect(select).toHaveValue("actions");
+  await expect(select.locator("option")).toHaveText(["Overview page", "Actions page"]);
+  expect(ofType(harness, "call")).toHaveLength(0);
+  await select.selectOption("overview");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:pick",
+    args: ["m", "overview"],
+  });
+  expect(harness.problems).toEqual([]);
+});
+
+test("a submenu child's dropdown starts on the shown tab", async ({ page }) => {
+  const harness = await start(page, { data: choiceView() });
+  await toggle(page, "test.alpha");
+  await win(page, "Choice view").getByRole("tab", { name: "Actions" }).click();
+  await openWindowMenu(page, "Choice view", "Tools");
+  await page.getByRole("menuitem", { name: "Pick sub", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick sub" });
+  await expect(dialog.getByLabel("Tab")).toHaveValue("actions");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:pick",
+    args: ["s", "actions"],
+  });
+  expect(harness.problems).toEqual([]);
+});
+
+test("a span link's dropdown starts on the tab it sits in", async ({ page }) => {
+  const harness = await start(page, { data: choiceView() });
+  await toggle(page, "test.alpha");
+  const window = win(page, "Choice view");
+  await window.getByRole("button", { name: "pick here" }).click();
+  const dialog = page.getByRole("dialog", { name: "demo:pick" });
+  await expect(dialog.getByLabel("Tab")).toHaveValue("overview");
+  await dialog.getByLabel("Tab").selectOption("actions");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:pick",
+    args: ["a", "actions"],
+  });
+  expect(harness.problems).toEqual([]);
+});

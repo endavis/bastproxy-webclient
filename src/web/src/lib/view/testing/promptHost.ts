@@ -37,8 +37,11 @@ export function promptDialog(): HTMLDialogElement | null {
   return document.querySelector<HTMLDialogElement>("dialog[open]");
 }
 
-function inputs(): HTMLInputElement[] {
-  return [...(promptDialog()?.querySelectorAll("input") ?? [])];
+function inputs(): (HTMLInputElement | HTMLSelectElement)[] {
+  const found = promptDialog()?.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+    "input, select",
+  );
+  return [...(found ?? [])];
 }
 
 async function settle(): Promise<void> {
@@ -53,7 +56,8 @@ export async function fillPrompt(values: readonly (string | undefined)[]): Promi
     const input = fields[index];
     if (input === undefined || value === undefined) return;
     input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const kind = input instanceof HTMLSelectElement ? "change" : "input";
+    input.dispatchEvent(new Event(kind, { bubbles: true }));
   });
   await settle();
 }

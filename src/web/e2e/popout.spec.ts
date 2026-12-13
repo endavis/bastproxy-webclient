@@ -66,7 +66,10 @@ interface Harness {
 }
 
 /** Route every page of the context to one mocked proxy; each socket keeps what it received. */
-async function start(page: Page): Promise<Harness> {
+async function start(
+  page: Page,
+  make: (count: number) => Record<string, unknown> = view,
+): Promise<Harness> {
   const problems: string[] = [];
   const watch = (target: Page): void => {
     target.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
@@ -88,7 +91,7 @@ async function start(page: Page): Promise<Harness> {
       const message = JSON.parse(String(raw)) as Record<string, unknown>;
       socket.received.push(message);
       if (message["type"] === "subscribe") {
-        ws.send(snapshot(String(message["topic"]), view(count)));
+        ws.send(snapshot(String(message["topic"]), make(count)));
       } else if (message["type"] === "call") {
         ws.send(callResult(message["id"], "went north"));
       }
@@ -103,7 +106,7 @@ async function start(page: Page): Promise<Harness> {
     setCount: (next) => {
       count = next;
       for (const socket of sockets) {
-        if (socket.open) socket.send(update("test.alpha", view(next)));
+        if (socket.open) socket.send(update("test.alpha", make(next)));
       }
     },
   };
@@ -252,5 +255,70 @@ test("a popped-out window asks for a link's prompt in its own tab and sends one 
   await expect.poll(() => calls().length).toBe(2);
   expect(calls()[1]).toMatchObject({ command: "demo.rename", args: ["old"] });
   expect(mainSocket.received.filter((message) => message["type"] === "call")).toHaveLength(0);
+  expect(harness.problems).toEqual([]);
+});
+
+const choiceView = (count: number): Record<string, unknown> => ({
+  v: 1,
+  type: "view",
+  title: TITLE,
+  body: [
+    {
+      type: "tabs",
+      tabs: [
+        {
+          type: "tab",
+          id: "overview",
+          label: "Overview",
+          body: [
+            {
+              type: "text",
+              lines: [{ spans: [{ text: `Count: ${count}`, fg: null, bg: null, bold: false }] }],
+            },
+          ],
+        },
+        { type: "tab", id: "actions", label: "Actions", body: [] },
+      ],
+    },
+  ],
+  menu: [
+    {
+      label: "Pick",
+      command: "demo.pick",
+      prompt: [
+        {
+          name: "tab",
+          label: "Tab",
+          choices: [
+            { value: "overview", label: "Overview page" },
+            { value: "actions", label: "Actions page" },
+          ],
+          default: "overview",
+          default_selected_tab: true,
+        },
+      ],
+    },
+  ],
+});
+
+test("a popped-out window's dropdown starts on the tab shown in its own tab", async ({ page }) => {
+  const harness = await start(page, choiceView);
+  const popup = await popOut(page);
+  const popupSocket = harness.sockets[1];
+  if (popupSocket === undefined) throw new Error("no popup socket");
+  const calls = (): Record<string, unknown>[] =>
+    popupSocket.received.filter((message) => message["type"] === "call");
+
+  await region(popup).getByRole("tab", { name: "Actions" }).click();
+  await region(popup)
+    .getByRole("button", { name: `M: Menu for ${TITLE}` })
+    .click();
+  await popup.getByRole("menuitem", { name: "Pick", exact: true }).click();
+  const dialog = popup.getByRole("dialog", { name: "Pick" });
+  await expect(dialog.getByLabel("Tab")).toHaveValue("actions");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => calls().length).toBe(1);
+  expect(calls()[0]).toMatchObject({ command: "demo.pick", args: ["actions"] });
   expect(harness.problems).toEqual([]);
 });

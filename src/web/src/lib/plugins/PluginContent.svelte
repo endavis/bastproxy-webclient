@@ -294,7 +294,7 @@
       {/if}
     {:else if extra !== undefined}
       {#key tabs.active}
-        <PluginViewTab nodes={extra.body} {call} />
+        <PluginViewTab nodes={extra.body} {call} tab={extra.id} />
       {/key}
     {/if}
   {/if}

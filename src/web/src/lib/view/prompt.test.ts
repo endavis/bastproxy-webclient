@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptField } from "./model";
 import {
   askPrompt,
+  initialValue,
   onPromptRequest,
   promptArgs,
   promptLink,
@@ -155,5 +156,71 @@ describe("askPrompt and promptLink", () => {
     const result = promptLink({ command: "a", prompt: [field("a")] });
     requests[0]?.settle(null);
     expect(await result).toBeNull();
+  });
+});
+
+describe("initialValue", () => {
+  const choices = [
+    { value: "one", label: "One" },
+    { value: "two", label: "Two" },
+  ];
+  const select = (extra: Partial<PromptField> = {}): PromptField => ({
+    name: "tab",
+    label: "Tab",
+    required: true,
+    choices,
+    ...extra,
+  });
+
+  it("starts a text field on its default or empty", () => {
+    expect(initialValue({ ...field("a"), default: "d" }, "two")).toBe("d");
+    expect(initialValue(field("a"), null)).toBe("");
+  });
+
+  it("starts on the shown tab when the flag is set and a choice has its id", () => {
+    expect(initialValue(select({ defaultSelectedTab: true, default: "one" }), "two")).toBe("two");
+  });
+
+  it("falls back to the default when no choice is the shown tab or there is none", () => {
+    const flagged = select({ defaultSelectedTab: true, default: "two" });
+    expect(initialValue(flagged, "other")).toBe("two");
+    expect(initialValue(flagged, null)).toBe("two");
+  });
+
+  it("ignores the shown tab without the flag", () => {
+    expect(initialValue(select({ default: "one" }), "two")).toBe("one");
+    expect(initialValue(select({ defaultSelectedTab: false }), "two")).toBe("one");
+  });
+
+  it("falls back to the first choice when required, to no choice when optional", () => {
+    expect(initialValue(select({ defaultSelectedTab: true }), "other")).toBe("one");
+    expect(initialValue(select({ required: false, defaultSelectedTab: true }), "other")).toBe("");
+  });
+});
+
+describe("tab on a prompt request", () => {
+  let requests: PromptRequest[];
+  let stop: () => void;
+
+  beforeEach(() => {
+    requests = [];
+    stop = onPromptRequest((request) => requests.push(request));
+  });
+
+  afterEach(() => {
+    stop();
+  });
+
+  it("carries the shown tab, or null when none is given", () => {
+    void askPrompt("T", "h", [field("a")], "api");
+    void askPrompt("T", "h", [field("a")]);
+    expect(requests.map((request) => request.tab)).toEqual(["api", null]);
+  });
+
+  it("promptLink forwards the tab", () => {
+    void promptLink({ command: "a", prompt: [field("a")] }, "Ask", "events");
+    expect(requests[0]?.tab).toBe("events");
+    void promptLink({ command: "a", prompt: [field("a")] });
+    expect(requests[1]?.tab).toBeNull();
   });
 });

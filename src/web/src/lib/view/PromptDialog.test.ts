@@ -29,10 +29,15 @@ const field = (name: string, extra: Partial<PromptField> = {}): PromptField => (
   ...extra,
 });
 
-function render(fields: PromptField[], onsubmit = vi.fn(), oncancel = vi.fn()): HTMLDialogElement {
+function render(
+  fields: PromptField[],
+  onsubmit = vi.fn(),
+  oncancel = vi.fn(),
+  tab: string | null = null,
+): HTMLDialogElement {
   app = mount(PromptDialog, {
     target,
-    props: { title: "Rename", hint: "#bp.demo.rename old", fields, onsubmit, oncancel },
+    props: { title: "Rename", hint: "#bp.demo.rename old", fields, tab, onsubmit, oncancel },
   });
   flushSync();
   const dialog = target.querySelector("dialog");
@@ -167,5 +172,96 @@ describe("PromptDialog", () => {
     expect(oncancel).toHaveBeenCalledTimes(3);
     dialog.dispatchEvent(new Event("close"));
     expect(oncancel).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("PromptDialog choices", () => {
+  const choices = [
+    { value: "one", label: "One" },
+    { value: "two", label: "Two" },
+    { value: "three", label: "Three" },
+  ];
+  const selects = (): HTMLSelectElement[] => [...target.querySelectorAll("select")];
+  const options = (select: HTMLSelectElement | undefined): string[] =>
+    [...(select?.querySelectorAll("option") ?? [])].map((option) => option.textContent.trim());
+
+  async function choose(index: number, value: string): Promise<void> {
+    const select = selects()[index];
+    if (!select) throw new Error("no select");
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    flushSync();
+  }
+
+  it("shows a labelled dropdown of the choices instead of a text input", () => {
+    render([field("a", { choices })]);
+    expect(inputs()).toHaveLength(0);
+    const select = selects()[0];
+    expect(options(select)).toEqual(["One", "Two", "Three"]);
+    expect(select?.getAttribute("aria-required")).toBe("true");
+    expect(target.querySelector("label")?.getAttribute("for")).toBe(select?.id);
+    expect(target.querySelector("label")?.textContent.trim()).toBe("A");
+    expect(select?.hasAttribute("autofocus")).toBe(true);
+  });
+
+  it("starts a required dropdown on its default", () => {
+    render([field("a", { choices, default: "two" })]);
+    expect(selects()[0]?.value).toBe("two");
+  });
+
+  it("starts a required dropdown without a default on the first choice", () => {
+    render([field("a", { choices })]);
+    expect(selects()[0]?.value).toBe("one");
+  });
+
+  it("offers a blank first option when optional, and starts on it", async () => {
+    const onsubmit = vi.fn();
+    render([field("a", { choices, required: false })], onsubmit);
+    expect(options(selects()[0])).toEqual(["", "One", "Two", "Three"]);
+    expect(selects()[0]?.value).toBe("");
+    expect(selects()[0]?.getAttribute("aria-required")).toBe("false");
+    expect(target.querySelector("label")?.textContent.trim()).toBe("A (optional)");
+    expect(ok().disabled).toBe(false);
+    await submit();
+    expect(onsubmit).toHaveBeenCalledWith([""]);
+  });
+
+  it("starts on the shown tab when the field asks for it", () => {
+    render(
+      [field("a", { choices, default: "one", defaultSelectedTab: true })],
+      vi.fn(),
+      vi.fn(),
+      "three",
+    );
+    expect(selects()[0]?.value).toBe("three");
+  });
+
+  it("starts on the default when the shown tab is not a choice", () => {
+    render(
+      [field("a", { choices, default: "two", defaultSelectedTab: true })],
+      vi.fn(),
+      vi.fn(),
+      "other",
+    );
+    expect(selects()[0]?.value).toBe("two");
+  });
+
+  it("submits the chosen value, mixed with a text field", async () => {
+    const onsubmit = vi.fn();
+    render([field("a", { choices }), field("b")], onsubmit);
+    await choose(0, "three");
+    await type(0, "typed");
+    await submit();
+    expect(onsubmit).toHaveBeenCalledWith(["three", "typed"]);
+  });
+
+  it("keeps the gap rule for an optional dropdown before a filled field", async () => {
+    render([field("a", { choices, required: false }), field("b", { required: false })]);
+    await type(0, "x");
+    expect(ok().disabled).toBe(true);
+    expect(target.querySelector(".note")?.textContent).toContain("empty field");
+    await choose(0, "two");
+    expect(ok().disabled).toBe(false);
   });
 });

@@ -821,6 +821,30 @@ describe("OutputPanel links with a prompt", () => {
     expect(target.querySelector('[role="status"]')?.textContent).toContain("ran it");
   });
 
+  it("starts a dropdown on its default: an output link has no shown tab", async () => {
+    const call = vi.fn<Call>().mockResolvedValue(ok);
+    const choosing = [
+      {
+        name: "tab",
+        label: "Tab",
+        choices: [
+          { value: "one", label: "One" },
+          { value: "two", label: "Two" },
+        ],
+        default: "two",
+        default_selected_tab: true,
+      },
+    ];
+    render({ lines: [asking({ command: "demo.pick", prompt: choosing })], call });
+    button()?.click();
+    const dialog = await openedPrompt();
+    expect(dialog.querySelector("select")?.value).toBe("two");
+    await submitPrompt();
+    await vi.waitFor(() => {
+      expect(call).toHaveBeenCalledWith("demo.pick", ["two"]);
+    });
+  });
+
   it("shows a link with a malformed prompt as plain text", () => {
     render({ lines: [asking({ command: "demo.mute", prompt: [] })] });
     expect(button()).toBeNull();

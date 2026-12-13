@@ -2,12 +2,13 @@
   import type { Attachment } from "svelte/attachments";
 
   import type { PromptField } from "./model";
-  import { promptReady } from "./prompt";
+  import { initialValue, promptReady } from "./prompt";
 
   let {
     title,
     hint,
     fields,
+    tab = null,
     onsubmit,
     oncancel,
   }: {
@@ -16,6 +17,8 @@
     /** The command line the link runs. */
     hint: string;
     fields: readonly PromptField[];
+    /** The id of the tab the window shows, for a choices field that starts on it. */
+    tab?: string | null;
     /** Called with the field values in order, as typed (the caller trims them). */
     onsubmit: (values: string[]) => void;
     /** Called when the dialog closes any other way: Cancel, Close, Escape or a backdrop click. */
@@ -28,7 +31,7 @@
 
   // The fields start with their defaults once; later changes to the prop do not overwrite typing.
   // svelte-ignore state_referenced_locally
-  let values = $state(fields.map((field) => field.default ?? ""));
+  let values = $state(fields.map((field) => initialValue(field, tab)));
   const ready = $derived(promptReady(fields, values));
   // Every required field is filled yet a blank field sits before a filled one.
   const gap = $derived(
@@ -81,16 +84,33 @@
       <label for={`${id}-field-${String(index)}`}>
         {field.label}{field.required ? "" : " (optional)"}
       </label>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input
-        id={`${id}-field-${String(index)}`}
-        type="text"
-        autocomplete="off"
-        autofocus={index === 0}
-        aria-required={field.required}
-        placeholder={field.placeholder}
-        bind:value={values[index]}
-      />
+      {#if field.choices !== undefined}
+        <!-- svelte-ignore a11y_autofocus -->
+        <select
+          id={`${id}-field-${String(index)}`}
+          autofocus={index === 0}
+          aria-required={field.required}
+          bind:value={values[index]}
+        >
+          {#if !field.required}
+            <option value=""></option>
+          {/if}
+          {#each field.choices as choice (choice.value)}
+            <option value={choice.value}>{choice.label}</option>
+          {/each}
+        </select>
+      {:else}
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          id={`${id}-field-${String(index)}`}
+          type="text"
+          autocomplete="off"
+          autofocus={index === 0}
+          aria-required={field.required}
+          placeholder={field.placeholder}
+          bind:value={values[index]}
+        />
+      {/if}
     {/each}
     {#if gap}
       <p class="note">Fill the empty field before the ones after it.</p>
@@ -146,7 +166,8 @@
     opacity: 0.5;
     cursor: default;
   }
-  input {
+  input,
+  select {
     font: inherit;
     color: inherit;
     background: #000;

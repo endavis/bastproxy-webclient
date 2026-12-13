@@ -413,6 +413,44 @@ test("axe finds nothing with a link's prompt dialog open, including its gap note
   expect(await violations(page)).toEqual([]);
 });
 
+test("axe finds nothing with a prompt dropdown open, required and optional", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(
+      linkedOutput(
+        "exits: ",
+        "go north",
+        {
+          command: "demo.go",
+          prompt: [
+            {
+              name: "a",
+              label: "Way",
+              choices: [
+                { value: "n", label: "North" },
+                { value: "s", label: "South" },
+              ],
+            },
+            {
+              name: "b",
+              label: "Speed",
+              required: false,
+              choices: [{ value: "f", label: "Fast" }],
+            },
+          ],
+        },
+        " end",
+        "r1",
+      ),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByLabel("Way")).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+});
+
 test("axe finds nothing with a badge in the title bar and display-only menu items open", async ({
   page,
 }) => {
