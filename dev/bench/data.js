@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797213744928,
+  "lastUpdate": 1797249710536,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5133,6 +5133,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.6138042654076287e-7",
             "extra": "mean: 1.1931477075327357 usec\nrounds: 88441"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9f5de9090aa8b28a01cf800e2e20c42827a4c392",
+          "message": "feat: show the neighbouring tab when the open tab is removed from a view (merges PR #199, addresses #192)\n\nWhen a view update removes the tab a window or a nested strip is showing,\nshow the tab that took its place: the first surviving tab after the removed\ntab's old position, else the new last tab. A selected that changes in the\nsame update still wins. The new tab is saved and reported to the proxy, and\na follow_end view opens it at the bottom. A saved choice that names no tab\nat all keeps the fallback to the first tab.\n\nAdds an integration spec with a second view in the bpwce2e followview\nfixture, and updates one PluginWindow test that expected the old fallback\nto the first tab.\n\nAddresses #192\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-14T12:01:15Z",
+          "tree_id": "60a7aecfbbc9d037b4824847da2e80817c0eb94f",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/9f5de9090aa8b28a01cf800e2e20c42827a4c392"
+        },
+        "date": 1797249710166,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 14553053.861864273,
+            "unit": "iter/sec",
+            "range": "stddev: 8.7000749952345e-9",
+            "extra": "mean: 68.71410011203643 nsec\nrounds: 158003"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 15614453.129134918,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3549074690164882e-8",
+            "extra": "mean: 64.04322916273678 nsec\nrounds: 160026"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11089440.372356983,
+            "unit": "iter/sec",
+            "range": "stddev: 5.792547984528944e-8",
+            "extra": "mean: 90.1758760065777 nsec\nrounds: 122071"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4118178.7254042258,
+            "unit": "iter/sec",
+            "range": "stddev: 5.456075030936598e-8",
+            "extra": "mean: 242.82578942754446 nsec\nrounds: 45571"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 796935.0883870795,
+            "unit": "iter/sec",
+            "range": "stddev: 5.01093535609035e-7",
+            "extra": "mean: 1.2548073419930657 usec\nrounds: 86230"
           }
         ]
       }
