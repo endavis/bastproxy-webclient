@@ -156,7 +156,9 @@ export function createWindowStore(storage: () => Storage | null): WindowStore {
       }
       for (const [topic, state] of Object.entries(next)) {
         if (topic in records || !state.open) continue;
-        next[topic] = { ...state, open: false };
+        // Closed as a listed-closed topic is: rebuilt from its record, so nothing a stored
+        // closed window drops (such as poppedOut) stays in memory to differ after a reload.
+        next[topic] = fromRecord(toRecord({ ...state, open: false }));
         changed.push(topic);
       }
       store.set(next);

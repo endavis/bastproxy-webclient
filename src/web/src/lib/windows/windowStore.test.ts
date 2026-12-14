@@ -251,6 +251,34 @@ describe("snapshot and apply", () => {
     expect(loadWindow(storage, "a")?.open).toBe(false);
   });
 
+  it("apply closes an absent popped-out topic exactly as a listed-closed one (#204)", () => {
+    const popped = { open: true, rect, layer: 3, activeTab: "t1", poppedOut: true };
+    const absent = createWindowStore(() => memory());
+    absent.set("a", popped);
+    absent.apply({ c: { open: true, ...rect } });
+    const listed = createWindowStore(() => memory());
+    listed.set("a", popped);
+    listed.apply({
+      a: { open: false, ...rect, layer: 3, activeTab: "t1" },
+      c: { open: true, ...rect },
+    });
+    expect(get(absent)["a"]).toEqual(get(listed)["a"]);
+    expect(get(absent)["a"]).toEqual({ open: false, rect, layer: 3, activeTab: "t1" });
+    expect(get(absent)["a"]).not.toHaveProperty("poppedOut");
+  });
+
+  it("an absent topic reopens without poppedOut, so its window can draw (#204)", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("a", { open: true, rect, poppedOut: true });
+    store.apply({});
+    store.patch("a", { open: true });
+    expect(get(store)["a"]).toEqual({ open: true, rect });
+    expect(loadWindow(storage, "a")).toEqual({ open: true, ...rect });
+    store.apply({ a: { open: true, ...rect } });
+    expect(get(store)["a"]).toEqual({ open: true, rect });
+  });
+
   it("apply wins over a later restore of the same topic", () => {
     const storage = memory();
     saveWindow(storage, "a", { open: false, ...rect });
