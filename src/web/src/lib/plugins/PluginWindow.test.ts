@@ -1294,7 +1294,7 @@ describe("extra view tabs", () => {
       await settle();
       expect(tabLabels()).toEqual(["Settings", "Commands", "Help", "More"]);
       expect(target.querySelector('[role="tab"][aria-selected="true"]')?.textContent.trim()).toBe(
-        "Settings",
+        "More",
       );
     });
 

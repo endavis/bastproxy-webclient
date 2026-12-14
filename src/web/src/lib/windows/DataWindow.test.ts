@@ -1298,6 +1298,27 @@ describe("DataWindow tab reports", () => {
     expect(reportTab).toHaveBeenCalledWith("test.alpha", "two");
   });
 
+  it("reports the neighbour when the shown tab is removed", () => {
+    const three = {
+      v: 1,
+      type: "view",
+      body: [{ type: "tabs", tabs: [label("one"), label("two"), label("three")] }],
+    };
+    mountWith(three, { subscribe, unsubscribe, reportTab, forgetTab });
+    target.querySelectorAll<HTMLButtonElement>(".tabs button")[1]?.click();
+    flushSync();
+    reportTab.mockClear();
+    forgetTab.mockClear();
+    store.set({
+      status: "ready",
+      data: { v: 1, type: "view", body: [{ type: "tabs", tabs: [label("one"), label("three")] }] },
+      unavailable: null,
+    });
+    flushSync();
+    expect(forgetTab).toHaveBeenCalledWith("test.alpha", "two");
+    expect(reportTab).toHaveBeenCalledWith("test.alpha", "three");
+  });
+
   it("reports nothing for data that is not a view", () => {
     mountWith({ hp: 5 }, { subscribe, unsubscribe, reportTab, forgetTab });
     expect(reportTab).not.toHaveBeenCalled();
