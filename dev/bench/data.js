@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797262433455,
+  "lastUpdate": 1797269725652,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5369,6 +5369,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.2501598143867176e-7",
             "extra": "mean: 1.1906438298538018 usec\nrounds: 88207"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff705896ef1e461c7bfb1fc9c554415ba5e6465a",
+          "message": "fix: redraw a reopened window while auto-width windows update live (merges PR #208, addresses #204)\n\nfix: defer an auto-width window's refit write out of the effect flush\n\nSvelte 5.59.2 and 5.61.0 leave App.svelte's keyed {#each openTopics}\nunsubscribed from its $derived when an item's teardown reads a dirty\nderived while an effect writes state. WindowShell's $effect called fit(),\nwhich called onmove and so windowStore.set inside the flush; with\nauto-width windows under live topic updates, a window closed and then\nreopened (Enable twice, or loading a layout) was never drawn again.\n\nfit() now takes a defer flag. The effect path queues the onmove write\nwith queueMicrotask, skipping it if the window was destroyed or a newer\nrect replaced it. The DOM apply and the current rect stay synchronous,\nand the MutationObserver and other callers still write synchronously.\n\nAdds component tests for the deferred write, a destroy before it runs and\na stale rect, and an integration spec that closes and reopens auto-width\nwindows under a 30 ms topic load (the spec fails on main, passes here).\n\nThe owner approved the timing edits to 7 existing auto width tests\n(async plus await tick() before the onmove assertion, expected values\nunchanged) and the coordinator applied them, as recorded on #204.\n\nAddresses #204\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-14T17:34:46Z",
+          "tree_id": "0ee9cf790b117e086a337282caca8e989065a0f0",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/ff705896ef1e461c7bfb1fc9c554415ba5e6465a"
+        },
+        "date": 1797269724781,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9344059.638699211,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2192291950524097e-8",
+            "extra": "mean: 107.01986488382582 nsec\nrounds: 86148"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9278467.224901358,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0374189989536119e-8",
+            "extra": "mean: 107.77642209224179 nsec\nrounds: 93932"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7256888.173134725,
+            "unit": "iter/sec",
+            "range": "stddev: 1.282327817524064e-8",
+            "extra": "mean: 137.80011158254277 nsec\nrounds: 73309"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2529629.3788253744,
+            "unit": "iter/sec",
+            "range": "stddev: 6.159073179270453e-8",
+            "extra": "mean: 395.31482689545095 nsec\nrounds: 185943"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 498868.0957689792,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8666835715893675e-7",
+            "extra": "mean: 2.0045378898374966 usec\nrounds: 54413"
           }
         ]
       }
