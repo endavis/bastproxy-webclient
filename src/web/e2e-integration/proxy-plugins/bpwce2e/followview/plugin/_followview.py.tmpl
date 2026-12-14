@@ -1,5 +1,6 @@
 """Publish a view that follows its end; the integration test appends lines and switches tabs."""
 
+import asyncio
 from typing import Any
 
 from bastproxy.libs.webview import ViewBuilder
@@ -10,6 +11,8 @@ from bastproxy.plugins.core.events import RegisterToEvent
 START_LINES = 40
 TABS = ("main", "other")
 DYN_TABS = ("one", "two", "three", "four")
+LOAD_VIEWS = ("load1", "load2", "load3", "load4")
+LOAD_ROWS = 15
 
 
 class FollowViewPlugin(BasePlugin):
@@ -23,6 +26,8 @@ class FollowViewPlugin(BasePlugin):
         self.dyn_selected = ""
         self.dyn_nested = False
         self.dyn_opened = ""
+        self.load_tick = 0
+        self.load_task: asyncio.Task[None] | None = None
 
     @RegisterPluginHook("after_load", priority=60)
     def _phook_followview_add_view(self) -> None:
@@ -41,6 +46,14 @@ class FollowViewPlugin(BasePlugin):
             kind="view",
             title="Integration dynamic tabs",
         )
+        for index, name in enumerate(LOAD_VIEWS, start=1):
+            self.api("plugins.core.web:web.provider.add")(
+                self.plugin_id,
+                name,
+                lambda name=name: self._load_snapshot(name),
+                kind="view",
+                title=f"Integration load {index}",
+            )
 
     @AddParser(description="append lines to a tab of the follow view")
     @AddArgument("tab", help="the tab to grow", choices=list(TABS))
@@ -163,3 +176,44 @@ class FollowViewPlugin(BasePlugin):
             title="Integration dynamic tabs",
             footer=[f"Last opened: {self.dyn_opened or 'none'}"],
         )
+
+    async def _load_run(self, interval_ms: int) -> None:
+        """Change every load view each interval, as a busy plugin does."""
+        while True:
+            self.load_tick += 1
+            for name in LOAD_VIEWS:
+                self.api("plugins.core.web:web.provider.changed.raise")(self.plugin_id, name)
+            await asyncio.sleep(interval_ms / 1000)
+
+    @AddParser(description="change the four load views every <ms> milliseconds; 0 stops")
+    @AddArgument("ms", help="milliseconds between changes, or 0 to stop")
+    def _command_load(self) -> CommandResult:
+        """Start, restart or stop the task that keeps the load views changing."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        interval_ms = int(args["ms"])
+        if self.load_task is not None:
+            self.load_task.cancel()
+            self.load_task = None
+        if interval_ms > 0:
+            self.load_task = asyncio.get_event_loop().create_task(self._load_run(interval_ms))
+        return CommandResult(True, [f"Load views change every {interval_ms} ms" if interval_ms else "Load stopped"])
+
+    def _load_snapshot(self, name: str) -> dict[str, Any]:
+        """Build a load view: rows whose length changes every tick; the fourth has tabs."""
+        builder = ViewBuilder(self.api("plugins.core.colors:colorcode.to.spans"))
+        index = LOAD_VIEWS.index(name) + 1
+        title = f"Integration load {index}"
+        tick = self.load_tick
+
+        def rows(label: str) -> Any:
+            return builder.text(
+                *[
+                    f"{label} tick {tick} row {row} " + "x" * ((tick * (row + 3)) % 45)
+                    for row in range(LOAD_ROWS)
+                ]
+            )
+
+        if name == LOAD_VIEWS[-1]:
+            tabs = [builder.tab(tab, tab.title(), rows(tab)) for tab in ("one", "two", "three")]
+            return builder.view(builder.tabs(*tabs), title=title)
+        return builder.view(rows(name), title=title)

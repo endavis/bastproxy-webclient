@@ -601,10 +601,11 @@ describe("auto width", () => {
     host.remove();
   });
 
-  it("sizes the section to the measured width on mount and reports it", () => {
+  it("sizes the section to the measured width on mount and reports it", async () => {
     measure.mockReturnValue(400);
     render({ autoWidth: true });
     expect(section().style.width).toBe("400px");
+    await tick();
     expect(onmove).toHaveBeenCalledWith({ ...rect, width: 400 });
   });
 
@@ -613,15 +614,17 @@ describe("auto width", () => {
     expect(onmove).not.toHaveBeenCalled();
   });
 
-  it("clamps to the viewport and to the minimum width", () => {
+  it("clamps to the viewport and to the minimum width", async () => {
     measure.mockReturnValue(1500);
     render({ autoWidth: true });
+    await tick();
     expect(onmove).toHaveBeenLastCalledWith({ ...rect, x: 0, width: 1000 });
     void unmount(app as object);
     app = undefined;
     target.replaceChildren();
     measure.mockReturnValue(20);
     render({ autoWidth: true });
+    await tick();
     expect(onmove).toHaveBeenLastCalledWith({ ...rect, width: 160 });
   });
 
@@ -634,12 +637,13 @@ describe("auto width", () => {
     expect(onmove).toHaveBeenCalledWith({ ...rect, width: 450 });
   });
 
-  it("takes the tab bar's width when it is the widest", () => {
+  it("takes the tab bar's width when it is the widest", async () => {
     measure.mockReturnValue(300);
     measureBar.mockReturnValue(320);
     measureTabs.mockReturnValue(480);
     render({ autoWidth: true }, ["one", "two"]);
     expect(section().style.width).toBe("480px");
+    await tick();
     expect(onmove).toHaveBeenCalledWith({ ...rect, width: 480 });
   });
 
@@ -750,10 +754,11 @@ describe("auto width", () => {
     expect(calls).toEqual(["move", "off"]);
   });
 
-  it("sizes the height to the measured height on mount and reports it", () => {
+  it("sizes the height to the measured height on mount and reports it", async () => {
     measureTall.mockReturnValue(350);
     render({ autoWidth: true });
     expect(section().style.height).toBe("350px");
+    await tick();
     expect(onmove).toHaveBeenCalledWith({ ...rect, height: 350 });
   });
 
@@ -785,21 +790,24 @@ describe("auto width", () => {
     expect(onmove).toHaveBeenCalledWith({ ...rect, height: 350 });
   });
 
-  it("clamps the height to the viewport and the minimum, moving y up near the bottom", () => {
+  it("clamps the height to the viewport and the minimum, moving y up near the bottom", async () => {
     measureTall.mockReturnValue(1500);
     render({ autoWidth: true });
+    await tick();
     expect(onmove).toHaveBeenLastCalledWith({ ...rect, y: 0, height: 800 });
     void unmount(app as object);
     app = undefined;
     target.replaceChildren();
     measureTall.mockReturnValue(20);
     render({ autoWidth: true });
+    await tick();
     expect(onmove).toHaveBeenLastCalledWith({ ...rect, height: 80 });
     if (app) void unmount(app);
     app = undefined;
     target.replaceChildren();
     measureTall.mockReturnValue(750);
     render({ autoWidth: true });
+    await tick();
     expect(onmove).toHaveBeenLastCalledWith({ ...rect, y: 50, height: 750 });
   });
 
@@ -826,11 +834,12 @@ describe("auto width", () => {
     expect(measureTall).not.toHaveBeenCalled();
   });
 
-  it("sizes to the title bar when it is wider than the content", () => {
+  it("sizes to the title bar when it is wider than the content", async () => {
     measure.mockReturnValue(200);
     measureBar.mockReturnValue(420);
     render({ autoWidth: true });
     expect(section().style.width).toBe("420px");
+    await tick();
     expect(onmove).toHaveBeenCalledWith({ ...rect, width: 420 });
   });
 
@@ -846,9 +855,10 @@ describe("auto width", () => {
     expect(measureBar).toHaveBeenCalledWith(section(), title());
   });
 
-  it("clamps a wide title bar to the viewport", () => {
+  it("clamps a wide title bar to the viewport", async () => {
     measureBar.mockReturnValue(1500);
     render({ autoWidth: true });
+    await tick();
     expect(onmove).toHaveBeenLastCalledWith({ ...rect, x: 0, width: 1000 });
   });
 
@@ -892,6 +902,82 @@ describe("auto width", () => {
     target.replaceChildren();
     render({ autoWidth: false });
     expect(measureBar).not.toHaveBeenCalled();
+  });
+});
+
+describe("auto width, effect-driven refit", () => {
+  // The effect path defers its write to the window store by a microtask (#204): a state write inside
+  // an effect flush trips a Svelte bug that leaves reopened windows undrawn under live updates.
+  const measure = vi.mocked(measureWidth);
+  const measureTall = vi.mocked(measureHeight);
+  const measureBar = vi.mocked(measureTitleWidth);
+  const measureTabs = vi.mocked(measureTabsWidth);
+
+  function rename(next: string): void {
+    (app as unknown as { rename: (next: string) => void }).rename(next);
+  }
+
+  async function mountRenamable(): Promise<void> {
+    measure.mockReset();
+    measure.mockReturnValue(rect.width);
+    measureTall.mockReset();
+    measureTall.mockReturnValue(rect.height);
+    measureBar.mockReset();
+    measureBar.mockReturnValue(0);
+    measureTabs.mockReset();
+    measureTabs.mockReturnValue(0);
+    app = mount(RenamableShell, {
+      target,
+      props: {
+        title: "Short",
+        name: "test.topic",
+        rect,
+        names: [],
+        autoWidth: true,
+        onmove,
+        onclose,
+      },
+    });
+    flushSync();
+    await tick();
+    onmove.mockReset();
+  }
+
+  it("does not call onmove synchronously, and calls it after a microtask with the rect", async () => {
+    await mountRenamable();
+    measureBar.mockReturnValue(480);
+    rename("A much longer title");
+    flushSync();
+    expect(onmove).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(onmove).toHaveBeenCalledTimes(1);
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 480 });
+  });
+
+  it("does not call onmove when the window is closed before the microtask runs", async () => {
+    await mountRenamable();
+    measureBar.mockReturnValue(480);
+    rename("A much longer title");
+    flushSync();
+    void unmount(app as object);
+    app = undefined;
+    await Promise.resolve();
+    await tick();
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it("skips a rect a newer fit replaced before the microtask ran", async () => {
+    await mountRenamable();
+    measureBar.mockReturnValue(480);
+    rename("A much longer title");
+    flushSync();
+    measureBar.mockReturnValue(520);
+    rename("An even longer title than the last");
+    flushSync();
+    expect(onmove).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(onmove).toHaveBeenCalledTimes(1);
+    expect(onmove).toHaveBeenCalledWith({ ...rect, width: 520 });
   });
 });
 

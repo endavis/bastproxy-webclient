@@ -1268,6 +1268,12 @@ empty|short|long`, keeps its header band the same height and clips long text;
   `bpwce2e/followview`; `#bp.bpwce2e.followview.hide`, `show`, `select`, `mode`, `dynreset`) shows the
   neighbouring tab when the shown tab is removed, in the window's tab bar, in a strip inside the view
   and in a popped-out window, and the proxy receives the report;
+- `auto-width-live-reopen.spec.ts`: the fixture's four "Integration load 1" to "4" windows
+  (`bpwce2e/followview`, fifteen rows whose length changes on every tick, the fourth with tabs;
+  `#bp.bpwce2e.followview.load <ms>` changes them every `<ms>` milliseconds, `0` stops) are put on Auto
+  size under a 30 ms load, then two are closed and opened again, and a saved layout is loaded; every
+  window is drawn with content each time and the page logs no error (#204, a Svelte bug that left a
+  reopened auto-size window undrawn when an effect wrote the window store);
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the
