@@ -8,6 +8,7 @@ without it. CI installs it in the coverage job, so they run there.
 
 from __future__ import annotations
 
+import datetime
 import os
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ import sys
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pytest
 from doit.action import CmdAction
@@ -515,6 +516,11 @@ class TestCheckBuildOutput:
 
 
 class TestBuildVersion:
+    @pytest.fixture(autouse=True)
+    def _no_checkout_version(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Keep these tests on the installed-metadata path; ``TestCheckoutVersion`` covers git."""
+        monkeypatch.setattr(web, "_checkout_version", lambda: None)
+
     def test_build_env_carries_the_project_version(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(web, "_node_env", lambda: {PATH_KEY: "node"})
         monkeypatch.setattr(web, "_project_version", lambda: "1.2.3")
@@ -599,6 +605,103 @@ def _wheel(path: Path, members: list[str]) -> Path:
         for name in members:
             zf.writestr(name, "x")
     return path
+
+
+_SHA = "0123456789abcdef0123456789abcdef01234567"
+_TODAY = datetime.date(2026, 12, 14)
+
+
+def _fake_git(outputs: dict[str, str | None]) -> Callable[..., str | None]:
+    """Return a ``_run_git`` stand-in answering by git subcommand; a missing key is a failure."""
+
+    def run(_directory: Path, *args: str) -> str | None:
+        return outputs.get(args[0])
+
+    return run
+
+
+class TestCheckoutVersion:
+    """The version worked out from git, in the form hatch-vcs writes."""
+
+    _TRACKED: ClassVar[dict[str, str | None]] = {
+        "ls-files": "pyproject.toml",
+        "rev-parse": _SHA,
+        "status": "",
+    }
+
+    def _version(self, monkeypatch: pytest.MonkeyPatch, **outputs: str | None) -> str | None:
+        monkeypatch.setattr(web, "_run_git", _fake_git({**self._TRACKED, **outputs}))
+        return web._checkout_version(Path("."), _TODAY)
+
+    def test_on_a_tag_is_the_tag(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert self._version(monkeypatch, describe=f"v1.2.3-0-g{_SHA}") == "1.2.3"
+
+    def test_past_a_tag_is_the_next_dev_version(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        version = self._version(monkeypatch, describe=f"v1.2.3-7-g{_SHA}")
+        assert version == "1.2.4.dev7+g012345678"
+
+    def test_dirty_tree_adds_the_date(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        version = self._version(monkeypatch, describe=f"v1.2.3-7-g{_SHA}", status=" M file")
+        assert version == "1.2.4.dev7+g012345678.d20261214"
+
+    def test_dirty_on_a_tag_is_still_a_dev_version(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        version = self._version(monkeypatch, describe=f"v1.2.3-0-g{_SHA}", status=" M file")
+        assert version == "1.2.4.dev0+g012345678.d20261214"
+
+    def test_no_tag_counts_commits_from_zero(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        version = self._version(monkeypatch, describe=None, **{"rev-list": "42"})
+        assert version == "0.0.1.dev42+g012345678"
+
+    def test_not_a_checkout_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert self._version(monkeypatch, **{"ls-files": None}) is None
+
+    def test_a_failing_git_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert self._version(monkeypatch, describe=f"v1.2.3-7-g{_SHA}", status=None) is None
+        assert self._version(monkeypatch, **{"rev-parse": None}) is None
+
+    def test_an_unusual_tag_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert self._version(monkeypatch, describe=f"nightly1-3-g{_SHA}") is None
+
+    def test_missing_git_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(web.shutil, "which", lambda _name: None)
+        assert web._run_git(Path("."), "status") is None
+
+    def test_a_timeout_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def slow(*_args: object, **_kwargs: object) -> NoReturn:
+            raise subprocess.TimeoutExpired("git", 5)
+
+        monkeypatch.setattr(web.shutil, "which", lambda _name: "git")
+        monkeypatch.setattr(web.subprocess, "run", slow)
+        assert web._run_git(Path("."), "status") is None
+
+    def test_build_env_prefers_git_over_the_installed_metadata(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(web, "_node_env", lambda: {PATH_KEY: "node"})
+        monkeypatch.setattr(web, "_checkout_version", lambda: "9.9.9.dev1+gabc")
+        monkeypatch.setattr(web, "_project_version", lambda: "0.0.1.dev71+gstale")
+        assert web._build_env()["BASTPROXY_WEBCLIENT_VERSION"] == "9.9.9.dev1+gabc"
+
+    def test_build_env_falls_back_to_the_installed_metadata(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(web, "_node_env", lambda: {PATH_KEY: "node"})
+        monkeypatch.setattr(web, "_checkout_version", lambda: None)
+        monkeypatch.setattr(web, "_project_version", lambda: "1.2.3")
+        assert web._build_env()["BASTPROXY_WEBCLIENT_VERSION"] == "1.2.3"
+
+    def test_check_uses_the_same_git_version(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assets = tmp_path / "src" / "web" / "dist" / "assets"
+        assets.mkdir(parents=True)
+        (assets / "app.js").write_text('"9.9.9.dev1+gabc"', encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(web, "_node_env", lambda: {PATH_KEY: "node"})
+        monkeypatch.setattr(web, "_checkout_version", lambda: "9.9.9.dev1+gabc")
+        monkeypatch.setattr(web, "_project_version", lambda: "0.0.1.dev71+gstale")
+        web._check_build_version()
+        assert "carries the client version" in capsys.readouterr().out
 
 
 class TestUnexpectedAppMembers:
