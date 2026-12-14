@@ -405,3 +405,62 @@ test("a popped-out window reports the tab it shows on its own socket", async ({ 
   await expect.poll(tabs).toEqual(["test.alpha:overview", "test.alpha:actions"]);
   expect(harness.problems).toEqual([]);
 });
+
+const multiView = (count: number): Record<string, unknown> => ({
+  v: 1,
+  type: "view",
+  title: TITLE,
+  body: [
+    {
+      type: "text",
+      lines: [{ spans: [{ text: `Count: ${count}`, fg: null, bg: null, bold: false }] }],
+    },
+  ],
+  menu: [
+    {
+      label: "Pick channels",
+      command: "demo.channels",
+      args: ["m"],
+      prompt: [
+        {
+          name: "channels",
+          label: "Channels",
+          choices: [
+            { value: "chat", label: "Chat" },
+            { value: "tell", label: "Tell" },
+            { value: "gossip", label: "Gossip" },
+          ],
+          default: ["chat", "tell"],
+          multiple: true,
+        },
+      ],
+    },
+  ],
+});
+
+test("a popped-out window's checkbox list opens in its own tab and sends the ticked values there", async ({
+  page,
+}) => {
+  const harness = await start(page, multiView);
+  const popup = await popOut(page);
+  const popupSocket = harness.sockets[1];
+  const mainSocket = harness.sockets[0];
+  if (popupSocket === undefined || mainSocket === undefined) throw new Error("no sockets");
+  const calls = (): Record<string, unknown>[] =>
+    popupSocket.received.filter((message) => message["type"] === "call");
+
+  await region(popup)
+    .getByRole("button", { name: `M: Menu for ${TITLE}` })
+    .click();
+  await popup.getByRole("menuitem", { name: "Pick channels", exact: true }).click();
+  const dialog = popup.getByRole("dialog", { name: "Pick channels" });
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(2);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "Tell" }).uncheck();
+  await dialog.getByRole("checkbox", { name: "Gossip" }).check();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => calls().length).toBe(1);
+  expect(calls()[0]).toMatchObject({ command: "demo.channels", args: ["m", "chat", "gossip"] });
+  expect(mainSocket.received.filter((message) => message["type"] === "call")).toHaveLength(0);
+  expect(harness.problems).toEqual([]);
+});

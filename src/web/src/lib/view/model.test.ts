@@ -9,6 +9,7 @@ import {
   MAX_MENU_ITEMS,
   MAX_PROMPT_CHOICES,
   MAX_PROMPT_FIELDS,
+  MAX_PROMPT_MULTI_CHOICES,
   MAX_PROMPT_NAME,
   MAX_PROMPT_TEXT,
   MAX_TOOLTIP_TEXT,
@@ -1422,5 +1423,154 @@ describe("parsePrompt default_from", () => {
 
   it("drops a link whose default_from is malformed", () => {
     expect(parseLink({ command: "a", prompt: [dependent()] })).toBeUndefined();
+  });
+});
+
+describe("parsePrompt multiple", () => {
+  const choice = (value: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    value,
+    label: value.toUpperCase(),
+    ...extra,
+  });
+  const multi = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    name: "ch",
+    label: "Channels",
+    choices: [choice("a"), choice("b"), choice("c")],
+    multiple: true,
+    default: ["a", "c"],
+    ...extra,
+  });
+  const source = (fills: Record<string, unknown>[] = []): Record<string, unknown> => ({
+    name: "tab",
+    label: "Tab",
+    choices: [choice("all", fills[0]), choice("none", fills[1])],
+  });
+  const dependent = (extra: Record<string, unknown> = {}): Record<string, unknown> => {
+    const field = multi({ default_from: "tab" });
+    delete field["default"];
+    return { ...field, ...extra };
+  };
+  const many = (count: number): Record<string, unknown>[] =>
+    Array.from({ length: count }, (_, index) => choice(`v${String(index)}`));
+
+  it("exports the multi choice limit", () => {
+    expect(MAX_PROMPT_MULTI_CHOICES).toBe(256);
+  });
+
+  it("keeps a multiple field with its list default as ticks", () => {
+    const result = parsePrompt([multi()]);
+    expect(result?.[0]).toMatchObject({ multiple: true, defaultTicks: ["a", "c"] });
+    expect(result?.[0]).not.toHaveProperty("default");
+  });
+
+  it("takes an empty list default", () => {
+    expect(parsePrompt([multi({ default: [] })])?.[0]?.defaultTicks).toEqual([]);
+  });
+
+  it("refuses a multiple field without a default or default_from", () => {
+    expect(parsePrompt([multi({ default: undefined })])).toBeNull();
+  });
+
+  it("refuses a text default, an unknown entry and a duplicate entry", () => {
+    expect(parsePrompt([multi({ default: "a" })])).toBeNull();
+    expect(parsePrompt([multi({ default: ["z"] })])).toBeNull();
+    expect(parsePrompt([multi({ default: ["a", "a"] })])).toBeNull();
+    expect(parsePrompt([multi({ default: ["a\nb"] })])).toBeNull();
+  });
+
+  it("refuses default and default_from together, and default_selected_tab", () => {
+    expect(parsePrompt([source(), multi({ default_from: "tab" })])).toBeNull();
+    expect(parsePrompt([multi({ default_selected_tab: true })])).toBeNull();
+  });
+
+  it("refuses multiple without choices, or not a boolean", () => {
+    expect(parsePrompt([{ name: "x", label: "X", multiple: true, default: [] }])).toBeNull();
+    expect(parsePrompt([{ name: "x", label: "X", multiple: false }])).toBeNull();
+    expect(parsePrompt([multi({ multiple: "yes" })])).toBeNull();
+  });
+
+  it("allows a multiple field only last", () => {
+    const text = { name: "t", label: "T", required: false };
+    expect(parsePrompt([text, multi({ required: false })])).not.toBeNull();
+    expect(parsePrompt([multi({ required: false }), text])).toBeNull();
+  });
+
+  it("allows 256 choices on a multiple field but only 64 on a dropdown", () => {
+    expect(parsePrompt([multi({ choices: many(256), default: [] })])).not.toBeNull();
+    expect(parsePrompt([multi({ choices: many(257), default: [] })])).toBeNull();
+    expect(parsePrompt([{ name: "d", label: "D", choices: many(64) }])).not.toBeNull();
+    expect(parsePrompt([{ name: "d", label: "D", choices: many(65) }])).toBeNull();
+  });
+
+  it("treats multiple false as a plain dropdown", () => {
+    const result = parsePrompt([
+      { name: "d", label: "D", choices: many(2), multiple: false, default: "v1" },
+    ]);
+    expect(result?.[0]).toMatchObject({ default: "v1" });
+    expect(result?.[0]).not.toHaveProperty("multiple");
+    expect(parsePrompt([{ name: "d", label: "D", choices: many(65), multiple: false }])).toBeNull();
+    expect(
+      parsePrompt([{ name: "d", label: "D", choices: many(2), multiple: false, default: ["v0"] }]),
+    ).toBeNull();
+    expect(
+      parsePrompt([
+        source(),
+        { name: "d", label: "D", choices: many(2), multiple: false, default_from: "tab" },
+      ]),
+    ).toBeNull();
+  });
+
+  it("refuses a list default on a field that is not multiple", () => {
+    expect(parsePrompt([{ name: "d", label: "D", choices: many(2), default: ["v0"] }])).toBeNull();
+  });
+
+  it("keeps list fills as ticks on the source of a multiple field", () => {
+    const result = parsePrompt([source([{ fill: ["a", "b"] }, { fill: [] }]), dependent()]);
+    expect(result?.[0]?.choices).toEqual([
+      { value: "all", label: "ALL", fillTicks: ["a", "b"] },
+      { value: "none", label: "NONE", fillTicks: [] },
+    ]);
+    expect(result?.[1]).toMatchObject({ multiple: true, defaultFrom: "tab" });
+  });
+
+  it("refuses a list fill with no multiple target, a text target or an unknown entry", () => {
+    expect(parsePrompt([source([{ fill: ["a"] }])])).toBeNull();
+    expect(
+      parsePrompt([
+        source([{ fill: ["a"] }]),
+        { name: "t", label: "T", default_from: "tab", required: false },
+        dependent({ name: "m2" }),
+      ]),
+    ).toBeNull();
+    expect(parsePrompt([source([{ fill: ["z"] }]), dependent()])).toBeNull();
+    expect(parsePrompt([source([{ fill: ["a", "a"] }]), dependent()])).toBeNull();
+  });
+
+  it("refuses a text fill when a multiple field starts from the source", () => {
+    expect(parsePrompt([source([{ fill: "text" }]), dependent()])).toBeNull();
+  });
+
+  it("allows a source with no fills for a multiple field, and a missing source name", () => {
+    expect(parsePrompt([source(), dependent()])).not.toBeNull();
+    expect(parsePrompt([dependent()])).toBeNull();
+  });
+
+  it("drops the link of a menu item whose multiple field is bad", () => {
+    const result = parsed(
+      view([], { menu: [{ label: "Pick", command: "p", prompt: [multi({ default: ["z"] })] }] }),
+    );
+    expect(result.menu).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("parses the multiple items of the vendored prompt example without warnings", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const result = parsed(JSON.parse(readFileSync(join(dir, "prompt.json"), "utf8")));
+    const pick = result.menu?.find((item) => item.label === "Pick channels");
+    expect(pick?.prompt?.[0]).toMatchObject({ multiple: true, defaultTicks: ["one", "three"] });
+    const edit = result.menu?.find((item) => item.label === "Edit captures");
+    expect(edit?.prompt?.[0]?.choices?.[0]?.fillTicks).toEqual(["one", "two", "three"]);
+    expect(edit?.prompt?.[1]).toMatchObject({ multiple: true, defaultFrom: "tab" });
+    expect(warn).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,12 @@
-"""Publish a view whose window menu holds two items and a prompt item; the integration tests click them."""
+"""Publish a view whose window menu holds prompt items and an echo command; the integration tests click them."""
 
 from typing import Any
 
 from bastproxy.libs.webview import ViewBuilder
 from bastproxy.plugins._baseplugin import BasePlugin, RegisterPluginHook
+from bastproxy.plugins.core.commands import AddArgument, AddParser, CommandResult
+
+CHANNELS = ("chat", "tell", "gossip", "newbie", "ooc")
 
 
 class MenuViewPlugin(BasePlugin):
@@ -19,6 +22,13 @@ class MenuViewPlugin(BasePlugin):
             kind="view",
             title="Integration menu",
         )
+
+    @AddParser(description="report the values a multi-select prompt sent")
+    @AddArgument("values", help="the values to report", nargs="*")
+    def _command_echo(self) -> CommandResult:
+        """Return the values it received, so a test sees what the dialog sent."""
+        values = self.api("plugins.core.commands:command.current.args.get")()["values"]
+        return CommandResult(True, [f"Received {len(values)}: {', '.join(values)}"])
 
     def _menu_view_snapshot(self) -> dict[str, Any]:
         """Build the view each time it is asked for, with the cookbook's greet command."""
@@ -42,6 +52,44 @@ class MenuViewPlugin(BasePlugin):
                         ],
                     ),
                     builder.prompt_field("label", "New label", required=False, default_from="tab"),
+                ],
+            ),
+            builder.menu_item(
+                "Pick channels",
+                "bpwce2e.menuview.echo",
+                ["picked"],
+                prompt=[
+                    builder.prompt_field(
+                        "channels",
+                        "Channels",
+                        required=False,
+                        choices=[(name, name.title()) for name in CHANNELS],
+                        default=["chat", "tell"],
+                        multiple=True,
+                    ),
+                ],
+            ),
+            builder.menu_item(
+                "Edit captures",
+                "bpwce2e.menuview.echo",
+                ["captures"],
+                prompt=[
+                    builder.prompt_field(
+                        "tab",
+                        "Tab",
+                        choices=[
+                            ("all", "All tabs", list(CHANNELS)),
+                            ("none", "No tabs", []),
+                            ("chat", "Chat tab", ["chat"]),
+                        ],
+                    ),
+                    builder.prompt_field(
+                        "channels",
+                        "Channels",
+                        choices=[(name, name.title()) for name in CHANNELS],
+                        default_from="tab",
+                        multiple=True,
+                    ),
                 ],
             ),
         ]
