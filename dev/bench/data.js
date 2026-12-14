@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797252347261,
+  "lastUpdate": 1797259946276,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5251,6 +5251,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.1250862735752555e-7",
             "extra": "mean: 1.280548121328628 usec\nrounds: 87828"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ce2751b584e032c9bcc17d551e150449194f4a0d",
+          "message": "fix: keep an auto-width window refitting after its tab bar goes away (merges PR #206, addresses #205)\n\nfix: stop an auto-width window throwing on refit once its tab bar is gone\n\nSvelte 5 sets a bind:this ref to null, not undefined, when its element\nunmounts. WindowShell guarded its element refs with === undefined, so with\nauto width on and the tab bar unmounted, fit() passed null to\nmeasureTabsWidth and the tab-bar effect passed null to\nMutationObserver.observe, throwing on every refit.\n\nThe refs are now typed HTMLElement | null | undefined and every guard uses\n== null. Adds a component test and an integration spec that removes the tab\nbar of an auto-width window and asserts no page error.\n\nAddresses #205\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-14T14:51:46Z",
+          "tree_id": "1f1ac25ebcf4ab8d96cc33f43192a2bba087f27f",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/ce2751b584e032c9bcc17d551e150449194f4a0d"
+        },
+        "date": 1797259945236,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 15366593.482800948,
+            "unit": "iter/sec",
+            "range": "stddev: 8.231186847125912e-9",
+            "extra": "mean: 65.07623183493789 nsec\nrounds: 156275"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 15094691.740944775,
+            "unit": "iter/sec",
+            "range": "stddev: 8.253118355051306e-9",
+            "extra": "mean: 66.24845456681119 nsec\nrounds: 157011"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11606543.710758694,
+            "unit": "iter/sec",
+            "range": "stddev: 2.3921347341212728e-8",
+            "extra": "mean: 86.15829353858801 nsec\nrounds: 119446"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4269296.63294296,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8043513546167896e-8",
+            "extra": "mean: 234.23062063285795 nsec\nrounds: 44938"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 779978.6869896491,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0839404751378558e-7",
+            "extra": "mean: 1.2820863142549825 usec\nrounds: 82933"
           }
         ]
       }
