@@ -135,10 +135,10 @@
   } = $props();
 
   let current: Rect = $derived(clampRect(rect, viewport()));
-  let element: HTMLElement | undefined = $state();
-  let body: HTMLElement | undefined = $state();
-  let bar: HTMLElement | undefined = $state();
-  let tabBar: HTMLElement | undefined = $state();
+  let element: HTMLElement | null | undefined = $state();
+  let body: HTMLElement | null | undefined = $state();
+  let bar: HTMLElement | null | undefined = $state();
+  let tabBar: HTMLElement | null | undefined = $state();
   let drag: { mode: "move" | "resize"; px: number; py: number; start: Rect } | null = null;
 
   // The saved tab follows the prop, and a click sets it at once, before the owner passes it back.
@@ -223,11 +223,11 @@
 
   $effect(() => {
     const update = (): void => {
-      const next = drawnParts(body, tabbed);
+      const next = drawnParts(body ?? undefined, tabbed);
       if (!sameParts(next, drawn)) drawn = next;
     };
     update();
-    if (body === undefined) return;
+    if (body == null) return;
     const observer = new MutationObserver(update);
     observer.observe(body, { childList: true, subtree: true });
     return () => {
@@ -238,21 +238,13 @@
   // Size the width and height to the body's content. Measuring touches the DOM, so what it reads that is
   // not a dependency of the effect (the current rect) is read untracked.
   function fit(): void {
-    if (
-      filled ||
-      !autoWidth ||
-      shaded ||
-      element === undefined ||
-      body === undefined ||
-      bar === undefined
-    )
-      return;
+    if (filled || !autoWidth || shaded || element == null || body == null || bar == null) return;
     // The title bar and the tab bar set floors: a window narrower than the title bar cuts the title
     // and wraps the buttons, and one narrower than the tab bar scrolls it sideways.
     const needed = Math.max(
       measureWidth(element, body),
       measureTitleWidth(element, bar),
-      tabBar === undefined ? 0 : measureTabsWidth(element, tabBar),
+      tabBar == null ? 0 : measureTabsWidth(element, tabBar),
     );
     const wide = fitWidth(current, needed, viewport());
     // The height depends on the width (rows wrap), so apply the width before measuring it.
@@ -288,7 +280,7 @@
   });
 
   $effect(() => {
-    if (!autoWidth || body === undefined) return;
+    if (!autoWidth || body == null) return;
     const observer = new MutationObserver(() => {
       fit();
     });
@@ -309,7 +301,7 @@
   // A tab label can grow after the tabs are declared (a count, an unread number), and the tab bar
   // is outside the body, so it is watched on its own.
   $effect(() => {
-    if (!autoWidth || tabBar === undefined) return;
+    if (!autoWidth || tabBar == null) return;
     const observer = new MutationObserver(() => {
       fit();
     });
@@ -461,13 +453,13 @@
   }
 
   // The colour picker is one hidden input per window; the part it is picking for is kept here.
-  let picker: HTMLInputElement | undefined = $state();
+  let picker: HTMLInputElement | null | undefined = $state();
   let picking: ColorPart | null = null;
 
   // Runs from the click on a menu item and opens the picker at once: a browser refuses a picker
   // that is not opened in the click's own turn.
   function chooseColor(part: ColorPart): void {
-    if (picker === undefined) return;
+    if (picker == null) return;
     picking = part;
     picker.value = eff.colors?.[part] ?? defaultColor(part);
     try {
@@ -478,7 +470,7 @@
   }
 
   function onpicked(): void {
-    if (picker === undefined || picking === null) return;
+    if (picker == null || picking === null) return;
     void changeColors({ [picking]: picker.value });
   }
 
