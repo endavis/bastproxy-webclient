@@ -199,7 +199,13 @@ logged.
 
 Closes with 1008 (the client fell behind) or 1009 (a message too large) set a message for the user
 and reconnect. A call rejects with a `CallError` whose `reason` is the proxy's reason or error code,
-`timeout` after 30 s, or `disconnected` when the socket is not open or closes first. A topic the
+`timeout` after 30 s, or `disconnected` when the socket is not open or closes first. Nothing is
+queued while the socket is not open (#182): a call or request refused before it is sent rejects with
+`NOT_SENT_TEXT` ("Not sent: the connection is not open."), and one that closes in flight keeps its
+own message. `sendInput` returns false then; `InputLine` keeps the text and shows `NOT_SENT_TEXT`
+under the input until the next edit, and every other path (links, menu items, prompts, the Plugin
+window's Run, Reload and Unload) shows it in the "Link result" region (`notSentLines()` in
+`view/links.ts`). A topic the
 proxy removes is not subscribed again; an unknown topic gets an error state; a failed snapshot keeps
 the subscription. Output keeps the newest 5000 lines.
 
@@ -1046,7 +1052,9 @@ unloaded leaves its window open saying it is not loaded.
 below, so no level is skipped), `version <n>` and the purpose. **Reload** (when `can_reload`) and
 **Unload** (when `can_unload`) send `#bp.core.pluginm.reload|unload <id>` through `send`, the input
 bar's path, and tell the result panels a command was sent. Unload asks Yes or No first; Reload does
-not. Both are disabled in a view-only session.
+not. Both are disabled in a view-only session. When `send` returns false (the socket is not open), the
+Run, Reload and Unload buttons publish `notSentLines()` through `showLinkResult` instead of failing
+silently.
 
 **Settings.** Each setting is one compact row (`SettingRow`). A `bool` is a checkbox that sends
 `"true"` or `"false"` when toggled; an `int` or `float` is a number input; any other scalar is a text

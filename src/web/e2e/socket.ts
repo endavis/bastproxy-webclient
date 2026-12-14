@@ -349,6 +349,10 @@ export interface PluginProxy {
   unload: () => void;
   /** Load it again. */
   load: () => void;
+  /** Close the socket and keep every later one from saying hello until `restore`. */
+  drop: () => void;
+  /** Let the page's socket say hello again. */
+  restore: () => void;
 }
 
 const PLUGINS_TOPIC = "web.plugins.state";
@@ -381,7 +385,14 @@ export async function pluginProxy(
   const values: Record<string, unknown> = { port: 80, enabled: true };
   const defaults: Record<string, unknown> = { port: 8080, enabled: true };
   let loaded = true;
-  let current: { send: (frame: string) => void } | null = null;
+  let current: {
+    send: (frame: string) => void;
+    close: (options?: { code?: number }) => void;
+  } | null = null;
+  let dropped = false;
+  let held: { send: (frame: string) => void } | null = null;
+  const sayHello = (target: { send: (frame: string) => void }): void =>
+    target.send(hello("9.9", [PLUGINS_TOPIC], undefined, options.viewOnly === true));
 
   const snapshotData = (): Record<string, unknown> => ({
     plugins: [
@@ -552,7 +563,8 @@ export async function pluginProxy(
       );
       push();
     });
-    ws.send(hello("9.9", [PLUGINS_TOPIC], undefined, options.viewOnly === true));
+    if (dropped) held = ws;
+    else sayHello(ws);
   });
   return {
     requests,
@@ -566,6 +578,15 @@ export async function pluginProxy(
     load: () => {
       loaded = true;
       push();
+    },
+    drop: () => {
+      dropped = true;
+      current?.close({ code: 1001 });
+    },
+    restore: () => {
+      dropped = false;
+      if (held !== null) sayHello(held);
+      held = null;
     },
   };
 }

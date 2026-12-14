@@ -1,7 +1,7 @@
 // Runs a link's command as a socket call: a view link, a window menu item and an output link
 // all go through here, so the proxy's refusal (a view-only session) shows the same way.
 
-import { CallError } from "../protocol/connection";
+import { CallError, NOT_SENT_TEXT } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
 import type { ViewLink } from "./model";
 
@@ -11,6 +11,11 @@ type Lines = Reply["lines"];
 
 function say(message: string): Lines {
   return [[{ text: message, fg: null, bg: null, bold: false }]];
+}
+
+/** The lines that say a command or link was refused because the connection is not open. */
+export function notSentLines(): Lines {
+  return say(NOT_SENT_TEXT);
 }
 
 /** Runs the link and returns the lines to show as its result; it never throws. */

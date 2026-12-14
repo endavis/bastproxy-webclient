@@ -23,6 +23,8 @@
   } from "./plugins";
   import CommandRow from "./CommandRow.svelte";
   import HelpText from "./HelpText.svelte";
+  import { notSentLines } from "../view/links";
+  import { showLinkResult } from "../view/linkResult";
   import PluginHeader from "./PluginHeader.svelte";
   import PluginViewTab from "./PluginViewTab.svelte";
   import { roleColours } from "./roles";
@@ -200,6 +202,7 @@
   /** Send the line as if typed and entered: its output shows in the main output. */
   async function sendLine(line: string): Promise<void> {
     if (source.send?.(line) === true) noteInputSent();
+    else showLinkResult(notSentLines());
     await tick();
     focusInput();
   }

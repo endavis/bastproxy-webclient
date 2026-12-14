@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CallError } from "../protocol/connection";
+import { CallError, NOT_SENT_TEXT } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
-import { callLink, linkTitle, withTooltip } from "./links";
+import { callLink, linkTitle, notSentLines, withTooltip } from "./links";
 
 const plain = (text: string): Reply["lines"] => [[{ text, fg: null, bg: null, bold: false }]];
 
@@ -23,6 +23,12 @@ describe("callLink", () => {
     const reply: Reply = { lines: plain("refused"), data: null };
     const call = vi.fn().mockRejectedValue(new CallError("failed", "x", reply));
     expect(await callLink(call, { command: "demo.go" })).toEqual(plain("refused"));
+  });
+
+  it("returns the not-sent lines when the connection is not open", async () => {
+    const call = vi.fn().mockRejectedValue(new CallError("disconnected", NOT_SENT_TEXT));
+    expect(await callLink(call, { command: "demo.go" })).toEqual(notSentLines());
+    expect(notSentLines()).toEqual(plain(NOT_SENT_TEXT));
   });
 
   it("returns the message of a failure without a reply", async () => {
