@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797249710536,
+  "lastUpdate": 1797252347261,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5192,6 +5192,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 5.01093535609035e-7",
             "extra": "mean: 1.2548073419930657 usec\nrounds: 86230"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "83b2f70b3995bac9b2d6b3c26b81e6377d33ca0b",
+          "message": "fix: say so when a plugin window command is not sent while disconnected (merges PR #201, addresses #182)\n\nRun, Reload and Unload in a plugin window ignored a refused send, so a\nclick while the client was reconnecting did nothing and said nothing.\nThey now show \"Not sent: the connection is not open.\" in the link\nresult region, like links, prompts and menu items already do. The\npre-send refusals of calls and requests share that text, and the input\nline clears its notice when the text is edited. Nothing is queued: a\ntyped command stays in the input line for resending.\n\nThe input line already refused visibly in the mocked case and against a\nreal proxy with a held reconnect (see the new integration test); the\nhalf-open socket case is not covered.\n\nAddresses #182\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-14T12:44:00Z",
+          "tree_id": "3ceb73068702f100eb935ad65889c3d87ae7515c",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/83b2f70b3995bac9b2d6b3c26b81e6377d33ca0b"
+        },
+        "date": 1797252346857,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12428641.033477085,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0265500813772174e-8",
+            "extra": "mean: 80.45931951099534 nsec\nrounds: 122941"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13845431.449595029,
+            "unit": "iter/sec",
+            "range": "stddev: 8.01910082484575e-9",
+            "extra": "mean: 72.22599047494828 nsec\nrounds: 143411"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 10298390.892459944,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0757468020999391e-8",
+            "extra": "mean: 97.10254839250261 nsec\nrounds: 105698"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3581640.4173323917,
+            "unit": "iter/sec",
+            "range": "stddev: 4.37061863913107e-8",
+            "extra": "mean: 279.20167394827445 nsec\nrounds: 191792"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 780915.5964888328,
+            "unit": "iter/sec",
+            "range": "stddev: 2.1250862735752555e-7",
+            "extra": "mean: 1.280548121328628 usec\nrounds: 87828"
           }
         ]
       }
