@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797259946276,
+  "lastUpdate": 1797262433455,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5310,6 +5310,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.0839404751378558e-7",
             "extra": "mean: 1.2820863142549825 usec\nrounds: 82933"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "42d56ffdb6cdfe078f72dd4b9d4eeb17a3250049",
+          "message": "fix: close a window missing from a loaded layout the same way as a listed-closed one (merges PR #207, addresses #204)\n\nfix: close a window the loaded layout lacks as a listed-closed one is\n\nLoading a layout with no entry for an open window closed it with\n{ ...state, open: false }, which kept in-memory fields a stored closed\nwindow drops (poppedOut). The page then differed from what a refresh\nloads, and a stale poppedOut kept the reopened window hidden.\n\napply now rebuilds the closed state from its record, as a topic listed\nas closed gets. The original report was not reproduced live, so this\nmay not be its whole cause; retest #204 after merging.\n\nAddresses #204\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-14T15:33:15Z",
+          "tree_id": "5ad6207e7b95a03c11d288cfa3b9c2fa82654fa2",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/42d56ffdb6cdfe078f72dd4b9d4eeb17a3250049"
+        },
+        "date": 1797262432449,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 15612344.015101772,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0244345170203707e-8",
+            "extra": "mean: 64.05188093682173 nsec\nrounds: 158756"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 15843094.942055311,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3445035778093488e-8",
+            "extra": "mean: 63.118980455359875 nsec\nrounds: 162602"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11544327.551269175,
+            "unit": "iter/sec",
+            "range": "stddev: 2.834655443308757e-8",
+            "extra": "mean: 86.62262878101208 nsec\nrounds: 121330"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4360055.903801206,
+            "unit": "iter/sec",
+            "range": "stddev: 1.810084623287883e-8",
+            "extra": "mean: 229.35485738340535 nsec\nrounds: 45121"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 839881.7303095496,
+            "unit": "iter/sec",
+            "range": "stddev: 2.2501598143867176e-7",
+            "extra": "mean: 1.1906438298538018 usec\nrounds: 88207"
           }
         ]
       }
