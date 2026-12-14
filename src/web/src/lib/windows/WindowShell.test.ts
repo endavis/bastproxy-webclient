@@ -5,6 +5,7 @@ import InputLine from "../terminal/InputLine.svelte";
 import { measureHeight, measureTabsWidth, measureTitleWidth, measureWidth } from "./autosize";
 import BadgeShell from "./testing/BadgeShell.svelte";
 import RenamableShell from "./testing/RenamableShell.svelte";
+import ShrinkingShell from "./testing/ShrinkingShell.svelte";
 import TabbedShell from "./testing/TabbedShell.svelte";
 
 vi.mock("./autosize", () => ({
@@ -644,6 +645,41 @@ describe("auto width", () => {
 
   it("does not measure a tab bar a window without tabs does not have", () => {
     render({ autoWidth: true }, ["one"]);
+    expect(measureTabs).not.toHaveBeenCalled();
+  });
+
+  it("refits without error after the tab bar unmounts", async () => {
+    const shell = mount(ShrinkingShell, {
+      target,
+      props: {
+        title: "Test",
+        name: "test.topic",
+        rect,
+        names: ["one", "two"],
+        autoWidth: true,
+        onmove,
+        onclose,
+      },
+    });
+    flushSync();
+    expect(target.querySelector('[role="tablist"]')).not.toBeNull();
+    const errors: unknown[] = [];
+    const record = (event: ErrorEvent): void => {
+      errors.push(event.error);
+    };
+    window.addEventListener("error", record);
+    try {
+      shell.setNames(["one"]);
+      await settle();
+      expect(target.querySelector('[role="tablist"]')).toBeNull();
+      measureTabs.mockClear();
+      target.querySelector(".body")?.append(document.createElement("p"));
+      await settle();
+    } finally {
+      window.removeEventListener("error", record);
+      void unmount(shell);
+    }
+    expect(errors).toEqual([]);
     expect(measureTabs).not.toHaveBeenCalled();
   });
 
