@@ -207,6 +207,25 @@
     min-width: 100%;
     min-height: 100%;
   }
+  /* #181: a view that follows its end fills from the bottom when it is shorter than the window:
+     the first child's auto margin takes the free space, and never pushes a taller view off the
+     scrollable start edge. */
+  .follow {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 100%;
+  }
+  .follow > :global(*) {
+    flex: none;
+  }
+  /* A table sizes to its content in a block; flex would stretch it to the window's width. */
+  .follow > :global(table) {
+    align-self: flex-start;
+  }
+  .follow > :global(:first-child) {
+    margin-top: auto;
+  }
   .gutter {
     --view-marker: 1.25em;
     padding-inline-start: var(--view-marker);

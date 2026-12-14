@@ -261,6 +261,10 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    /* #181: a flex column, so the first line's auto margin pushes a short output to the bottom.
+       An auto margin never pushes content taller than the panel off its scrollable start. */
+    display: flex;
+    flex-direction: column;
     padding: 0.25rem 0.5rem;
     font-family: var(--font-content);
     font-size: 100%;
@@ -271,10 +275,14 @@
     color: #e5e5e5;
   }
   .line {
+    flex: none;
     min-height: 1.3em;
     /* Off-screen lines skip layout and paint, so a full panel stays cheap to update. */
     content-visibility: auto;
     contain-intrinsic-block-size: auto 1.3em;
+  }
+  .line:first-of-type {
+    margin-top: auto;
   }
   .prompt {
     border-left: 3px solid #5c5cff;

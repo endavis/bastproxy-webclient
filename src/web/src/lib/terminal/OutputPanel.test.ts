@@ -57,6 +57,16 @@ describe("OutputPanel", () => {
     expect(span?.hasAttribute("style")).toBe(false);
   });
 
+  // #181: the fill from the bottom is the first line's auto margin in a flex column. jsdom lays
+  // nothing out; the e2e test fill-from-bottom.spec.ts measures it. Here only the structure the
+  // style relies on: the first div child of the log is a line, and the probe is a span.
+  it("has a line as the first div of the log and the probe as a span", () => {
+    render({ lines: [line("a"), line("b")] });
+    const log = target.querySelector('[role="log"]');
+    expect(log?.querySelector(":scope > div:first-of-type")?.classList.contains("line")).toBe(true);
+    expect(log?.querySelector(":scope > .probe")?.tagName).toBe("SPAN");
+  });
+
   it("is reachable by keyboard so the scrollable log can be scrolled", () => {
     render({ lines: [line("hi")] });
     expect(target.querySelector('[role="log"]')?.getAttribute("tabindex")).toBe("0");
