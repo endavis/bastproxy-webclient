@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack, type Snippet } from "svelte";
+  import { onDestroy, tick, untrack, type Snippet } from "svelte";
 
   import type { MenuItem } from "../menu/items";
   import Menu from "../menu/Menu.svelte";
@@ -237,7 +237,17 @@
 
   // Size the width and height to the body's content. Measuring touches the DOM, so what it reads that is
   // not a dependency of the effect (the current rect) is read untracked.
-  function fit(): void {
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+  });
+
+  // `defer` is for the effect path: `onmove` writes the window store, and a state write inside an
+  // effect flush trips a Svelte 5.59.2/5.61.0 bug (a keyed `{#each}` over a `$derived` is left
+  // unsubscribed when an item's teardown reads a dirty derived while an effect writes state), so
+  // closed-then-reopened windows are never drawn again under live updates (#204). The DOM apply and
+  // `current` stay synchronous; only the write to the store waits a microtask.
+  function fit(defer = false): void {
     if (filled || !autoWidth || shaded || element == null || body == null || bar == null) return;
     // The title bar and the tab bar set floors: a window narrower than the title bar cuts the title
     // and wraps the buttons, and one narrower than the tab bar scrolls it sideways.
@@ -257,7 +267,16 @@
       next.y !== current.y
     ) {
       current = next;
-      onmove(next);
+      if (defer) {
+        queueMicrotask(() => {
+          // Skip if closed meanwhile, or if a newer fit, resize or drag replaced this rect (that one
+          // delivers its own write).
+          if (destroyed || current !== next) return;
+          onmove(next);
+        });
+      } else {
+        onmove(next);
+      }
     }
   }
 
@@ -276,7 +295,9 @@
       tabBar,
       declared,
     ];
-    untrack(fit);
+    untrack(() => {
+      fit(true);
+    });
   });
 
   $effect(() => {
