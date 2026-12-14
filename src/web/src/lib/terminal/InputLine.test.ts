@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NOT_SENT_TEXT } from "../protocol/connection";
 import { onInputSent } from "./activity";
 import InputLine from "./InputLine.svelte";
 import { insertText } from "./insert";
@@ -97,6 +98,17 @@ describe("InputLine", () => {
     press(input, "Enter");
     expect(input.value).toBe("look");
     expect(target.querySelector('[role="status"]')?.textContent).toContain("Not sent");
+  });
+
+  it("says the connection is not open, adds no history and clears the notice on typing", () => {
+    const input = render(() => false);
+    type(input, "look");
+    press(input, "Enter");
+    expect(target.querySelector('[role="status"]')?.textContent).toBe(NOT_SENT_TEXT);
+    press(input, "ArrowUp");
+    expect(input.value).toBe("look");
+    type(input, "look n");
+    expect(target.querySelector('[role="status"]')).toBeNull();
   });
 
   it("clears the notice after a send that works", () => {

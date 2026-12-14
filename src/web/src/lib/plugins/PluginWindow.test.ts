@@ -1,7 +1,7 @@
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CallError, RequestError } from "../protocol/connection";
+import { CallError, NOT_SENT_TEXT, RequestError } from "../protocol/connection";
 import type { Reply } from "../protocol/types";
 import { onInputSent } from "../terminal/activity";
 import { onInsertText } from "../terminal/insert";
@@ -503,6 +503,24 @@ describe("PluginWindow", () => {
       stop();
     });
 
+    it("publishes the not-sent lines when Run's line did not go out", async () => {
+      send.mockReturnValueOnce(false);
+      await render();
+      await openTab("Commands");
+      target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.status"]')?.click();
+      await settle();
+      expect(lastResult()).toBe(NOT_SENT_TEXT);
+    });
+
+    it("publishes no result when Run's line went out", async () => {
+      send.mockReturnValueOnce(true);
+      await render();
+      await openTab("Commands");
+      target.querySelector<HTMLButtonElement>('[aria-label="Run #bp.a.web.status"]')?.click();
+      await settle();
+      expect(published).toEqual([]);
+    });
+
     it("has a note for a plugin with no commands", async () => {
       request
         .mockReset()
@@ -852,6 +870,14 @@ describe("PluginWindow", () => {
       button(target, "Reload").click();
       await settle();
       expect(send).toHaveBeenCalledExactlyOnceWith("#bp.core.pluginm.reload a.web");
+    });
+
+    it("publishes the not-sent lines when Reload did not go out", async () => {
+      send.mockReturnValueOnce(false);
+      await render();
+      button(target, "Reload").click();
+      await settle();
+      expect(lastResult()).toBe(NOT_SENT_TEXT);
     });
 
     it("asks before unloading and sends the unload command on Yes", async () => {

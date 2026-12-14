@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { NOT_SENT_TEXT } from "../protocol/connection";
   import { noteInputSent } from "./activity";
   import { keepFocus } from "./focus";
   import { onInsertText } from "./insert";
@@ -70,12 +71,15 @@
     bind:value={text}
     bind:this={field}
     {onkeydown}
+    oninput={() => {
+      notSent = false;
+    }}
     {@attach keepFocus}
   />
   {#if viewOnly}
     <p role="status">This session is view only: it can watch but not send.</p>
   {:else if notSent}
-    <p role="status">Not sent: the connection is not open.</p>
+    <p role="status">{NOT_SENT_TEXT}</p>
   {/if}
 </div>
 

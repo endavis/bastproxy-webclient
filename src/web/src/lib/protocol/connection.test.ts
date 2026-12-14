@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CallError,
   createConnection,
+  NOT_SENT_TEXT,
   RequestError,
   socketUrl,
   type Connection,
@@ -1422,5 +1423,44 @@ describe("reportTab", () => {
       expect(conn.reportTab("t1", "one")).toBe(true);
       vi.restoreAllMocks();
     });
+  });
+});
+
+describe("not sent", () => {
+  it("says a call or request was not sent when the socket is not open", async () => {
+    const conn = make();
+    await expect(conn.call("core.web.status")).rejects.toMatchObject({
+      reason: "disconnected",
+      message: NOT_SENT_TEXT,
+    });
+    await expect(conn.request("x")).rejects.toMatchObject({
+      code: "disconnected",
+      message: NOT_SENT_TEXT,
+    });
+  });
+
+  it("keeps its own text for a call that closed in flight", async () => {
+    const { conn, socket } = opened();
+    const promise = conn.call("core.web.status");
+    socket.serverClose(1006);
+    await expect(promise).rejects.toMatchObject({
+      reason: "disconnected",
+      message: "The connection closed before the call finished.",
+    });
+  });
+
+  it("refuses typed input while reconnecting and while connecting before hello", () => {
+    const conn = make();
+    conn.connect();
+    expect(conn.sendInput("look")).toBe(false);
+    last().hello();
+    expect(conn.sendInput("look")).toBe(true);
+    last().serverClose(1006);
+    expect(conn.sendInput("look")).toBe(false);
+    vi.advanceTimersByTime(60000);
+    expect(MockSocket.all).toHaveLength(2);
+    expect(conn.sendInput("look")).toBe(false);
+    last().hello();
+    expect(conn.sendInput("look")).toBe(true);
   });
 });

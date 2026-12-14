@@ -90,6 +90,9 @@ export interface ConnectionOptions {
 export type CallFailure = CallReason | ErrorCode | "disconnected";
 
 /** A call that did not succeed: the reason says why, and a refused command's reply is kept. */
+/** What the page says when a command, link or request was refused because the socket is not open. */
+export const NOT_SENT_TEXT = "Not sent: the connection is not open.";
+
 export class CallError extends Error {
   readonly reason: CallFailure;
   readonly reply: Reply | null;
@@ -603,7 +606,7 @@ export function createConnection(options: ConnectionOptions): Connection {
             ? { v: PROTOCOL_VERSION, type: "call", id, command }
             : { v: PROTOCOL_VERSION, type: "call", id, command, args };
         if (!send(message)) {
-          reject(new CallError("disconnected", "The connection is not open."));
+          reject(new CallError("disconnected", NOT_SENT_TEXT));
           return;
         }
         const timer = setTimeout(() => {
@@ -623,7 +626,7 @@ export function createConnection(options: ConnectionOptions): Connection {
             ? { v: PROTOCOL_VERSION, type: "request", id, name }
             : { v: PROTOCOL_VERSION, type: "request", id, name, data };
         if (!send(message)) {
-          reject(new RequestError("disconnected", "The connection is not open."));
+          reject(new RequestError("disconnected", NOT_SENT_TEXT));
           return;
         }
         const timer = setTimeout(() => {

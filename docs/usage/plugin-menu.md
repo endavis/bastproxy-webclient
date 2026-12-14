@@ -92,6 +92,10 @@ neither is shown for a plugin that cannot. Reload sends `#bp.core.pluginm.reload
 Unload asks first (**Yes** or **No**), then sends `#bp.core.pluginm.unload <plugin>`. Both are
 disabled in a view-only session.
 
+While the client is not connected to the proxy (for example while it reconnects), Run, Reload and
+Unload do not send anything and are not queued. The window says "Not sent: the connection is not
+open." in the link result under the output. Run it again once the status bar shows Connected.
+
 ## I want to see the extra tabs a plugin has
 
 A proxy that supports it adds read-only tabs after **Help**, such as an **API** tab that lists the
