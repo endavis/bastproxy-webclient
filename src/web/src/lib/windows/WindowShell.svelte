@@ -31,7 +31,14 @@
   } from "./geometry";
   import { windowMenu } from "./menu";
   import ViewSpans from "../view/ViewSpans.svelte";
-  import { pickTab, sameTabs, savedTab, type WindowTab, type WindowTabs } from "./tabs";
+  import {
+    neighbourTab,
+    pickTab,
+    sameTabs,
+    savedTab,
+    type WindowTab,
+    type WindowTabs,
+  } from "./tabs";
 
   let {
     title,
@@ -140,18 +147,39 @@
   const names = $derived(declared.map((tab) => tab.id));
   const active = $derived(pickTab(declared, saved));
   const tabbed = $derived(declared.length > 1);
+  let neighboured = false;
   const tabs: WindowTabs = {
     get active() {
       return active;
     },
     declare(next) {
       if (sameTabs(next, declared)) return;
+      // The shown tab is gone: show the one that took its place, as a click would. A changed
+      // `selected` follows after this and still wins. A saved choice that names no tab leaves
+      // the fallback to the first tab alone.
+      const shown = active;
+      const neighbour =
+        shown !== null && (saved === null || savedTab(declared, saved) !== null)
+          ? neighbourTab(
+              names,
+              next.map((tab) => tab.id),
+              shown,
+            )
+          : null;
       declared = [...next];
+      if (neighbour !== null) {
+        choose(neighbour);
+        // This choice is not an earlier one a first `selected` should yield to.
+        neighboured = true;
+        void tick().then(() => {
+          neighboured = false;
+        });
+      }
     },
     follow(wanted, first) {
       if (!declared.some((tab) => tab.id === wanted)) return;
       // On first sight a saved choice that names a declared tab stands.
-      if (first && savedTab(declared, saved) !== null) return;
+      if (first && !neighboured && savedTab(declared, saved) !== null) return;
       if (active === wanted && saved === wanted) return;
       choose(wanted);
     },

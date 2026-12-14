@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickActive, pickTab, sameTabs, savedTab, type WindowTab } from "./tabs";
+import { neighbourTab, pickActive, pickTab, sameTabs, savedTab, type WindowTab } from "./tabs";
 
 const declared: WindowTab[] = [
   { id: "one", label: "First" },
@@ -79,5 +79,29 @@ describe("pickActive", () => {
   it("is null when no tab is declared", () => {
     expect(pickActive([], "a")).toBeNull();
     expect(pickActive([], null)).toBeNull();
+  });
+});
+
+describe("neighbourTab", () => {
+  const old = ["a", "b", "c", "d"];
+
+  it("takes the next tab", () => {
+    expect(neighbourTab(old, ["a", "c", "d"], "b")).toBe("c");
+  });
+
+  it("takes the new last tab when none after survives", () => {
+    expect(neighbourTab(old, ["a", "b", "c"], "d")).toBe("c");
+    expect(neighbourTab(old, ["a"], "b")).toBe("a");
+  });
+
+  it("skips removed tabs after the shown one", () => {
+    expect(neighbourTab(old, ["a", "d"], "b")).toBe("d");
+  });
+
+  it("is null when the shown tab survives, was unknown, is absent or the list is empty", () => {
+    expect(neighbourTab(old, ["a", "b"], "b")).toBeNull();
+    expect(neighbourTab(old, ["a"], "x")).toBeNull();
+    expect(neighbourTab(old, ["a"], null)).toBeNull();
+    expect(neighbourTab(old, [], "b")).toBeNull();
   });
 });

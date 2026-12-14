@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
 
+  import { neighbourTab } from "../windows/tabs";
   import { getFollowContext } from "./follow";
   import { getTabReportContext, ShownTab } from "./tabReport";
   import type { ViewLink, ViewTab } from "./model";
@@ -23,7 +24,13 @@
   // `selected` replaces it; a re-render with the same `selected` leaves a click standing.
   let chosen: string | undefined = $state();
   let seen: string | undefined;
+  // The ids and the shown tab as last rendered, to find the neighbour of a removed shown tab.
+  let prevIds: readonly string[] = [];
+  let prevShown: string | null = null;
   $effect.pre(() => {
+    const ids = tabs.map((tab) => tab.id);
+    const gone = neighbourTab(prevIds, ids, prevShown);
+    if (gone !== null) chosen = gone;
     if (selected === seen) return;
     seen = selected;
     if (selected !== undefined) chosen = selected;
@@ -32,6 +39,11 @@
   const found = $derived(tabs.findIndex((tab) => tab.id === wanted));
   const at = $derived(found === -1 ? 0 : found);
   const current = $derived(tabs[at]);
+  // A stale choice naming no tab falls back to the first and has no neighbour to move to.
+  $effect(() => {
+    prevIds = tabs.map((tab) => tab.id);
+    prevShown = found !== -1 || wanted === undefined ? (current?.id ?? null) : null;
+  });
 
   // A followed view opens a tab the reader switches to at its bottom.
   const reveal = getFollowContext();

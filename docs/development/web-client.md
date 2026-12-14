@@ -804,7 +804,11 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
   choice that names no declared tab (by id, or by label for one saved before ids) falls back to the
   first tab (`pickTab`). `tabs.follow(id, first)` switches and saves as a click does; an undeclared
   id is ignored, and with `first` a saved choice that names a declared tab stands. A press on the tab bar
-  does not start a drag. A view that is one `tabs` node declares its labels (see Views).
+  does not start a drag. A view that is one `tabs` node declares its labels (see Views). When an
+  update removes the tab the window shows, the window shows the tab that took its place
+  (`neighbourTab`: the first surviving tab after the removed one's old position, else the new last
+  tab), saves it and reports it; a `selected` that changes in the same update wins, and a nested
+  strip follows the same rule. A saved choice that names no tab at all still falls back to the first.
 - **Persistence.** Each topic's `{open, x, y, width, height}` (and `autoOpen`, `shaded`, `autoWidth`, `activeTab`,
   `fontFamily`, `fontSize`, `layer`, `colors`, `transparency` and `poppedOut` once set; `autoWidth` (the name is kept so saved windows keep the setting) is a boolean, absent when off, and dropped when it is not one) is kept under `bastproxy-webclient.window.<topic>`, validated field by field; an optional
   field of the wrong type is dropped and the rest of the record is kept, so records saved before
@@ -1252,6 +1256,10 @@ empty|short|long`, keeps its header band the same height and clips long text;
   `follow_end` view of two 40-line tabs, grown with `#bp.bpwce2e.followview.add`) opens at the
   bottom, stays there when lines are added, keeps its position when the reader scrolled up, and opens
   the other tab at the bottom;
+- `view-tab-removed.spec.ts`: the fixture's "Integration dynamic tabs" window (a second provider of
+  `bpwce2e/followview`; `#bp.bpwce2e.followview.hide`, `show`, `select`, `mode`, `dynreset`) shows the
+  neighbouring tab when the shown tab is removed, in the window's tab bar, in a strip inside the view
+  and in a popped-out window, and the proxy receives the report;
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the

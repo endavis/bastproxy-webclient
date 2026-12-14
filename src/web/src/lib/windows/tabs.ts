@@ -70,3 +70,23 @@ export function sameTabs(a: readonly WindowTab[], b: readonly WindowTab[]): bool
     })
   );
 }
+
+/**
+ * The tab that takes the place of the shown one when an update removes it: the first tab of the
+ * old list after the removed tab's old position that the new list still has, else the new list's
+ * last tab. Null when nothing changes: the shown tab is still there, was not in the old list, or
+ * the new list is empty.
+ */
+export function neighbourTab(
+  old: readonly string[],
+  next: readonly string[],
+  shown: string | null,
+): string | null {
+  if (shown === null || next.length === 0 || next.includes(shown)) return null;
+  const was = old.indexOf(shown);
+  if (was === -1) return null;
+  for (const id of old.slice(was + 1)) {
+    if (next.includes(id)) return id;
+  }
+  return next[next.length - 1] ?? null;
+}

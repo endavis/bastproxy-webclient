@@ -619,6 +619,150 @@ describe("tab ids, selected and coloured labels", () => {
     expect(ontab).not.toHaveBeenCalled();
   });
 
+  describe("a removed shown tab", () => {
+    const ids = (...list: string[]): Record<string, unknown> => tabsView({}, undefined, list);
+    const withSelected = (selected: string, ...list: string[]): Record<string, unknown> =>
+      tabsView({}, selected, list);
+    const strip = (selected: string | undefined, ...list: string[]): Record<string, unknown> =>
+      view([
+        text("above"),
+        {
+          type: "tabs",
+          ...(selected === undefined ? {} : { selected }),
+          tabs: list.map((id) => labelled(id, id, [text(`body ${id}`)])),
+        },
+      ]);
+    const click = (index: number): void => {
+      windowTabButtons()[index]?.click();
+      flushSync();
+    };
+
+    it("shows the tab that took its place, and saves it", () => {
+      showLive(ids("one", "two", "three"));
+      click(1);
+      ontab.mockClear();
+      update(ids("one", "three"));
+      expect(body()).toContain("body three");
+      expect(ontab).toHaveBeenLastCalledWith("three");
+    });
+
+    it("shows the new last tab when the shown last tab is removed", () => {
+      showLive(ids("one", "two", "three"));
+      click(2);
+      update(ids("one", "two"));
+      expect(body()).toContain("body two");
+      expect(ontab).toHaveBeenLastCalledWith("two");
+    });
+
+    it("stays on the shown tab when a hidden tab is removed", () => {
+      showLive(ids("one", "two", "three"));
+      click(1);
+      ontab.mockClear();
+      update(ids("one", "two"));
+      expect(body()).toContain("body two");
+      expect(ontab).not.toHaveBeenCalled();
+    });
+
+    it("uses the old position when several tabs go at once", () => {
+      showLive(ids("one", "two", "three", "four"));
+      click(1);
+      update(ids("one", "four"));
+      expect(body()).toContain("body four");
+    });
+
+    it("shows the new last tab when every tab after the removed one is gone too", () => {
+      showLive(ids("one", "two", "three", "four"));
+      click(1);
+      update(ids("one"));
+      expect(body()).toContain("body one");
+    });
+
+    it("lets a changed selected win", () => {
+      showLive(withSelected("three", "one", "two", "three"));
+      click(1);
+      update(withSelected("one", "one", "three"));
+      expect(body()).toContain("body one");
+      expect(ontab).toHaveBeenLastCalledWith("one");
+    });
+
+    it("lets a selected that first appears in the same update win", () => {
+      showLive(ids("one", "two", "three", "four"));
+      click(2);
+      update(withSelected("one", "one", "two", "four"));
+      expect(body()).toContain("body one");
+      expect(ontab).toHaveBeenLastCalledWith("one");
+    });
+
+    it("shows the selected tab when it is also the neighbour and selected is unchanged", () => {
+      showLive(withSelected("three", "one", "two", "three"));
+      click(1);
+      update(withSelected("three", "one", "three"));
+      expect(body()).toContain("body three");
+      expect(ontab).toHaveBeenLastCalledWith("three");
+    });
+
+    it("leaves a stale saved choice on the first tab", () => {
+      showLive(ids("one", "two", "three"), { activeTab: "no such tab" });
+      update(ids("one", "three"));
+      expect(body()).toContain("body one");
+    });
+
+    it("does nothing for an empty new list", () => {
+      showLive(ids("one", "two"));
+      click(1);
+      ontab.mockClear();
+      update(ids());
+      expect(ontab).not.toHaveBeenCalled();
+    });
+
+    it("shows the tab that took its place in an in-content strip", () => {
+      showLive(strip(undefined, "a", "b", "c"));
+      contentTabButtons()[1]?.click();
+      flushSync();
+      update(strip(undefined, "a", "c"));
+      expect(body()).toContain("body c");
+      expect(ontab).not.toHaveBeenCalled();
+    });
+
+    it("shows the new last tab of an in-content strip", () => {
+      showLive(strip(undefined, "a", "b", "c"));
+      contentTabButtons()[2]?.click();
+      flushSync();
+      update(strip(undefined, "a", "b"));
+      expect(body()).toContain("body b");
+    });
+
+    it("keeps an in-content strip on a shown tab when a hidden one is removed", () => {
+      showLive(strip(undefined, "a", "b", "c"));
+      contentTabButtons()[1]?.click();
+      flushSync();
+      update(strip(undefined, "b", "c"));
+      expect(body()).toContain("body b");
+    });
+
+    it("uses the old position in an in-content strip when several go at once", () => {
+      showLive(strip(undefined, "a", "b", "c", "d"));
+      contentTabButtons()[1]?.click();
+      flushSync();
+      update(strip(undefined, "a", "d"));
+      expect(body()).toContain("body d");
+    });
+
+    it("lets a changed selected win in an in-content strip", () => {
+      showLive(strip("b", "a", "b", "c"));
+      update(strip("a", "a", "c"));
+      expect(body()).toContain("body a");
+    });
+
+    it("shows an unchanged selected that is also the neighbour in an in-content strip", () => {
+      showLive(strip("c", "a", "b", "c"));
+      contentTabButtons()[1]?.click();
+      flushSync();
+      update(strip("c", "a", "c"));
+      expect(body()).toContain("body c");
+    });
+  });
+
   it("starts an in-content strip on its first tab without selected", () => {
     show(view([text("x"), { type: "tabs", tabs: [tab("A", [text("a")]), tab("B", [text("b")])] }]));
     expect(contentTabButtons()[0]?.getAttribute("aria-selected")).toBe("true");
@@ -859,6 +1003,19 @@ describe("follow_end", () => {
     const body = await showLive(nested("one"));
     scrollUp(body, 100);
     await update(nested("two"));
+    expect(body.scrollTop).toBe(1000);
+  });
+
+  const three = (...ids: string[]): Record<string, unknown> =>
+    view([{ type: "tabs", tabs: ids.map((id) => tab(id, [rows(id)])) }], { follow_end: true });
+
+  it("opens the tab that took the place of a removed one at the bottom", async () => {
+    const body = await showLive(three("A", "B", "C"));
+    windowTabButtons()[1]?.click();
+    flushSync();
+    await tick();
+    scrollUp(body, 100);
+    await update(three("A", "C"));
     expect(body.scrollTop).toBe(1000);
   });
 
@@ -1738,6 +1895,50 @@ describe("tab reports", () => {
     windowTabButtons()[0]?.click();
     flushSync();
     expect(calls).toEqual([]);
+  });
+
+  it("reports the tab that took the place of a removed shown tab", () => {
+    showLive(tabsView());
+    windowTabButtons()[1]?.click();
+    flushSync();
+    calls = [];
+    update(tabsView(undefined, ["one", "three"]));
+    expect(calls).toEqual(["forget two", "report three"]);
+  });
+
+  it("reports the new last tab when the shown last tab is removed", () => {
+    showLive(tabsView("three"));
+    calls = [];
+    update(tabsView("three", ["one", "two"]));
+    expect(calls).toEqual(["forget three", "report two"]);
+  });
+
+  it("reports the changed selected, not the neighbour, when both happen", () => {
+    showLive(tabsView("two"));
+    calls = [];
+    update(tabsView("one", ["one", "three"]));
+    expect(reports()).toEqual(["report one"]);
+  });
+
+  it("reports nothing extra when a hidden tab is removed", () => {
+    showLive(tabsView("two"));
+    calls = [];
+    update(tabsView("two", ["two", "three"]));
+    expect(calls).toEqual([]);
+  });
+
+  it("reports the neighbour of a removed strip tab", () => {
+    const strip = (...list: string[]): Record<string, unknown> =>
+      view([
+        text("lead"),
+        { type: "tabs", tabs: list.map((id) => labelled(id, [text(`inner ${id}`)])) },
+      ]);
+    showLive(strip("a", "b", "c"));
+    contentTabButtons()[1]?.click();
+    flushSync();
+    calls = [];
+    update(strip("a", "c"));
+    expect(calls).toEqual(["forget b", "report c"]);
   });
 
   describe("nested strips", () => {

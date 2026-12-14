@@ -5,9 +5,11 @@ from typing import Any
 from bastproxy.libs.webview import ViewBuilder
 from bastproxy.plugins._baseplugin import BasePlugin, RegisterPluginHook
 from bastproxy.plugins.core.commands import AddArgument, AddParser, CommandResult
+from bastproxy.plugins.core.events import RegisterToEvent
 
 START_LINES = 40
 TABS = ("main", "other")
+DYN_TABS = ("one", "two", "three", "four")
 
 
 class FollowViewPlugin(BasePlugin):
@@ -17,6 +19,10 @@ class FollowViewPlugin(BasePlugin):
     def _phook_followview_init(self) -> None:
         """Start both tabs at the same length."""
         self.counts = dict.fromkeys(TABS, START_LINES)
+        self.dyn_hidden: set[str] = set()
+        self.dyn_selected = ""
+        self.dyn_nested = False
+        self.dyn_opened = ""
 
     @RegisterPluginHook("after_load", priority=60)
     def _phook_followview_add_view(self) -> None:
@@ -27,6 +33,13 @@ class FollowViewPlugin(BasePlugin):
             self._follow_snapshot,
             kind="view",
             title="Integration follow",
+        )
+        self.api("plugins.core.web:web.provider.add")(
+            self.plugin_id,
+            "dyntabs",
+            self._dyntabs_snapshot,
+            kind="view",
+            title="Integration dynamic tabs",
         )
 
     @AddParser(description="append lines to a tab of the follow view")
@@ -68,3 +81,85 @@ class FollowViewPlugin(BasePlugin):
             for name in TABS
         ]
         return builder.view(builder.tabs(*tabs), title="Integration follow", follow_end=True)
+
+    def _dyn_changed(self) -> None:
+        """Tell web clients the dynamic tabs view changed."""
+        self.api("plugins.core.web:web.provider.changed.raise")(self.plugin_id, "dyntabs")
+
+    @AddParser(description="remove a tab from the dynamic tabs view")
+    @AddArgument("tab", help="the tab to remove", choices=list(DYN_TABS))
+    @AddArgument("selected", help="tab to select in the same update", nargs="?", default="")
+    def _command_hide(self) -> CommandResult:
+        """Remove a tab, optionally changing selected in the same update."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        self.dyn_hidden.add(args["tab"])
+        if args["selected"]:
+            self.dyn_selected = args["selected"]
+        self._dyn_changed()
+        return CommandResult(True, [f"Hidden: {sorted(self.dyn_hidden)}"])
+
+    @AddParser(description="bring a tab back in the dynamic tabs view")
+    @AddArgument("tab", help="the tab to bring back", choices=list(DYN_TABS))
+    def _command_show(self) -> CommandResult:
+        """Bring a tab back."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        self.dyn_hidden.discard(args["tab"])
+        self._dyn_changed()
+        return CommandResult(True, [f"Hidden: {sorted(self.dyn_hidden)}"])
+
+    @AddParser(description="set selected of the dynamic tabs view")
+    @AddArgument("tab", help="the selected tab, or none", choices=[*DYN_TABS, "none"])
+    def _command_select(self) -> CommandResult:
+        """Set selected."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        self.dyn_selected = "" if args["tab"] == "none" else args["tab"]
+        self._dyn_changed()
+        return CommandResult(True, [f"Selected: {self.dyn_selected or 'none'}"])
+
+    @AddParser(description="draw the dynamic tabs inside a nested strip, or as the window tabs")
+    @AddArgument("mode", help="nested or window", choices=["nested", "window"])
+    def _command_mode(self) -> CommandResult:
+        """Switch between a nested strip and the window's own tab bar."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        self.dyn_nested = args["mode"] == "nested"
+        self._dyn_changed()
+        return CommandResult(True, [f"Mode: {args['mode']}"])
+
+    @AddParser(description="put the dynamic tabs view back to its first state")
+    def _command_dynreset(self) -> CommandResult:
+        """Show every tab, select none, use the window tab bar."""
+        self.dyn_hidden = set()
+        self.dyn_selected = ""
+        self.dyn_nested = False
+        self._dyn_changed()
+        return CommandResult(True, ["Dynamic tabs are back to their first state"])
+
+    @RegisterToEvent(event_name="ev_plugins.core.web_tab_selected")
+    def _eventcb_dyn_tab_selected(self) -> None:
+        """Remember the tab a web client reported for the dynamic tabs view, and show it."""
+        record = self.api("plugins.core.events:event.current.record.get")()
+        if record["owner"] != self.plugin_id or record["name"] != "dyntabs":
+            return
+        self.dyn_opened = record["tab"]
+        self._dyn_changed()
+
+    def _dyntabs_snapshot(self) -> dict[str, Any]:
+        """Build the dynamic tabs view each time it is asked for."""
+        builder = ViewBuilder(self.api("plugins.core.colors:colorcode.to.spans"))
+        tabs = [
+            builder.tab(
+                name,
+                name.title(),
+                builder.text(f"This is the {name} tab."),
+            )
+            for name in DYN_TABS
+            if name not in self.dyn_hidden
+        ]
+        kwargs: dict[str, Any] = {"selected": self.dyn_selected} if self.dyn_selected else {}
+        strip = builder.tabs(*tabs, **kwargs)
+        body = [builder.text("Above the strip"), strip] if self.dyn_nested else [strip]
+        return builder.view(
+            *body,
+            title="Integration dynamic tabs",
+            footer=[f"Last opened: {self.dyn_opened or 'none'}"],
+        )
