@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797201839916,
+  "lastUpdate": 1797213744928,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5074,6 +5074,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 4.083461223545354e-7",
             "extra": "mean: 1.8385319698029727 usec\nrounds: 63316"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b09034f0498213f2f385c7eaa84532fb674dd9b3",
+          "message": "fix: fill the output and follow_end views from the bottom when they are not full (merges PR #193, addresses #181)\n\nWith less output than its panel holds, the main output sat at the top, under\nany window docked over it. Make the output scroller a flex column whose first\nline has an auto margin, so a short output rests at the bottom edge while a\ntaller one still scrolls from its start. A view that sets follow_end gets the\nsame rule on its follow wrapper; other views start at the top as before.\n\nAdd fill-from-bottom e2e specs (mock socket and real proxy), vitest structure\nchecks, and a resize command on the followview fixture for few-line views.\n\nAddresses #181\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-14T02:01:49Z",
+          "tree_id": "99536d6502ea750e971885926f8a6d4f1cdc0598",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/b09034f0498213f2f385c7eaa84532fb674dd9b3"
+        },
+        "date": 1797213744215,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 16240451.581372317,
+            "unit": "iter/sec",
+            "range": "stddev: 8.138711667739829e-9",
+            "extra": "mean: 61.57464249005199 nsec\nrounds: 172177"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 16149200.61223425,
+            "unit": "iter/sec",
+            "range": "stddev: 8.821555751545732e-9",
+            "extra": "mean: 61.922569668397315 nsec\nrounds: 169263"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 12186983.062801553,
+            "unit": "iter/sec",
+            "range": "stddev: 9.6003360228423e-9",
+            "extra": "mean: 82.05476243355994 nsec\nrounds: 125440"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4530065.200108399,
+            "unit": "iter/sec",
+            "range": "stddev: 5.012908182567353e-8",
+            "extra": "mean: 220.74737466826554 nsec\nrounds: 47255"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 838119.1982238826,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6138042654076287e-7",
+            "extra": "mean: 1.1931477075327357 usec\nrounds: 88441"
           }
         ]
       }
