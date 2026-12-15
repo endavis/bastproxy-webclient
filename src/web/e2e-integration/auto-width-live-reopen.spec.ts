@@ -14,7 +14,11 @@ const region = (page: Page, title: string): ReturnType<Page["getByRole"]> =>
   page.getByRole("region", { name: title });
 
 async function autoSize(page: Page, title: string): Promise<void> {
-  await page.getByRole("button", { name: `M: Menu for ${title}` }).click();
+  // The windows grow as their content ticks in and can cover one another. Focusing the menu button
+  // raises its window, as a user raises one by working in it, so the click below always lands on it.
+  const menu = page.getByRole("button", { name: `M: Menu for ${title}` });
+  await menu.focus();
+  await menu.click();
   await page.getByRole("menuitem", { name: "Auto ▸", exact: true }).click();
   await page.getByRole("menuitemcheckbox", { name: "Auto size", exact: true }).click();
   await page.keyboard.press("Escape");
