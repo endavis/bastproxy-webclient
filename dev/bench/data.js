@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797326490315,
+  "lastUpdate": 1797330344168,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5546,6 +5546,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.9278782946578806e-7",
             "extra": "mean: 2.2161466833191668 usec\nrounds: 46839"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "87874d61933d7a416141addc6f66a54adedea1f8",
+          "message": "fix: raise each load window before clicking its menu in the live reopen spec (merges PR #214, addresses #213)\n\nfix: reach each window's menu in the auto-width live reopen spec however the windows overlap\n\nThe four load windows grow as their content ticks in and can cover one\nanother, so a pointer click on one window's \"M\" menu button sometimes\nlanded on a neighbour and Playwright retried until the test timeout.\nThe spec now focuses the menu button first, which raises its window as\na user raises one by working in it, then clicks it. No assertion changes\nand no force click.\n\nAddresses #213\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-15T10:24:55Z",
+          "tree_id": "c9aafac01768e34c9b6ea8f09ca612b00b5305da",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/87874d61933d7a416141addc6f66a54adedea1f8"
+        },
+        "date": 1797330343495,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12472917.245058363,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0107534140408903e-8",
+            "extra": "mean: 80.17370598655975 nsec\nrounds: 133851"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12920281.87136113,
+            "unit": "iter/sec",
+            "range": "stddev: 9.210523994624134e-9",
+            "extra": "mean: 77.39769224513456 nsec\nrounds: 134880"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9721864.073923424,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1983640159432419e-8",
+            "extra": "mean: 102.8609320595482 nsec\nrounds: 100412"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3489550.220951915,
+            "unit": "iter/sec",
+            "range": "stddev: 3.934657939435368e-8",
+            "extra": "mean: 286.56988341815867 nsec\nrounds: 192939"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 750881.658589537,
+            "unit": "iter/sec",
+            "range": "stddev: 1.398510299845742e-7",
+            "extra": "mean: 1.331767780662547 usec\nrounds: 81209"
           }
         ]
       }
