@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797325579963,
+  "lastUpdate": 1797326490315,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5487,6 +5487,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3033068914659325e-7",
             "extra": "mean: 1.3092918555632913 usec\nrounds: 83161"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f178899282a58a4fd0b82e30f4e3abe9e36e0b56",
+          "message": "feat: show a multi-select prompt field as a checkbox list (merges PR #210, addresses #202)\n\nA prompt field with `multiple: true` (core #1086) now shows as a\nfieldset and legend with one checkbox per choice, plus All and None\nbuttons (owner decision on #202). The ticks start from the field's\ndefault list, or from the picked source choice's list fill through\ndefault_from, and follow the source until the user changes a tick.\nOK appends the ticked values as separate args in choice order, nothing\nticked appends nothing, and required means at least one tick. A long\nlist scrolls inside the dialog. It works from menu items, submenu\nchildren and links, docked or popped out.\n\nVendors core d1d84159 (view and socket schemas, prompt.json). The owner\napproved the resulting changes to existing schema-test assertions in\nschema.test.ts, recorded on #202; the coordinator applied them.\n\nAddresses #202\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-15T09:20:40Z",
+          "tree_id": "38d7b26a759224c62ce3238bfa26711c7927adb0",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/f178899282a58a4fd0b82e30f4e3abe9e36e0b56"
+        },
+        "date": 1797326489322,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8102270.876814328,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2601292928624314e-8",
+            "extra": "mean: 123.42218807589195 nsec\nrounds: 82488"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8203210.95309689,
+            "unit": "iter/sec",
+            "range": "stddev: 1.6892496151476536e-8",
+            "extra": "mean: 121.90348458885825 nsec\nrounds: 85815"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5417097.257044863,
+            "unit": "iter/sec",
+            "range": "stddev: 1.8407101789894507e-8",
+            "extra": "mean: 184.60071003885216 nsec\nrounds: 55504"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2143116.2554959785,
+            "unit": "iter/sec",
+            "range": "stddev: 6.310113441043352e-8",
+            "extra": "mean: 466.61024451451016 nsec\nrounds: 184502"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 451233.66947095765,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9278782946578806e-7",
+            "extra": "mean: 2.2161466833191668 usec\nrounds: 46839"
           }
         ]
       }
