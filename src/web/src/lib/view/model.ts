@@ -49,11 +49,14 @@ export const PROMPT_FIELD_KEYS = [
   "choices",
   "default_selected_tab",
   "default_from",
+  "multiple",
 ] as const;
 /** The keys of a prompt choice the client reads; others are ignored. schema.test.ts checks them against the schema. */
 export const PROMPT_CHOICE_KEYS = ["value", "label", "fill"] as const;
 /** The most choices a prompt field may offer; schema.test.ts checks it against the schema. */
 export const MAX_PROMPT_CHOICES = 64;
+/** The most choices a multiple (checkbox list) prompt field may offer; schema.test.ts checks it. */
+export const MAX_PROMPT_MULTI_CHOICES = 256;
 /** The most fields a prompt may ask for; schema.test.ts checks it against the schema. */
 export const MAX_PROMPT_FIELDS = 4;
 /** The longest prompt field name; schema.test.ts checks it against the schema. */
@@ -73,6 +76,8 @@ interface PromptChoice {
   label: string;
   /** What a field with `default_from` starts on when this is picked; empty is allowed. */
   fill?: string;
+  /** What a multiple field with `default_from` starts ticked on when this is picked (choice values). */
+  fillTicks?: string[];
 }
 
 /** One input a prompt asks for before its link or menu item runs. */
@@ -89,6 +94,10 @@ export interface PromptField {
   defaultSelectedTab?: boolean;
   /** The name of an earlier choices field whose pick (its fill, else its label) starts this text field. */
   defaultFrom?: string;
+  /** A checkbox list: any number of the choices are ticked and each ticked value is sent. Last field only. */
+  multiple?: true;
+  /** The choice values a multiple field starts ticked on, from its list `default`. */
+  defaultTicks?: string[];
 }
 
 export interface ViewLink {
@@ -274,8 +283,26 @@ function promptFill(value: unknown): string | undefined {
   return value.length <= MAX_PROMPT_TEXT ? value : undefined;
 }
 
-function parsePromptChoices(value: unknown, fallback: string | undefined): PromptChoice[] | null {
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PROMPT_CHOICES) return null;
+/** A list of 0 to MAX_PROMPT_MULTI_CHOICES unique one-line texts, or undefined when it is not one. */
+function promptList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_PROMPT_MULTI_CHOICES) return undefined;
+  const list: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of value as unknown[]) {
+    const text = promptText(entry, MAX_PROMPT_TEXT);
+    if (text === undefined || seen.has(text)) return undefined;
+    seen.add(text);
+    list.push(text);
+  }
+  return list;
+}
+
+function parsePromptChoices(
+  value: unknown,
+  fallback: string | undefined,
+  max: number,
+): PromptChoice[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > max) return null;
   const choices: PromptChoice[] = [];
   const seen = new Set<string>();
   for (const entry of value as unknown[]) {
@@ -284,8 +311,13 @@ function parsePromptChoices(value: unknown, fallback: string | undefined): Promp
     const label = promptText(entry["label"], MAX_PROMPT_TEXT);
     if (choiceValue === undefined || label === undefined || seen.has(choiceValue)) return null;
     const choice: PromptChoice = { value: choiceValue, label };
-    if (entry["fill"] !== undefined) {
-      const fill = promptFill(entry["fill"]);
+    const rawFill: unknown = entry["fill"];
+    if (Array.isArray(rawFill)) {
+      const ticks = promptList(rawFill);
+      if (ticks === undefined) return null;
+      choice.fillTicks = ticks;
+    } else if (rawFill !== undefined) {
+      const fill = promptFill(rawFill);
       if (fill === undefined) return null;
       choice.fill = fill;
     }
@@ -303,36 +335,80 @@ function parsePromptField(value: unknown): PromptField | null {
   if (name === undefined || label === undefined) return null;
   const required = value["required"];
   if (required !== undefined && typeof required !== "boolean") return null;
+  const flag = value["multiple"];
+  if (flag !== undefined && (typeof flag !== "boolean" || value["choices"] === undefined)) {
+    return null;
+  }
+  const multiple = flag === true;
   const field: PromptField = { name, label, required: required ?? true };
-  for (const key of ["placeholder", "default"] as const) {
-    if (value[key] === undefined) continue;
-    const text = promptText(value[key], MAX_PROMPT_TEXT);
+  if (value["placeholder"] !== undefined) {
+    const text = promptText(value["placeholder"], MAX_PROMPT_TEXT);
     if (text === undefined) return null;
-    field[key] = text;
+    field.placeholder = text;
+  }
+  const rawDefault: unknown = value["default"];
+  if (rawDefault !== undefined && !multiple) {
+    const text = promptText(rawDefault, MAX_PROMPT_TEXT);
+    if (text === undefined) return null;
+    field.default = text;
   }
   if (value["choices"] !== undefined) {
-    const choices = parsePromptChoices(value["choices"], field.default);
+    const choices = parsePromptChoices(
+      value["choices"],
+      field.default,
+      multiple ? MAX_PROMPT_MULTI_CHOICES : MAX_PROMPT_CHOICES,
+    );
     if (choices === null) return null;
     field.choices = choices;
   }
   const byTab = value["default_selected_tab"];
   if (byTab !== undefined) {
-    if (typeof byTab !== "boolean" || field.choices === undefined) return null;
+    if (typeof byTab !== "boolean" || field.choices === undefined || multiple) return null;
     field.defaultSelectedTab = byTab;
+  }
+  if (multiple) {
+    const ticks = rawDefault === undefined ? undefined : promptList(rawDefault);
+    const values = new Set((field.choices ?? []).map((choice) => choice.value));
+    if (rawDefault !== undefined) {
+      if (ticks === undefined || ticks.some((tick) => !values.has(tick))) return null;
+      if (value["default_from"] !== undefined) return null;
+      field.defaultTicks = ticks;
+    } else if (value["default_from"] === undefined) {
+      return null;
+    }
+    field.multiple = true;
   }
   if (value["default_from"] !== undefined) {
     const from = promptText(value["default_from"], MAX_PROMPT_NAME);
-    if (from === undefined || field.default !== undefined || field.choices !== undefined) {
-      return null;
-    }
+    if (from === undefined || field.default !== undefined) return null;
+    if (field.choices !== undefined && !multiple) return null;
     field.defaultFrom = from;
   }
   return field;
 }
 
+/** Whether the list fills of a source field's choices fit the fields that start from it (core prompt_fills). */
+function fillsFit(fields: readonly PromptField[]): boolean {
+  return fields.every((source, index) => {
+    const choices = source.choices;
+    if (choices === undefined) return true;
+    const targets = fields.filter((other, at) => at > index && other.defaultFrom === source.name);
+    const multi = targets.filter((target) => target.multiple === true);
+    const allowed = new Set(multi.flatMap((target) => (target.choices ?? []).map((c) => c.value)));
+    return choices.every((choice) => {
+      if (choice.fillTicks !== undefined) {
+        const text = targets.length > multi.length;
+        return multi.length > 0 && !text && choice.fillTicks.every((tick) => allowed.has(tick));
+      }
+      return !(multi.length > 0 && choice.fill !== undefined);
+    });
+  });
+}
+
 /**
  * The prompt of a link or leaf menu item, or null when it is not a usable one: 1 to
- * MAX_PROMPT_FIELDS fields, unique names, and no required field after an optional one.
+ * MAX_PROMPT_FIELDS fields, unique names, no required field after an optional one, a multiple
+ * field only last, and list fills that fit the multiple field that uses them.
  */
 export function parsePrompt(value: unknown): PromptField[] | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PROMPT_FIELDS) return null;
@@ -343,13 +419,14 @@ export function parsePrompt(value: unknown): PromptField[] | null {
   for (const entry of value as unknown[]) {
     const field = parsePromptField(entry);
     if (field === null || names.has(field.name) || (optional && field.required)) return null;
+    if (fields.some((earlier) => earlier.multiple === true)) return null;
     if (field.defaultFrom !== undefined && !choiceNames.has(field.defaultFrom)) return null;
     names.add(field.name);
     if (field.choices !== undefined) choiceNames.add(field.name);
     if (!field.required) optional = true;
     fields.push(field);
   }
-  return fields;
+  return fillsFit(fields) ? fields : null;
 }
 
 /**

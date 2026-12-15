@@ -69,6 +69,7 @@ export function askPrompt(
  * else on the first choice (required) or no choice (optional).
  */
 export function initialValue(field: PromptField, tab: string | null): string {
+  if (field.multiple === true) return "";
   const choices = field.choices;
   if (choices === undefined) return field.default ?? "";
   if (field.defaultSelectedTab === true && tab !== null) {
@@ -95,6 +96,7 @@ function dependentValue(
 ): string {
   const at = fields.findIndex((entry) => entry.name === field.defaultFrom);
   const source = fields[at];
+  if (field.multiple === true) return "";
   return source === undefined ? "" : choiceFill(source, values[at] ?? "");
 }
 
@@ -128,7 +130,7 @@ export function followChoice(
   const source = fields[index];
   if (source === undefined) return next;
   fields.forEach((field, at) => {
-    if (field.defaultFrom === source.name && edited[at] !== true) {
+    if (field.defaultFrom === source.name && field.multiple !== true && edited[at] !== true) {
       next[at] = choiceFill(source, value);
     }
   });
@@ -149,16 +151,74 @@ export function promptArgs(
   return [...fixed, ...typed];
 }
 
-/** Whether the values can be sent: every required field is filled and no gap precedes a value. */
-export function promptReady(fields: readonly PromptField[], values: readonly string[]): boolean {
-  const typed = fields.map((_field, index) => (values[index] ?? "").trim());
-  if (fields.some((field, index) => field.required && typed[index] === "")) return false;
+/**
+ * Whether the values can be sent: every required field is filled and no gap precedes a value. A
+ * multiple field counts as filled when at least one choice is ticked.
+ */
+export function promptReady(
+  fields: readonly PromptField[],
+  values: readonly string[],
+  ticked: readonly boolean[] = [],
+): boolean {
+  const filled = fields.map((field, index) => fieldFilled(field, values[index] ?? "", ticked));
+  if (fields.some((field, index) => field.required && !filled[index])) return false;
   let blank = false;
-  for (const value of typed) {
-    if (value === "") blank = true;
+  for (const ok of filled) {
+    if (!ok) blank = true;
     else if (blank) return false;
   }
   return true;
+}
+
+/** Whether a field has what it needs: a multiple field one tick, any other a non-blank value. */
+export function fieldFilled(
+  field: PromptField,
+  value: string,
+  ticked: readonly boolean[],
+): boolean {
+  if (field.multiple === true) return ticked.some(Boolean);
+  return value.trim() !== "";
+}
+
+/**
+ * Which choices of the multiple field start ticked, one flag per choice: its list `default`, else
+ * the fill of the choice picked in the field it names in `default_from`; none when that is blank or
+ * has no fill. Empty when no field is multiple. Never changes its inputs.
+ */
+export function startTicks(fields: readonly PromptField[], values: readonly string[]): boolean[] {
+  const field = fields.find((entry) => entry.multiple === true);
+  if (field === undefined) return [];
+  const choices = field.choices ?? [];
+  let ticks: readonly string[] = field.defaultTicks ?? [];
+  if (field.defaultFrom !== undefined) {
+    const at = fields.findIndex((entry) => entry.name === field.defaultFrom);
+    const picked = fields[at]?.choices?.find((choice) => choice.value === (values[at] ?? ""));
+    ticks = picked?.fillTicks ?? [];
+  }
+  return choices.map((choice) => ticks.includes(choice.value));
+}
+
+/**
+ * What the dialog sends, one element per value: each non-multiple field's trimmed value in field
+ * order, then the ticked choice values of the multiple field in choice order.
+ */
+export function promptValues(
+  fields: readonly PromptField[],
+  values: readonly string[],
+  ticked: readonly boolean[],
+): string[] {
+  const out: string[] = [];
+  const multi: string[] = [];
+  fields.forEach((field, index) => {
+    if (field.multiple === true) {
+      (field.choices ?? []).forEach((choice, at) => {
+        if (ticked[at] === true) multi.push(choice.value);
+      });
+    } else {
+      out.push(values[index] ?? "");
+    }
+  });
+  return [...out, ...multi];
 }
 
 /**

@@ -325,3 +325,55 @@ test("cancelling an output link's prompt sends nothing and shows no result", asy
   await expect(page.getByLabel("Command")).toBeFocused();
   expect(calls).toHaveLength(0);
 });
+
+const capturing: OutputLinkTarget = {
+  command: "demo.go",
+  args: ["north"],
+  prompt: [
+    {
+      name: "way",
+      label: "Way",
+      choices: [
+        { value: "all", label: "Everything", fill: ["a", "b", "c"] },
+        { value: "first", label: "First only", fill: ["a"] },
+      ],
+    },
+    {
+      name: "chans",
+      label: "Channels",
+      required: false,
+      choices: [
+        { value: "a", label: "Alpha" },
+        { value: "b", label: "Beta" },
+        { value: "c", label: "Gamma" },
+      ],
+      default_from: "way",
+      multiple: true,
+    },
+  ],
+};
+
+test("an output link's checkbox list starts on the first fill, follows the dropdown and sends the ticked values", async ({
+  page,
+}) => {
+  const calls = await open(page, { link: capturing });
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(3);
+  await dialog.getByLabel("Way").selectOption("first");
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await dialog.getByRole("checkbox", { name: "Gamma" }).check();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ command: "demo.go", args: ["north", "first", "a", "c"] });
+});
+
+test("cancelling an output link's checkbox list sends nothing", async ({ page }) => {
+  const calls = await open(page, { link: capturing });
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls).toHaveLength(0);
+});

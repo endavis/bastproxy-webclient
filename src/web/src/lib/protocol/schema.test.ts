@@ -12,6 +12,7 @@ import {
   MAX_COPY_TEXT,
   MAX_MENU_ITEMS,
   MAX_PROMPT_CHOICES,
+  MAX_PROMPT_MULTI_CHOICES,
   MAX_PROMPT_FIELDS,
   MAX_PROMPT_NAME,
   MAX_PROMPT_TEXT,
@@ -343,14 +344,23 @@ describe("the view renderer", () => {
     }
     for (const key of ["name", "label", "placeholder", "default"]) {
       expect(props[key]?.["minLength"]).toBe(1);
+    }
+    for (const key of ["name", "label", "placeholder"]) {
       expect(props[key]?.["not"]).toEqual({ pattern: "[\\r\\n]" });
     }
+    // A list default (multiple fields) is checked per item; a text default stays one line.
+    expect(props["default"]?.["not"]).toEqual({ type: "string", pattern: "[\\r\\n]" });
     expect(props["required"]?.["type"]).toBe("boolean");
   });
 
   it("allows as many choices as the client keeps, each a single line of text", () => {
     const props = viewDef("promptfield")["properties"] as Record<string, Json>;
-    expect(props["choices"]?.["$ref"]).toBe("#/$defs/promptchoices");
+    expect(props["choices"]?.["$ref"]).toBe("#/$defs/promptchoicesmulti");
+    // A field that is not multiple keeps the single-dropdown limit.
+    const branch = (viewDef("promptfield")["allOf"] as Json[])[0] as Record<string, Json>;
+    const single = branch["else"]?.["properties"] as Record<string, Json>;
+    expect(single["choices"]?.["$ref"]).toBe("#/$defs/promptchoices");
+    expect(viewDef("promptchoicesmulti")["maxItems"]).toBe(MAX_PROMPT_MULTI_CHOICES);
     expect(props["default_selected_tab"]?.["type"]).toBe("boolean");
     expect(viewDef("promptfield")["dependentRequired"]).toEqual({
       default_selected_tab: ["choices"],
@@ -372,7 +382,7 @@ describe("the view renderer", () => {
     const fill = (choice["properties"] as Record<string, Json>)["fill"];
     expect(fill?.["minLength"]).toBe(0);
     expect(fill?.["maxLength"]).toBe(MAX_PROMPT_TEXT);
-    expect(fill?.["not"]).toEqual({ pattern: "[\\r\\n]" });
+    expect(fill?.["not"]).toEqual({ type: "string", pattern: "[\\r\\n]" });
   });
 
   it("allows a default_from name as long as the client keeps, on one line, and not with default or choices", () => {
@@ -382,8 +392,12 @@ describe("the view renderer", () => {
     expect(from?.["maxLength"]).toBe(MAX_PROMPT_NAME);
     expect(from?.["not"]).toEqual({ pattern: "[\\r\\n]" });
     expect(viewDef("promptfield")["dependentSchemas"]).toEqual({
-      default_from: { not: { anyOf: [{ required: ["default"] }, { required: ["choices"] }] } },
+      default_from: { not: { required: ["default"] } },
+      multiple: { required: ["choices"] },
     });
+    // Only a multiple field may take its ticks from default_from with choices.
+    const branch = (viewDef("promptfield")["allOf"] as Json[])[0] as Record<string, Json>;
+    expect(branch["else"]?.["not"]).toEqual({ required: ["default_from", "choices"] });
   });
 
   it("allows as many menu items as the client keeps", () => {

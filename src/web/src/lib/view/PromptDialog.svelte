@@ -2,7 +2,14 @@
   import type { Attachment } from "svelte/attachments";
 
   import type { PromptField } from "./model";
-  import { followChoice, initialValues, promptReady } from "./prompt";
+  import {
+    fieldFilled,
+    followChoice,
+    initialValues,
+    promptReady,
+    promptValues,
+    startTicks,
+  } from "./prompt";
 
   let {
     title,
@@ -19,7 +26,7 @@
     fields: readonly PromptField[];
     /** The id of the tab the window shows, for a choices field that starts on it. */
     tab?: string | null;
-    /** Called with the field values in order, as typed (the caller trims them). */
+    /** Called with the field values in order, as typed (the caller trims them), then the ticked choices. */
     onsubmit: (values: string[]) => void;
     /** Called when the dialog closes any other way: Cancel, Close, Escape or a backdrop click. */
     oncancel: () => void;
@@ -35,12 +42,24 @@
   // Fields the user has typed in; a `default_from` field stops following its choice once edited.
   // svelte-ignore state_referenced_locally
   let edited = $state(fields.map(() => false));
-  const ready = $derived(promptReady(fields, values));
+  // Which choices of the multiple field (if any) are ticked, one flag per choice.
+  // svelte-ignore state_referenced_locally
+  let ticked = $state(startTicks(fields, values));
+  // Once the user ticks, unticks or presses All/None, picking a source choice stops resetting the ticks.
+  let ticksEdited = $state(false);
+  const ready = $derived(promptReady(fields, values, ticked));
   // Every required field is filled yet a blank field sits before a filled one.
   const gap = $derived(
     !ready &&
-      fields.every((field, index) => !field.required || (values[index] ?? "").trim() !== ""),
+      fields.every(
+        (field, index) => !field.required || fieldFilled(field, values[index] ?? "", ticked),
+      ),
   );
+
+  function tickAll(on: boolean): void {
+    ticked = ticked.map(() => on);
+    ticksEdited = true;
+  }
 
   // showModal() puts the dialog in the top layer, makes the rest of the page inert and gives
   // Escape its native close; a click on the backdrop lands on the dialog itself.
@@ -58,7 +77,7 @@
   function submit(event: SubmitEvent): void {
     event.preventDefault();
     if (!ready) return;
-    onsubmit([...values]);
+    onsubmit(promptValues(fields, values, ticked));
   }
 </script>
 
@@ -84,10 +103,52 @@
     </div>
     <p id={hintId} class="hint">{hint}</p>
     {#each fields as field, index (field.name)}
-      <label for={`${id}-field-${String(index)}`}>
-        {field.label}{field.required ? "" : " (optional)"}
-      </label>
-      {#if field.choices !== undefined}
+      {#if field.multiple === true}
+        <fieldset>
+          <legend>{field.label}{field.required ? "" : " (optional)"}</legend>
+          <div class="tickbar">
+            <button
+              type="button"
+              onclick={() => {
+                tickAll(true);
+              }}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onclick={() => {
+                tickAll(false);
+              }}
+            >
+              None
+            </button>
+          </div>
+          <div class="ticks">
+            {#each field.choices ?? [] as choice, at (choice.value)}
+              <label class="tick">
+                <!-- svelte-ignore a11y_autofocus -->
+                <input
+                  type="checkbox"
+                  autofocus={index === 0 && at === 0}
+                  bind:checked={ticked[at]}
+                  onchange={() => {
+                    ticksEdited = true;
+                  }}
+                />
+                {choice.label}
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+      {:else}
+        <label for={`${id}-field-${String(index)}`}>
+          {field.label}{field.required ? "" : " (optional)"}
+        </label>
+      {/if}
+      {#if field.multiple === true}
+        <!-- the checkbox group above is the control -->
+      {:else if field.choices !== undefined}
         <!-- svelte-ignore a11y_autofocus -->
         <select
           id={`${id}-field-${String(index)}`}
@@ -96,6 +157,7 @@
           bind:value={values[index]}
           onchange={(event) => {
             values = followChoice(fields, values, edited, index, event.currentTarget.value);
+            if (!ticksEdited) ticked = startTicks(fields, values);
           }}
         >
           {#if !field.required}
@@ -140,6 +202,8 @@
 
 <style>
   dialog {
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
     padding: 0;
     color: #e5e5e5;
     background: #1a1a1a;
@@ -182,6 +246,25 @@
     background: #000;
     border: 1px solid #888;
     padding: 0.25rem;
+  }
+  fieldset {
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #888;
+  }
+  .tickbar {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+  }
+  .ticks {
+    max-height: 16rem;
+    overflow-y: auto;
+  }
+  .tick {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
   p {
     margin: 0;

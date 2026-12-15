@@ -269,7 +269,7 @@ The view format (core ADR-0028) is vendored the same way: `view-v1.schema.json` 
 repository, path, full commit and sha256. `.prettierignore` skips the schema and the examples but not
 the `.source.json` files. `schema.test.ts` checks each file's sha256 and, with `BASTPROXY_CORE_DIR`
 set, its bytes against core. It also checks the renderer's constants in `view/model.ts`
-(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `SUBMENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, `BADGE_SPAN_KEYS`, `PROMPT_FIELD_KEYS`, `PROMPT_CHOICE_KEYS`, `MAX_PROMPT_FIELDS`, `MAX_PROMPT_CHOICES`, `MAX_PROMPT_NAME`, `MAX_PROMPT_TEXT`) against the schema, so a new node type, span
+(`VIEW_VERSION`, `NODE_TYPES`, `ALIGNS`, `SPAN_KEYS`, `MENU_ITEM_KEYS`, `SUBMENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, `BADGE_SPAN_KEYS`, `PROMPT_FIELD_KEYS`, `PROMPT_CHOICE_KEYS`, `MAX_PROMPT_FIELDS`, `MAX_PROMPT_CHOICES`, `MAX_PROMPT_MULTI_CHOICES`, `MAX_PROMPT_NAME`, `MAX_PROMPT_TEXT`) against the schema, so a new node type, span
 key, badge span key or menu item key in core fails `doit code_check` until the renderer knows it. To re-vendor, copy each file from the new
 core commit, update `commit` and `sha256` in its source file, then fix `view/model.ts` until the tests
 pass. The example views are also the renderer's test inputs.
@@ -466,7 +466,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
 | `model.ts`                             | The view types (menu items and the badge included: `ViewMenuItem`, `ViewBadgeSpan`, `MENU_ITEM_KEYS`, `SUBMENU_ITEM_KEYS`, `MAX_MENU_ITEMS`, `BADGE_SPAN_KEYS`, `MAX_COPY_TEXT`, `MAX_TOOLTIP_TEXT`, `PromptField`, `parsePrompt`, the `PROMPT_*` and `MAX_PROMPT_*` constants, and `DetailsNode`), `isView`, `parseView` (typed nodes; unknown or malformed parts skipped with a `console.warn`), `badgeText`, `viewSpanClass`, `spansText`, `windowTabs` and `applyWidth` |
 | `contrast.ts`                          | Pure WCAG helpers (`luminance`, `contrastRatio`, `pickText`) and `badgeChip(fg, bg)`, the fill and text colour of a badge chip                                                                                                                                                                                                                                                                   |
 | `ViewRenderer.svelte`                  | Header, body and footer, the window tab declaration and the link reply (published with `showLinkResult`); `runLink(link)` runs a link's call the way a click does, for the window menu's items                                                                                                                                                                                                   |
-| `prompt.ts`, `PromptDialog.svelte`, `PromptHost.svelte` | `promptLink`, `promptArgs`, `promptReady`, `initialValue`, `initialValues`, `choiceFill`, `followChoice` and the `askPrompt` / `onPromptRequest` channel; the modal dialog for a link's `prompt` and the host that shows one request at a time (see Prompts under the view format) |
+| `prompt.ts`, `PromptDialog.svelte`, `PromptHost.svelte` | `promptLink`, `promptArgs`, `promptReady`, `initialValue`, `initialValues`, `choiceFill`, `followChoice`, `fieldFilled`, `startTicks`, `promptValues` and the `askPrompt` / `onPromptRequest` channel; the modal dialog for a link's `prompt` and the host that shows one request at a time (see Prompts under the view format) |
 | `linkResult.ts`                        | `showLinkResult` and `onLinkResult`: how the reply to a window's link reaches the main output (`OutputPanel` listens; `PoppedWindow` relays it); a copy of the pattern in `terminal/activity.ts`                                                                                                                                                                                                 |
 | `ViewNodes.svelte`                     | The recursive dispatcher over `text`, `table`, `tabs` and `details` nodes (a `details` is a native `<details>` with `data-owns-focus`)                                                                                                                                                                                                                                                           |
 | `ViewLines.svelte`, `ViewSpans.svelte` | Lines with alignment, and spans (plain text, a link button or a copy button, each with a countdown and a tooltip when the span has them); `plain` leaves out the buttons, for a `details` summary                                                                                                                                                                                                |
@@ -600,6 +600,20 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     any `input` event marks it edited for the dialog's life, and it then ignores the dropdown. An
     optional dropdown on its blank option makes an unedited dependent empty, and several fields may
     name one source. An empty `fill` leaves a required dependent unfilled, so OK stays disabled.
+    A field with `multiple: true` (core #1086, #202; needs `choices`) is a multi-select: a
+    `<fieldset>` with a `<legend>` and one labelled checkbox per choice, plus **All** and **None**
+    buttons that tick or untick every choice. `parsePrompt` applies core's checks and drops the link
+    or item otherwise: it must be the last field, takes up to `MAX_PROMPT_MULTI_CHOICES` (256)
+    choices, needs a list `default` of choice values or a `default_from`, and refuses
+    `default_selected_tab`. With `default_from`, the source's choices carry a list `fill` (`fillTicks`)
+    of the values to tick, and a text `fill` there is refused. The ticks start from the default or
+    the picked choice's list fill (`startTicks`) and follow each later pick until the user changes a
+    tick or presses All or None. `required` means at least one tick (`fieldFilled`); the gap rule is
+    unchanged. OK appends the ticked values as separate args after the earlier values, in choice order
+    (`promptValues`); nothing ticked appends nothing. The choice list scrolls inside the dialog, which
+    is itself capped to the viewport. Enter on a checkbox submits; Enter on All or None only ticks.
+    It works from menu items, submenu children and links, docked or popped out. A client that does
+    not know `multiple` skips the whole link or item.
   - **Countdowns.** A span with `countdown` (epoch seconds, finite, 0 to 253402300799) and an optional
     `format` (`auto`, `mm:ss`, `h:mm:ss`) shows the time left in place of its text, and its text once
     the end has come; a link span stays a button. An invalid `countdown`, or a `format` without one,
@@ -1260,6 +1274,11 @@ empty|short|long`, keeps its header band the same height and clips long text;
   (an empty fill leaves it blank, no fill uses the label), follows the dropdown until typed in, and
   sends the pick and the label. Each test
   puts the tabs view back as `view-tabs.spec.ts` expects it;
+- `view-prompt-multi.spec.ts`: the "Integration menu" fixture's `echo` command and its "Pick channels"
+  and "Edit captures" items (core #1086, #202): the checkbox list starts on its default ticks, takes
+  All and None and sends the ticked values in choice order; nothing ticked sends only the fixed args;
+  the ticks follow the source dropdown's list fill until a box is changed; Cancel and Escape run
+  nothing; a popped-out window asks in its own tab;
 - `follow-end.spec.ts`: the fixture's "Integration follow" window (`bpwce2e/followview`, a
   `follow_end` view of two 40-line tabs, grown with `#bp.bpwce2e.followview.add`) opens at the
   bottom, stays there when lines are added, keeps its position when the reader scrolled up, and opens

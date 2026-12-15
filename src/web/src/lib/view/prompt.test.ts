@@ -11,6 +11,9 @@ import {
   promptArgs,
   promptLink,
   promptReady,
+  promptValues,
+  startTicks,
+  fieldFilled,
   type PromptRequest,
 } from "./prompt";
 
@@ -295,5 +298,101 @@ describe("default_from", () => {
     followChoice(fields, values, edited, 0, "two");
     expect(values).toEqual(["one", "First", "First"]);
     expect(edited).toEqual([false, false, false]);
+  });
+});
+
+describe("multiple fields", () => {
+  const choices = [
+    { value: "a", label: "A" },
+    { value: "b", label: "B" },
+    { value: "c", label: "C" },
+  ];
+  const multi = (extra: Partial<PromptField> = {}): PromptField => ({
+    name: "m",
+    label: "M",
+    required: true,
+    choices,
+    multiple: true,
+    defaultTicks: ["a", "c"],
+    ...extra,
+  });
+  const source: PromptField = {
+    name: "tab",
+    label: "Tab",
+    required: true,
+    choices: [
+      { value: "all", label: "All", fillTicks: ["a", "b", "c"] },
+      { value: "some", label: "Some", fillTicks: ["b"] },
+      { value: "blank", label: "Blank", fillTicks: [] },
+      { value: "plain", label: "Plain" },
+    ],
+  };
+  const from = multi({ defaultFrom: "tab", defaultTicks: undefined });
+
+  it("leaves the multiple field's slot empty at the start", () => {
+    expect(initialValues([field("t"), multi()], null)).toEqual(["", ""]);
+    expect(initialValues([source, from], null)).toEqual(["all", ""]);
+  });
+
+  it("does not let a pick fill the multiple field's slot", () => {
+    expect(followChoice([source, from], ["all", ""], [false, false], 0, "some")).toEqual([
+      "some",
+      "",
+    ]);
+  });
+
+  it("starts ticks from the default, in choice order", () => {
+    expect(startTicks([multi()], [""])).toEqual([true, false, true]);
+    expect(startTicks([multi({ defaultTicks: [] })], [""])).toEqual([false, false, false]);
+  });
+
+  it("starts ticks from the picked source choice's fill", () => {
+    expect(startTicks([source, from], ["all", ""])).toEqual([true, true, true]);
+    expect(startTicks([source, from], ["some", ""])).toEqual([false, true, false]);
+    expect(startTicks([source, from], ["blank", ""])).toEqual([false, false, false]);
+    expect(startTicks([source, from], ["plain", ""])).toEqual([false, false, false]);
+    expect(startTicks([source, from], ["", ""])).toEqual([false, false, false]);
+  });
+
+  it("has no ticks without a multiple field", () => {
+    expect(startTicks([field("a")], ["x"])).toEqual([]);
+  });
+
+  it("counts a multiple field filled when one choice is ticked", () => {
+    expect(fieldFilled(multi(), "", [false, true, false])).toBe(true);
+    expect(fieldFilled(multi(), "", [false, false, false])).toBe(false);
+    expect(fieldFilled(field("a"), " x ", [])).toBe(true);
+    expect(fieldFilled(field("a"), "  ", [])).toBe(false);
+  });
+
+  it("needs a tick when the multiple field is required, not when optional", () => {
+    expect(promptReady([multi()], [""], [false, false, false])).toBe(false);
+    expect(promptReady([multi()], [""], [false, true, false])).toBe(true);
+    expect(promptReady([multi({ required: false })], [""], [false, false, false])).toBe(true);
+  });
+
+  it("blocks a blank optional field before a ticked multiple field", () => {
+    const fields = [field("a", false), multi({ required: false })];
+    expect(promptReady(fields, ["", ""], [true, false, false])).toBe(false);
+    expect(promptReady(fields, ["x", ""], [true, false, false])).toBe(true);
+  });
+
+  it("sends the single values in field order, then the ticked choices in choice order", () => {
+    expect(promptValues([field("t"), multi()], ["x", ""], [true, false, true])).toEqual([
+      "x",
+      "a",
+      "c",
+    ]);
+    expect(promptValues([multi()], [""], [false, false, false])).toEqual([]);
+    expect(promptValues([field("t")], ["x"], [])).toEqual(["x"]);
+  });
+
+  it("does not change what it was given", () => {
+    const values = ["x", ""];
+    const ticked = [true, false, true];
+    promptValues([field("t"), multi()], values, ticked);
+    startTicks([field("t"), multi()], values);
+    expect(values).toEqual(["x", ""]);
+    expect(ticked).toEqual([true, false, true]);
   });
 });

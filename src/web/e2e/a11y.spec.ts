@@ -5,6 +5,7 @@ import {
   hello,
   layoutProxy,
   linkedOutput,
+  type OutputLinkTarget,
   output,
   pluginProxy,
   snapshot,
@@ -775,4 +776,55 @@ test("axe finds nothing with a command's Help section open", async ({ page }) =>
   await box.locator("details.more summary").nth(1).click();
   await expect(box.locator("details.more[open]")).toHaveCount(2);
   expect(await violations(page)).toEqual([]);
+});
+
+const multiLink = (count: number): OutputLinkTarget => ({
+  command: "demo.go",
+  prompt: [
+    {
+      name: "a",
+      label: "Channels",
+      choices: Array.from({ length: count }, (_, index) => ({
+        value: `c${String(index)}`,
+        label: `Channel ${String(index)}`,
+      })),
+      default: ["c0"],
+      multiple: true,
+    },
+  ],
+});
+
+test("axe finds nothing with a checkbox list open", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(linkedOutput("exits: ", "go north", multiLink(4), " end", "r1"));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByRole("group", { name: "Channels" })).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Channel 0" })).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "None" }).click();
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
+  expect(await violations(page)).toEqual([]);
+});
+
+// Rows scrolled out of the list's own box lie under the buttons below it; axe cannot tell the box
+// clips them and reports their colour contrast as incomplete ("partially obscured"). The
+// violations themselves are still checked.
+test("axe finds no violation with a 100-choice checkbox list open", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(linkedOutput("exits: ", "go north", multiLink(100), " end", "r1"));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(100);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((result) => result.id)).toEqual([]);
+  const unclear = results.incomplete.filter((result) => result.id === "color-contrast");
+  const targets = unclear.flatMap((result) => result.nodes.map((node) => node.target.join(" ")));
+  expect(targets.every((target) => target.startsWith(".tick:nth-child("))).toBe(true);
 });

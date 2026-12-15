@@ -357,3 +357,145 @@ describe("PromptDialog default_from", () => {
     expect(inputs()[0]?.value).toBe("");
   });
 });
+
+describe("PromptDialog multiple field", () => {
+  const choices = [
+    { value: "a", label: "Alpha" },
+    { value: "b", label: "Beta" },
+    { value: "c", label: "Gamma" },
+  ];
+  const multi = (extra: Partial<PromptField> = {}): PromptField =>
+    field("ch", { label: "Channels", choices, multiple: true, defaultTicks: ["a", "c"], ...extra });
+  const source = (): PromptField =>
+    field("tab", {
+      choices: [
+        { value: "all", label: "All tabs", fillTicks: ["a", "b", "c"] },
+        { value: "one", label: "One tab", fillTicks: ["b"] },
+        { value: "none", label: "No tab", fillTicks: [] },
+      ],
+    });
+  const from = (extra: Partial<PromptField> = {}): PromptField =>
+    multi({ defaultFrom: "tab", defaultTicks: undefined, ...extra });
+  const boxes = (): HTMLInputElement[] => [
+    ...target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+  ];
+  const state = (): boolean[] => boxes().map((box) => box.checked);
+  const button = (name: string): HTMLButtonElement => {
+    const found = [...target.querySelectorAll("button")].find((b) => b.textContent.trim() === name);
+    if (!found) throw new Error(`no ${name}`);
+    return found;
+  };
+
+  async function click(element: HTMLElement): Promise<void> {
+    element.click();
+    await tick();
+    flushSync();
+  }
+
+  async function pick(value: string): Promise<void> {
+    const select = target.querySelector("select");
+    if (!select) throw new Error("no select");
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    flushSync();
+  }
+
+  it("shows a fieldset named by a legend with one labelled checkbox per choice", () => {
+    render([multi()]);
+    const group = target.querySelector("fieldset");
+    expect(group?.querySelector("legend")?.textContent).toBe("Channels");
+    expect(boxes()).toHaveLength(3);
+    expect(boxes().map((box) => box.closest("label")?.textContent.trim())).toEqual([
+      "Alpha",
+      "Beta",
+      "Gamma",
+    ]);
+    expect(group?.hasAttribute("aria-required")).toBe(false);
+    expect(target.querySelector("select")).toBeNull();
+  });
+
+  it("marks an optional multiple field in its legend", () => {
+    render([multi({ required: false })]);
+    expect(target.querySelector("legend")?.textContent).toBe("Channels (optional)");
+  });
+
+  it("starts the boxes on the default ticks", () => {
+    render([multi()]);
+    expect(state()).toEqual([true, false, true]);
+  });
+
+  it("sends the ticked choices in choice order, after the earlier fields", async () => {
+    const onsubmit = vi.fn();
+    render([field("t"), multi()], onsubmit);
+    await type(0, "x");
+    await click(boxes()[1] as HTMLElement);
+    await click(boxes()[0] as HTMLElement);
+    expect(state()).toEqual([false, true, true]);
+    await submit();
+    expect(onsubmit).toHaveBeenCalledWith(["x", "b", "c"]);
+  });
+
+  it("appends nothing when an optional multiple field has nothing ticked", async () => {
+    const onsubmit = vi.fn();
+    render([multi({ required: false, defaultTicks: [] })], onsubmit);
+    expect(ok().disabled).toBe(false);
+    await submit();
+    expect(onsubmit).toHaveBeenCalledWith([]);
+  });
+
+  it("needs a tick when the field is required", async () => {
+    const onsubmit = vi.fn();
+    render([multi({ defaultTicks: ["b"] })], onsubmit);
+    expect(ok().disabled).toBe(false);
+    await click(boxes()[1] as HTMLElement);
+    expect(ok().disabled).toBe(true);
+    await submit();
+    expect(onsubmit).not.toHaveBeenCalled();
+    await click(boxes()[2] as HTMLElement);
+    expect(ok().disabled).toBe(false);
+  });
+
+  it("ticks every box with All and none with None", async () => {
+    render([multi()]);
+    expect(button("All").type).toBe("button");
+    await click(button("All"));
+    expect(state()).toEqual([true, true, true]);
+    await click(button("None"));
+    expect(state()).toEqual([false, false, false]);
+    expect(ok().disabled).toBe(true);
+  });
+
+  it("starts on the first source choice's fill and follows the pick until a tick is edited", async () => {
+    render([source(), from()]);
+    expect(state()).toEqual([true, true, true]);
+    await pick("one");
+    expect(state()).toEqual([false, true, false]);
+    await pick("none");
+    expect(state()).toEqual([false, false, false]);
+    await click(boxes()[0] as HTMLElement);
+    await pick("all");
+    expect(state()).toEqual([true, false, false]);
+  });
+
+  it("stops following the pick after All or None", async () => {
+    render([source(), from()]);
+    await click(button("None"));
+    await pick("one");
+    expect(state()).toEqual([false, false, false]);
+  });
+
+  it("submits the source pick then the ticked values", async () => {
+    const onsubmit = vi.fn();
+    render([source(), from()], onsubmit);
+    await pick("one");
+    await submit();
+    expect(onsubmit).toHaveBeenCalledWith(["one", "b"]);
+  });
+
+  it("shows the gap note when a blank optional field sits before ticked boxes", () => {
+    render([field("t", { required: false }), multi()]);
+    expect(ok().disabled).toBe(true);
+    expect(target.querySelector(".note")?.textContent).toContain("empty field");
+  });
+});

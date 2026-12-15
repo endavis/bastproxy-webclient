@@ -1784,3 +1784,237 @@ test("a menu item's text field starts on the fill of the tab that is shown", asy
   });
   expect(harness.problems).toEqual([]);
 });
+
+const channelChoices = (count = 5): Record<string, unknown>[] =>
+  Array.from({ length: count }, (_, index) => ({
+    value: `ch${String(index)}`,
+    label: `Channel ${String(index)}`,
+  }));
+
+const multiView = (count = 5): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Multi view",
+  body: [
+    {
+      type: "text",
+      lines: [
+        {
+          spans: [
+            {
+              text: "edit captures",
+              fg: null,
+              bg: null,
+              bold: false,
+              link: {
+                command: "demo:captures",
+                args: ["s"],
+                prompt: [
+                  {
+                    name: "tab",
+                    label: "Tab",
+                    choices: [
+                      {
+                        value: "all",
+                        label: "All tabs",
+                        fill: channelChoices(count).map((c) => c["value"]),
+                      },
+                      { value: "none", label: "No tabs", fill: [] },
+                      { value: "one", label: "One tab", fill: ["ch1"] },
+                    ],
+                  },
+                  {
+                    name: "channels",
+                    label: "Channels",
+                    required: false,
+                    choices: channelChoices(count),
+                    default_from: "tab",
+                    multiple: true,
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  menu: [
+    {
+      label: "Pick channels",
+      command: "demo:channels",
+      args: ["m"],
+      prompt: [
+        {
+          name: "channels",
+          label: "Channels",
+          choices: channelChoices(count),
+          default: ["ch0", "ch3"],
+          multiple: true,
+        },
+      ],
+    },
+    {
+      label: "Tools",
+      items: [
+        {
+          label: "Pick sub",
+          command: "demo:channels",
+          args: ["s"],
+          prompt: [
+            {
+              name: "channels",
+              label: "Channels",
+              required: false,
+              choices: channelChoices(count),
+              default: [],
+              multiple: true,
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+test("a menu item's checkbox list starts on its default, takes All and None, and sends the ticked values in choice order", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: multiView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Multi view");
+  await page.getByRole("menuitem", { name: "Pick channels", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick channels" });
+  const group = dialog.getByRole("group", { name: "Channels" });
+  await expect(group.getByRole("checkbox")).toHaveCount(5);
+  await expect(group.getByRole("checkbox", { name: "Channel 0" })).toBeFocused();
+  await expect(group.getByRole("checkbox", { name: "Channel 0" })).toBeChecked();
+  await expect(group.getByRole("checkbox", { name: "Channel 1" })).not.toBeChecked();
+  await expect(group.getByRole("checkbox", { name: "Channel 3" })).toBeChecked();
+  expect(ofType(harness, "call")).toHaveLength(0);
+
+  await dialog.getByRole("button", { name: "None" }).click();
+  await expect(group.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "All" }).click();
+  await expect(group.getByRole("checkbox", { checked: true })).toHaveCount(5);
+  await group.getByRole("checkbox", { name: "Channel 2" }).uncheck();
+  await group.getByRole("checkbox", { name: "Channel 0" }).uncheck();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:channels",
+    args: ["m", "ch1", "ch3", "ch4"],
+  });
+  await expect(page.getByLabel("Command")).toBeFocused();
+  expect(harness.problems).toEqual([]);
+});
+
+test("a submenu child's optional checkbox list sends only its fixed args when nothing is ticked", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: multiView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Multi view", "Tools");
+  await page.getByRole("menuitem", { name: "Pick sub", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick sub" });
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({ command: "demo:channels", args: ["s"] });
+  expect(harness.problems).toEqual([]);
+});
+
+test("a span link's checkbox list follows the source dropdown until a box is changed", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: multiView() });
+  await toggle(page, "test.alpha");
+  await win(page, "Multi view").getByRole("button", { name: "edit captures" }).click();
+  const dialog = page.getByRole("dialog", { name: "demo:captures" });
+  const ticked = dialog.getByRole("checkbox", { checked: true });
+  await expect(ticked).toHaveCount(5);
+  await dialog.getByLabel("Tab").selectOption("one");
+  await expect(ticked).toHaveCount(1);
+  await expect(dialog.getByRole("checkbox", { name: "Channel 1" })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Channel 4" }).check();
+  await dialog.getByLabel("Tab").selectOption("none");
+  await expect(ticked).toHaveCount(2);
+  await dialog.getByLabel("Tab").selectOption("one");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:captures",
+    args: ["s", "one", "ch1", "ch4"],
+  });
+  expect(harness.problems).toEqual([]);
+});
+
+test("cancelling a checkbox list, with Cancel or Escape, sends nothing", async ({ page }) => {
+  const harness = await start(page, { data: multiView() });
+  await toggle(page, "test.alpha");
+  const dialog = page.getByRole("dialog", { name: "Pick channels" });
+  await openWindowMenu(page, "Multi view");
+  await page.getByRole("menuitem", { name: "Pick channels", exact: true }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await openWindowMenu(page, "Multi view");
+  await page.getByRole("menuitem", { name: "Pick channels", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(ofType(harness, "call")).toHaveLength(0);
+  expect(harness.problems).toEqual([]);
+});
+
+test("a long checkbox list scrolls inside the dialog and its last box can be ticked", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: multiView(100) });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Multi view");
+  await page.getByRole("menuitem", { name: "Pick channels", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick channels" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(100);
+  const viewport = page.viewportSize();
+  const box = await dialog.boundingBox();
+  if (viewport === null || box === null) throw new Error("no geometry");
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  const last = dialog.getByRole("checkbox", { name: "Channel 99" });
+  await last.scrollIntoViewIfNeeded();
+  await last.check();
+  const ok = dialog.getByRole("button", { name: "OK" });
+  await expect(ok).toBeInViewport();
+  await ok.click();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:channels",
+    args: ["m", "ch0", "ch3", "ch99"],
+  });
+  expect(harness.problems).toEqual([]);
+});
+
+test("Enter on a checkbox submits the ticked values, Enter on All only ticks them", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: multiView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Multi view");
+  await page.getByRole("menuitem", { name: "Pick channels", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick channels" });
+  await dialog.getByRole("button", { name: "All" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(5);
+  expect(ofType(harness, "call")).toHaveLength(0);
+  await dialog.getByRole("checkbox", { name: "Channel 4" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    args: ["m", "ch0", "ch1", "ch2", "ch3", "ch4"],
+  });
+  expect(harness.problems).toEqual([]);
+});
