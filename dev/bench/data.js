@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797269725652,
+  "lastUpdate": 1797325579963,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5428,6 +5428,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.8666835715893675e-7",
             "extra": "mean: 2.0045378898374966 usec\nrounds: 54413"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4e9031338fd8f5802e79449e6d8f81cb9030a7e9",
+          "message": "fix: stamp the web client build with its git version, not the last synced one (merges PR #209, addresses #203)\n\nfix: stamp the web client version from git, not the last environment sync\n\nhatch-vcs writes the installed package metadata only on install or sync, so\nin a git checkout `doit web_build` stamped the commit the environment was\nlast synced at. `_build_env` now works the version out from git in the form\nhatch-vcs uses (tag, next dev version past a tag, dirty date suffix), as\ncore's packageversion.git_version does, and falls back to the installed\nmetadata when the project is not a tracked checkout or git fails.\n`_check_build_version` reads the same `_build_env` value, so it checks the\nbundle against what the build stamped.\n\nAddresses #203\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-15T09:05:37Z",
+          "tree_id": "cd4d7f8aad59b67cd7d8d0c773f8e3292ff2e013",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/4e9031338fd8f5802e79449e6d8f81cb9030a7e9"
+        },
+        "date": 1797325579532,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12592768.933729272,
+            "unit": "iter/sec",
+            "range": "stddev: 8.876076013146461e-9",
+            "extra": "mean: 79.41065267397519 nsec\nrounds: 133405"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12984519.317629298,
+            "unit": "iter/sec",
+            "range": "stddev: 8.785298380776743e-9",
+            "extra": "mean: 77.01478780521997 nsec\nrounds: 135300"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9992825.858661106,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0993310201077167e-8",
+            "extra": "mean: 100.0717929186435 nsec\nrounds: 103853"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3439123.2770148357,
+            "unit": "iter/sec",
+            "range": "stddev: 4.865280028708943e-7",
+            "extra": "mean: 290.77178090225414 nsec\nrounds: 191315"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 763771.6493468708,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3033068914659325e-7",
+            "extra": "mean: 1.3092918555632913 usec\nrounds: 83161"
           }
         ]
       }
