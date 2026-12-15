@@ -10,10 +10,12 @@ Commands use double quotes only, because ``cmd.exe`` does not read single quotes
 """
 
 import contextlib
+import datetime
 import os
 import platform
 import re
 import shutil
+import subprocess  # nosec B404  # git runs with list args, no shell, a short timeout
 import sys
 import tarfile
 import tempfile
@@ -40,6 +42,18 @@ _NODE_MODULES_MARKER = f"{WEB_DIR}/node_modules/.package-lock.json"
 _URL_ATTRIBUTES = frozenset({"src", "href", "action", "poster", "srcset"})
 _BLOCKED_URL_PREFIXES = ("http:", "https:", "data:", "javascript:", "//", "/")
 _VERSION_PATTERN = re.compile(r"v?(\d+\.\d+\.\d+)")
+_TAG_PATTERN = re.compile(r"^[vd]?(\d+(?:\.\d+)*)$")
+_SHA_PATTERN = re.compile(r"^[0-9a-f]{7,64}$")
+_GIT_TIMEOUT_SECONDS = 5.0
+_GIT_ENV_DROP = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+)
 _ARCHITECTURES = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}
 _DOWNLOAD_TIMEOUT_SECONDS = 120
 _DOWNLOAD_CHUNK = 1024 * 1024
@@ -327,16 +341,118 @@ def _check_build_output() -> None:
     console.print("[bold green]✓ web build fits the CSP.[/bold green]")
 
 
+def _run_git(directory: Path, *args: str) -> str | None:
+    """Run ``git`` in ``directory`` and return its stripped output, or None on any failure.
+
+    Runs with list arguments and no shell, a timeout, and the repository-selecting variables
+    dropped so the answer is about ``directory`` itself.
+    """
+    git = shutil.which("git")
+    if git is None:
+        return None
+    env = {key: value for key, value in os.environ.items() if key not in _GIT_ENV_DROP}
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    try:
+        result = subprocess.run(
+            [git, *args],
+            cwd=directory,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=_GIT_TIMEOUT_SECONDS,
+            check=False,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
+def _format_git_version(
+    tag: str | None, distance: int, sha: str, dirty: bool, today: datetime.date
+) -> str | None:
+    """Build the hatch-vcs style version from git's facts, or None for an unusual tag.
+
+    ``X.Y.Z`` on a tag, ``X.Y.(Z+1).devN+g<hash>`` past one, and ``.dYYYYMMDD`` when dirty.
+    With no tag the base is ``0.0.0`` and ``distance`` is the commit count.
+    """
+    if tag is None:
+        release = "0.0.0"
+    else:
+        match = _TAG_PATTERN.match(tag)
+        if match is None:
+            return None
+        release = match.group(1)
+        if distance == 0 and not dirty:
+            return release
+    parts = release.split(".")
+    parts[-1] = str(int(parts[-1]) + 1)
+    version = f"{'.'.join(parts)}.dev{distance}+g{sha[:9]}"
+    if dirty:
+        version += f".d{today:%Y%m%d}"
+    return version
+
+
+def _checkout_version(
+    directory: Path | None = None, today: datetime.date | None = None
+) -> str | None:
+    """Return the project's version worked out from git, or None.
+
+    hatch-vcs writes the installed metadata only on install or sync, so in a git checkout it
+    goes stale. None means the project is not a tracked git checkout, git is missing or fails,
+    or the nearest tag is not a plain release tag; the caller then uses the installed metadata.
+
+    Args:
+        directory: The project root; the repository holding this file when omitted.
+        today: The date for the dirty suffix; the current UTC date when omitted.
+    """
+    root = Path(__file__).resolve().parents[2] if directory is None else directory
+    if _run_git(root, "ls-files", "--error-unmatch", "--", "pyproject.toml") is None:
+        return None
+    sha = _run_git(root, "rev-parse", "HEAD")
+    if sha is None or _SHA_PATTERN.match(sha) is None:
+        return None
+    tag: str | None
+    described = _run_git(root, "describe", "--tags", "--long", "--abbrev=40", "--match", "*[0-9]*")
+    if described is not None:
+        parts = described.rsplit("-", 2)
+        if len(parts) != 3 or not parts[1].isdigit() or not parts[2].startswith("g"):
+            return None
+        tag, distance = parts[0], int(parts[1])
+    else:
+        count = _run_git(root, "rev-list", "--count", "HEAD")
+        if count is None or not count.isdigit():
+            return None
+        tag, distance = None, int(count)
+    status = _run_git(root, "status", "--porcelain", "--untracked-files=no")
+    if status is None:
+        return None
+    day = today if today is not None else datetime.datetime.now(datetime.UTC).date()
+    return _format_git_version(tag, distance, sha, bool(status), day)
+
+
+def _build_version() -> str:
+    """Return the client version to stamp: from git in a checkout, else the installed one.
+
+    Raises:
+        importlib.metadata.PackageNotFoundError: Outside a git checkout when the package is not
+            installed.
+    """
+    return _checkout_version() or _project_version()
+
+
 def _build_env() -> dict[str, str]:
     """Return the npm environment for the build, with the client version in it.
 
-    ``BASTPROXY_WEBCLIENT_VERSION`` carries the installed package version, which ``vite.config.ts``
-    bakes into the bundle. It is left out when the package is not installed, so the bundle says
-    ``dev``.
+    ``BASTPROXY_WEBCLIENT_VERSION`` carries the version ``vite.config.ts`` bakes into the
+    bundle: worked out from git in a checkout, else the installed package version. It is left
+    out when neither is available, so the bundle says ``dev``.
     """
     env = _node_env()
     with contextlib.suppress(metadata.PackageNotFoundError):
-        env["BASTPROXY_WEBCLIENT_VERSION"] = _project_version()
+        env["BASTPROXY_WEBCLIENT_VERSION"] = _build_version()
     return env
 
 
