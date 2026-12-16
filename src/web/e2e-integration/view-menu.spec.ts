@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "./frames";
 import { PASSWORD, login, openWindow, runCommand, trackProblems } from "./proxy";
 
 const TITLE = "Integration menu";

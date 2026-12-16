@@ -1,5 +1,6 @@
-import { expect, test, type WebSocketRoute } from "@playwright/test";
+import type { WebSocketRoute } from "@playwright/test";
 
+import { expect, test } from "./frames";
 import { PASSWORD, login, runCommand, trackProblems } from "./proxy";
 
 // These run in real time: the heartbeat waits 15 s of silence, then 5 s for an answer.

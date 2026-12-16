@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "./frames";
 import { PASSWORD, VIEW_PASSWORD, login, openWindow, trackProblems } from "./proxy";
 
 test("a full session can send and the proxy's version shows in About", async ({ page }) => {

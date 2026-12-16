@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "./frames";
 import { PASSWORD, login, runCommand, trackProblems } from "./proxy";
 
 test("the input regains the focus after a tab switch, with output text selected", async ({

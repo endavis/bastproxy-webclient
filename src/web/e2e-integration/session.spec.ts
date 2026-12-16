@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "./frames";
 import { PASSWORD, login, runCommand } from "./proxy";
 
 test("an ended session shows the login dialog and the link logs in again", async ({ page }) => {
