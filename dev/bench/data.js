@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797438562601,
+  "lastUpdate": 1797440234555,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5723,6 +5723,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2572775927706358e-7",
             "extra": "mean: 1.6387741625366676 usec\nrounds: 63764"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "38fd8dd5c3224a337adad794356e8d78d187bdf8",
+          "message": "feat: list only the source choice's subset in a dependent multi-select (merges PR #218, addresses #216)\n\nA choice of the source dropdown of a multi-select prompt field may carry\noptions (core bastproxy#1098): the subset of the multi field's choices to\nlist while that choice is picked.\n\n- Re-vendor the socket and view schemas and the prompt.json example from\n  core 21fec2fc.\n- parsePrompt keeps options and refuses one where a list fill is not allowed,\n  that names an unknown choice value, or that lacks a fill entry.\n- The dialog lists only the picked choice's subset in choices order with its\n  fill ticks; All ticks only listed boxes; a pick clears ticks on hidden\n  choices; only ticked listed choices are sent. No options lists the whole\n  list; an empty list lists nothing.\n- Unit, mocked e2e and integration tests, run against core 21fec2fc.\n\nAddresses #216\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T16:56:25Z",
+          "tree_id": "2eb113dd9dc98ca39896ae3b5499b1243b0c17a2",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/38fd8dd5c3224a337adad794356e8d78d187bdf8"
+        },
+        "date": 1797440233807,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12388153.556914872,
+            "unit": "iter/sec",
+            "range": "stddev: 9.83918468135786e-9",
+            "extra": "mean: 80.72227999158244 nsec\nrounds: 131597"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12917060.08225493,
+            "unit": "iter/sec",
+            "range": "stddev: 9.204860187294022e-9",
+            "extra": "mean: 77.41699687328776 nsec\nrounds: 135925"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9621430.58807713,
+            "unit": "iter/sec",
+            "range": "stddev: 1.106747286103146e-8",
+            "extra": "mean: 103.93464785155747 nsec\nrounds: 99177"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3473487.992367741,
+            "unit": "iter/sec",
+            "range": "stddev: 4.141459828181066e-8",
+            "extra": "mean: 287.89505021963214 nsec\nrounds: 194818"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 765659.5921792617,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3730931724731646e-7",
+            "extra": "mean: 1.3060634389151269 usec\nrounds: 83753"
           }
         ]
       }
