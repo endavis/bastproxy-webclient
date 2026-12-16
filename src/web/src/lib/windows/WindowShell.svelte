@@ -38,6 +38,7 @@
     pickTab,
     sameTabs,
     savedTab,
+    visibleTabs,
     type WindowTab,
     type WindowTabs,
   } from "./tabs";
@@ -72,6 +73,12 @@
     onlower = undefined,
     onpopout = undefined,
     filled = false,
+    locked = false,
+    titlebar = true,
+    tabline = true,
+    resizable = true,
+    maxTabs = undefined,
+    peek = false,
     ontab = () => undefined,
     onclose,
     children,
@@ -131,6 +138,18 @@
      * cannot be moved, resized or shaded, and its close button and menu return it to the main page.
      */
     filled?: boolean;
+    /** Whether the user cannot move or resize the window; its content still fits and a plugin can place it. */
+    locked?: boolean;
+    /** Whether the title bar is drawn; a shaded window still shows it. */
+    titlebar?: boolean;
+    /** Whether the tab bar is drawn. */
+    tabline?: boolean;
+    /** Whether the user can resize the window. */
+    resizable?: boolean;
+    /** The most tabs the tab bar draws; the active tab is always drawn. */
+    maxTabs?: number | undefined;
+    /** Whether the body shows (clipped) while the window is shaded. */
+    peek?: boolean;
     ontab?: (name: string) => void;
     onclose: () => void;
     children: Snippet<[WindowTabs]>;
@@ -149,6 +168,9 @@
   const names = $derived(declared.map((tab) => tab.id));
   const active = $derived(pickTab(declared, saved));
   const tabbed = $derived(declared.length > 1);
+  const showTabs = $derived(tabbed && tabline);
+  const shownTabs = $derived(visibleTabs(declared, active, maxTabs));
+  const showTitle = $derived(titlebar || shaded || filled);
   let neighboured = false;
   const tabs: WindowTabs = {
     get active() {
@@ -225,7 +247,7 @@
 
   $effect(() => {
     const update = (): void => {
-      const next = drawnParts(body ?? undefined, tabbed);
+      const next = drawnParts(body ?? undefined, showTabs);
       if (!sameParts(next, drawn)) drawn = next;
     };
     update();
@@ -287,12 +309,12 @@
   // closed-then-reopened windows are never drawn again under live updates (#204). The DOM apply and
   // `current` stay synchronous; only the write to the store waits a microtask.
   function fit(defer = false): void {
-    if (filled || !autoWidth || shaded || element == null || body == null || bar == null) return;
+    if (filled || !autoWidth || shaded || element == null || body == null) return;
     // The title bar and the tab bar set floors: a window narrower than the title bar cuts the title
     // and wraps the buttons, and one narrower than the tab bar scrolls it sideways.
     const needed = Math.max(
       measureWidth(element, body),
-      measureTitleWidth(element, bar),
+      bar == null ? 0 : measureTitleWidth(element, bar),
       tabBar == null ? 0 : measureTabsWidth(element, tabBar),
     );
     const wide = fitWidth(current, needed, viewport());
@@ -333,6 +355,9 @@
       bar,
       tabBar,
       declared,
+      titlebar,
+      tabline,
+      maxTabs,
     ];
     untrack(() => {
       fit(true);
@@ -394,6 +419,8 @@
 
   function begin(mode: "move" | "resize", event: PointerEvent): void {
     if (filled || event.button !== 0) return;
+    if (locked && mode === "move") return;
+    if (!resizable && mode === "resize") return;
     event.preventDefault();
     const target = event.currentTarget;
     if (target instanceof Element && typeof target.setPointerCapture === "function") {
@@ -448,6 +475,8 @@
     const step = delta[event.key];
     if (step === undefined) return;
     event.preventDefault();
+    if (locked) return;
+    if (event.shiftKey && !resizable) return;
     // A shaded window has no height to change.
     if (shaded && event.shiftKey && step[0] === 0) return;
     if (autoWidth && event.shiftKey) onautowidth?.(false);
@@ -649,6 +678,7 @@
   }
 
   function ontabkeydown(event: KeyboardEvent): void {
+    const names = shownTabs.map((tab) => tab.id);
     const at = active === null ? -1 : names.indexOf(active);
     let next: number;
     switch (event.key) {
@@ -677,89 +707,101 @@
   }
 </script>
 
+{#snippet colorPicker()}
+  <input
+    bind:this={picker}
+    class="picker"
+    type="color"
+    tabindex="-1"
+    aria-label="Colour for {title}"
+    onchange={onpicked}
+  />
+{/snippet}
+
 <section
   bind:this={element}
   class="window"
   class:shaded
   class:filled
+  class:peek
   data-owns-focus
   data-window={name}
   aria-label={badge.length > 0 ? `${title}, ${badgeText(badge)}` : title}
   onpointerdowncapture={() => onraise?.()}
   onfocusin={() => onraise?.()}
 >
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-  <div
-    bind:this={bar}
-    class="title"
-    role="group"
-    tabindex="0"
-    aria-label="{title} window: arrows move, Shift and arrows resize, Escape returns to the input"
-    {onkeydown}
-    onpointerdown={(event) => {
-      const onControl =
-        event.target instanceof Element &&
-        (event.target.closest('[role="menu"]') !== null ||
-          event.target instanceof HTMLButtonElement);
-      if (!onControl) begin("move", event);
-    }}
-    onpointermove={track}
-    onpointerup={end}
-    onpointercancel={end}
-  >
-    <span class="name">{title}</span>
-    {#if badge.length > 0}
-      <span class="badge">
-        {#each badge as span, i (i)}
-          {@const chip = badgeChip(span.fg, span.bg)}
-          <span
-            class:chip={chip !== null}
-            class:bold={span.bold}
-            style:background={chip?.background}
-            style:color={chip?.color}
+  {#if showTitle}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+    <div
+      bind:this={bar}
+      class="title"
+      class:locked
+      role="group"
+      tabindex="0"
+      aria-label="{title} window: arrows move, Shift and arrows resize, Escape returns to the input"
+      {onkeydown}
+      onpointerdown={(event) => {
+        const onControl =
+          event.target instanceof Element &&
+          (event.target.closest('[role="menu"]') !== null ||
+            event.target instanceof HTMLButtonElement);
+        if (!onControl) begin("move", event);
+      }}
+      onpointermove={track}
+      onpointerup={end}
+      onpointercancel={end}
+    >
+      <span class="name">{title}</span>
+      {#if badge.length > 0}
+        <span class="badge">
+          {#each badge as span, i (i)}
+            {@const chip = badgeChip(span.fg, span.bg)}
+            <span
+              class:chip={chip !== null}
+              class:bold={span.bold}
+              style:background={chip?.background}
+              style:color={chip?.color}
+            >
+              {span.text}
+            </span>
+          {/each}
+        </span>
+      {/if}
+      <span class="buttons">
+        <span class="window-copied" aria-live="polite">{copied ? "Copied" : ""}</span>
+        <Menu label="M ▾" title="Menu" name="M: Menu for {title}" align="end" {items} />
+        {#if showTitle}
+          {@render colorPicker()}
+        {/if}
+        {#if !filled}
+          <button
+            type="button"
+            aria-label="{shaded ? 'Restore' : 'Shade'} {title}"
+            aria-expanded={!shaded}
+            onclick={() => {
+              void toggleShade();
+            }}
           >
-            {span.text}
-          </span>
-        {/each}
-      </span>
-    {/if}
-    <span class="buttons">
-      <span class="window-copied" aria-live="polite">{copied ? "Copied" : ""}</span>
-      <Menu label="M ▾" title="Menu" name="M: Menu for {title}" align="end" {items} />
-      <input
-        bind:this={picker}
-        class="picker"
-        type="color"
-        tabindex="-1"
-        aria-label="Colour for {title}"
-        onchange={onpicked}
-      />
-      {#if !filled}
+            {shaded ? "+" : "_"}
+          </button>
+        {/if}
         <button
           type="button"
-          aria-label="{shaded ? 'Restore' : 'Shade'} {title}"
-          aria-expanded={!shaded}
+          aria-label={filled ? `Return ${title} to the main page` : `Close ${title}`}
           onclick={() => {
-            void toggleShade();
+            void close();
           }}
         >
-          {shaded ? "+" : "_"}
+          ×
         </button>
-      {/if}
-      <button
-        type="button"
-        aria-label={filled ? `Return ${title} to the main page` : `Close ${title}`}
-        onclick={() => {
-          void close();
-        }}
-      >
-        ×
-      </button>
-    </span>
-  </div>
-  {#if tabbed}
+      </span>
+    </div>
+  {:else}
+    {@render colorPicker()}
+  {/if}
+  {#if showTabs}
     <div bind:this={tabBar} class="tabs" role="tablist" aria-label="{title} tabs">
-      {#each declared as tab (tab.id)}
+      {#each shownTabs as tab (tab.id)}
         <button
           type="button"
           role="tab"
@@ -806,12 +848,12 @@
     bind:this={body}
     class="body"
     id={panelId}
-    role={tabbed ? "tabpanel" : undefined}
-    aria-labelledby={tabbed && active !== null ? tabId(active) : undefined}
+    role={showTabs ? "tabpanel" : undefined}
+    aria-labelledby={showTabs && active !== null ? tabId(active) : undefined}
   >
     {@render children(tabs)}
   </div>
-  {#if !filled}
+  {#if !filled && !locked && resizable}
     <div
       class="corner"
       role="presentation"
@@ -965,5 +1007,20 @@
   .shaded .body,
   .shaded .corner {
     display: none;
+  }
+  /* A shaded window can still show the top of its body (a header peek), clipped to its own height. */
+  .shaded.peek .body {
+    display: block;
+    flex: none;
+    overflow: hidden;
+  }
+  .title.locked {
+    cursor: default;
+  }
+  /* With no title bar the picker hangs on the window itself. */
+  .window > .picker {
+    top: 0;
+    right: 0;
+    bottom: auto;
   }
 </style>

@@ -90,3 +90,19 @@ export function neighbourTab(
   }
   return next[next.length - 1] ?? null;
 }
+
+/**
+ * The tabs to draw under a max_tabs limit: the first `max`, plus the active tab when it falls
+ * outside them. All of them when `max` is undefined.
+ */
+export function visibleTabs(
+  tabs: readonly WindowTab[],
+  active: string | null,
+  max?: number,
+): WindowTab[] {
+  if (max === undefined || tabs.length <= max) return [...tabs];
+  const shown = tabs.slice(0, max);
+  const extra = tabs.find((tab) => tab.id === active);
+  if (extra !== undefined && !shown.includes(extra)) shown.push(extra);
+  return shown;
+}

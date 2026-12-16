@@ -198,6 +198,16 @@ export const snapshot = (topic: string, data: unknown, unavailable?: string): st
     ...(unavailable === undefined ? {} : { unavailable }),
   });
 
+/** A plugin's request to change its own window (`value` only for the actions that take one). */
+export const windowAction = (topic: string, action: string, value?: unknown): string =>
+  JSON.stringify({
+    v: 1,
+    type: "window_action",
+    topic,
+    action,
+    ...(value === undefined ? {} : { value }),
+  });
+
 export const update = (topic: string, data: unknown): string =>
   JSON.stringify({ v: 1, type: "update", topic, data });
 

@@ -3457,3 +3457,447 @@ describe("App pop out", () => {
     });
   });
 });
+
+describe("App window actions", () => {
+  const key = (topic: string): string => `bastproxy-webclient.window.${topic}`;
+  const rect = { x: 5, y: 6, width: 300, height: 200 };
+  const alpha = "test.alpha";
+  const beta = "test.beta";
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 6; round += 1) {
+      await tick();
+      flushSync();
+    }
+  }
+
+  function seed(topic: string, extra: Record<string, unknown> = {}): void {
+    localStorage.setItem(key(topic), JSON.stringify({ open: true, ...rect, ...extra }));
+  }
+
+  function stored(topic: string): Record<string, unknown> {
+    return JSON.parse(localStorage.getItem(key(topic)) ?? "{}") as Record<string, unknown>;
+  }
+
+  function hello(viewOnly = false, topics: string[] = [alpha, beta]): void {
+    last().receive({
+      type: "hello",
+      protocol: 1,
+      proxy: "9.9",
+      connection: "c",
+      topics,
+      view_only: viewOnly,
+    });
+  }
+
+  function act(topic: string, action: string, value?: unknown): void {
+    last().receive({
+      type: "window_action",
+      topic,
+      action,
+      ...(value === undefined ? {} : { value }),
+    });
+  }
+
+  const section = (topic: string): HTMLElement | null =>
+    target.querySelector<HTMLElement>(`section[data-window="${topic}"]`);
+
+  const line = (text: string): Record<string, unknown> => ({
+    spans: [{ text, fg: null, bg: null, bold: false }],
+  });
+
+  async function menuPath(topic: string, ...path: string[]): Promise<void> {
+    const root = `section[data-window="${topic}"]`;
+    target.querySelector<HTMLButtonElement>(`${root} button[aria-haspopup]`)?.click();
+    await settle();
+    for (const label of path) {
+      const found = [
+        ...(target.querySelector(root)?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ??
+          []),
+      ].find((node) => node.textContent.trim() === label);
+      if (!found) throw new Error(`no menu entry ${label}`);
+      found.click();
+      await settle();
+    }
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+  });
+
+  it("show opens a closed window and raises it, leaving the input focused", async () => {
+    seed(beta, { layer: 1 });
+    seed(alpha, { open: false, layer: 2 });
+    render(makeConnection());
+    hello();
+    await settle();
+    const input = target.querySelector("input");
+    input?.focus();
+    expect(section(alpha)).toBeNull();
+    act(alpha, "show");
+    await settle();
+    expect(section(alpha)).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(stored(alpha)["open"]).toBe(true);
+    expect(stored(alpha)["layer"]).toBe(2);
+    expect(stored(beta)["layer"]).toBe(1);
+  });
+
+  it("show opens a window that was never opened, at a default place", async () => {
+    render(makeConnection());
+    hello();
+    await settle();
+    act(alpha, "show");
+    await settle();
+    expect(section(alpha)).not.toBeNull();
+    expect(stored(alpha)["open"]).toBe(true);
+  });
+
+  it("hide closes an open window", async () => {
+    seed(alpha);
+    render(makeConnection());
+    hello();
+    await settle();
+    expect(section(alpha)).not.toBeNull();
+    act(alpha, "hide");
+    await settle();
+    expect(section(alpha)).toBeNull();
+    expect(stored(alpha)["open"]).toBe(false);
+  });
+
+  it("toggle closes an open window and opens a closed one", async () => {
+    seed(alpha);
+    render(makeConnection());
+    hello();
+    await settle();
+    act(alpha, "toggle");
+    await settle();
+    expect(section(alpha)).toBeNull();
+    act(alpha, "toggle");
+    await settle();
+    expect(section(alpha)).not.toBeNull();
+  });
+
+  it("front and back change the layer of an open window", async () => {
+    seed(alpha, { layer: 1 });
+    seed(beta, { layer: 2 });
+    render(makeConnection());
+    hello();
+    await settle();
+    act(alpha, "front");
+    await settle();
+    expect(stored(alpha)["layer"]).toBe(2);
+    expect(stored(beta)["layer"]).toBe(1);
+    act(alpha, "back");
+    await settle();
+    expect(stored(alpha)["layer"]).toBe(1);
+    expect(stored(beta)["layer"]).toBe(2);
+  });
+
+  it("front and back do nothing to a closed window", async () => {
+    seed(alpha, { open: false, layer: 1 });
+    seed(beta, { layer: 2 });
+    render(makeConnection());
+    hello();
+    await settle();
+    act(alpha, "front");
+    await settle();
+    expect(stored(alpha)["layer"]).toBe(1);
+    expect(stored(beta)["layer"]).toBe(2);
+  });
+
+  describe("options", () => {
+    it("shade shades, unshades and flips", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      act(alpha, "shade");
+      await settle();
+      expect(section(alpha)?.classList.contains("shaded")).toBe(true);
+      expect(stored(alpha)["shaded"]).toBe(true);
+      act(alpha, "shade", false);
+      await settle();
+      expect(section(alpha)?.classList.contains("shaded")).toBe(false);
+    });
+
+    it("lock removes the resize corner and is saved", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      expect(section(alpha)?.querySelector(".corner")).not.toBeNull();
+      act(alpha, "lock", true);
+      await settle();
+      expect(section(alpha)?.querySelector(".corner")).toBeNull();
+      expect(stored(alpha)["locked"]).toBe(true);
+      act(alpha, "lock", false);
+      await settle();
+      expect(section(alpha)?.querySelector(".corner")).not.toBeNull();
+      expect(stored(alpha)).not.toHaveProperty("locked");
+    });
+
+    it("titlebar hides and restores the title bar", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      act(alpha, "titlebar", false);
+      await settle();
+      expect(section(alpha)?.querySelector(".title")).toBeNull();
+      expect(stored(alpha)["titlebar"]).toBe(false);
+      act(alpha, "titlebar");
+      await settle();
+      expect(section(alpha)?.querySelector(".title")).not.toBeNull();
+      expect(stored(alpha)).not.toHaveProperty("titlebar");
+    });
+
+    it("resize removes the corner", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      act(alpha, "resize", false);
+      await settle();
+      expect(section(alpha)?.querySelector(".corner")).toBeNull();
+      expect(stored(alpha)["resizable"]).toBe(false);
+    });
+
+    it("tabline hides the tab bar", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      const tab = (id: string): Record<string, unknown> => ({
+        type: "tab",
+        id,
+        label: id,
+        body: [{ type: "text", lines: [line(`in ${id}`)] }],
+      });
+      last().receive({
+        type: "snapshot",
+        topic: alpha,
+        data: { v: 1, type: "view", body: [{ type: "tabs", tabs: [tab("one"), tab("two")] }] },
+      });
+      await settle();
+      expect(section(alpha)?.querySelector('[role="tablist"]')).not.toBeNull();
+      act(alpha, "tabline", false);
+      await settle();
+      expect(section(alpha)?.querySelector('[role="tablist"]')).toBeNull();
+      expect(stored(alpha)["tabline"]).toBe(false);
+    });
+
+    it("max_tabs limits the tab bar and 0 removes the limit", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      const tab = (id: string): Record<string, unknown> => ({
+        type: "tab",
+        id,
+        label: id,
+        body: [{ type: "text", lines: [line(`in ${id}`)] }],
+      });
+      last().receive({
+        type: "snapshot",
+        topic: alpha,
+        data: {
+          v: 1,
+          type: "view",
+          body: [{ type: "tabs", tabs: [tab("one"), tab("two"), tab("three")] }],
+        },
+      });
+      await settle();
+      act(alpha, "max_tabs", 2);
+      await settle();
+      expect(section(alpha)?.querySelectorAll('[role="tab"]')).toHaveLength(2);
+      expect(stored(alpha)["maxTabs"]).toBe(2);
+      act(alpha, "max_tabs", 0);
+      await settle();
+      expect(section(alpha)?.querySelectorAll('[role="tab"]')).toHaveLength(3);
+      expect(stored(alpha)).not.toHaveProperty("maxTabs");
+    });
+
+    it("max_lines keeps the newest lines and 0 removes the limit", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      last().receive({
+        type: "snapshot",
+        topic: alpha,
+        data: {
+          v: 1,
+          type: "view",
+          body: [{ type: "text", lines: [line("first"), line("second"), line("third")] }],
+        },
+      });
+      await settle();
+      act(alpha, "max_lines", 2);
+      await settle();
+      expect(section(alpha)?.textContent).not.toContain("first");
+      expect(section(alpha)?.textContent).toContain("third");
+      expect(stored(alpha)["maxLines"]).toBe(2);
+      act(alpha, "max_lines", 0);
+      await settle();
+      expect(section(alpha)?.textContent).toContain("first");
+      expect(stored(alpha)).not.toHaveProperty("maxLines");
+    });
+
+    it("header_shade shows only the header of a shaded window", async () => {
+      seed(alpha, { shaded: true });
+      render(makeConnection());
+      hello();
+      await settle();
+      last().receive({
+        type: "snapshot",
+        topic: alpha,
+        data: {
+          v: 1,
+          type: "view",
+          header: [line("the header")],
+          body: [{ type: "text", lines: [line("the body")] }],
+        },
+      });
+      await settle();
+      expect(section(alpha)?.textContent).toContain("the body");
+      act(alpha, "header_shade", true);
+      await settle();
+      expect(section(alpha)?.textContent).toContain("the header");
+      expect(section(alpha)?.textContent).not.toContain("the body");
+      expect(stored(alpha)["headerShade"]).toBe(true);
+    });
+
+    it("an option on a topic with no stored window changes nothing", async () => {
+      render(makeConnection());
+      hello();
+      await settle();
+      act(alpha, "lock", true);
+      await settle();
+      expect(localStorage.getItem(key(alpha))).toBeNull();
+    });
+  });
+
+  describe("position", () => {
+    it("moves the window to the anchor and saves it", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      act(alpha, "position", "bottom_right");
+      await settle();
+      expect(section(alpha)?.style.left).toBe("700px");
+      expect(section(alpha)?.style.top).toBe("600px");
+      expect(stored(alpha)["x"]).toBe(700);
+      expect(stored(alpha)["y"]).toBe(600);
+      act(alpha, "position", "center");
+      await settle();
+      expect(stored(alpha)["x"]).toBe(350);
+      expect(stored(alpha)["y"]).toBe(300);
+    });
+
+    it("applies to a locked window", async () => {
+      seed(alpha, { locked: true });
+      render(makeConnection());
+      hello();
+      await settle();
+      act(alpha, "position", "top_left");
+      await settle();
+      expect(stored(alpha)["x"]).toBe(0);
+      expect(stored(alpha)["y"]).toBe(0);
+    });
+  });
+
+  it("ignores an unknown topic and the plugins topic", async () => {
+    seed(alpha);
+    render(makeConnection());
+    hello();
+    await settle();
+    act("nope.topic", "show");
+    act("web.plugins.state", "show");
+    await settle();
+    expect(localStorage.getItem(key("nope.topic"))).toBeNull();
+    expect(section("nope.topic")).toBeNull();
+    expect(section(alpha)).not.toBeNull();
+  });
+
+  describe("popped out", () => {
+    class Channel implements PopoutChannel {
+      handlers: ((message: PopoutMessage) => void)[] = [];
+      post(): void {}
+      listen(handler: (message: PopoutMessage) => void): () => void {
+        this.handlers.push(handler);
+        return () => undefined;
+      }
+      close(): void {}
+    }
+
+    it("ignores show, hide and position but stores an option", async () => {
+      seed(alpha, { poppedOut: true });
+      render(makeConnection(), { popout: new Channel() });
+      hello();
+      await settle();
+      expect(section(alpha)).toBeNull();
+      act(alpha, "hide");
+      act(alpha, "position", "bottom_right");
+      act(alpha, "lock", true);
+      await settle();
+      expect(stored(alpha)["open"]).toBe(true);
+      expect(stored(alpha)["x"]).toBe(5);
+      expect(stored(alpha)["locked"]).toBe(true);
+    });
+
+    it("ignores toggle", async () => {
+      seed(alpha, { poppedOut: true });
+      render(makeConnection(), { popout: new Channel() });
+      hello();
+      await settle();
+      act(alpha, "toggle");
+      await settle();
+      expect(stored(alpha)["open"]).toBe(true);
+    });
+  });
+
+  describe("a view's window-action menu item", () => {
+    const menuView = (menu: unknown[]): Record<string, unknown> => ({
+      v: 1,
+      type: "view",
+      body: [{ type: "text", lines: [line("body text")] }],
+      menu,
+    });
+
+    it("Hide closes the window, even in a view-only session, and sends no command", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello(true);
+      await settle();
+      last().receive({
+        type: "snapshot",
+        topic: alpha,
+        data: menuView([{ label: "Hide", window_action: "hide" }]),
+      });
+      await settle();
+      await menuPath(alpha, "Hide");
+      expect(section(alpha)).toBeNull();
+      expect(stored(alpha)["open"]).toBe(false);
+      expect(last().sent.filter((message) => message["type"] === "call")).toEqual([]);
+    });
+
+    it("a value item stores its option", async () => {
+      seed(alpha);
+      render(makeConnection());
+      hello();
+      await settle();
+      last().receive({
+        type: "snapshot",
+        topic: alpha,
+        data: menuView([{ label: "Keep 1", window_action: "max_lines", window_value: 1 }]),
+      });
+      await settle();
+      await menuPath(alpha, "Keep 1");
+      expect(stored(alpha)["maxLines"]).toBe(1);
+    });
+  });
+});

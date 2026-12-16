@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { Readable } from "svelte/store";
 
   import type { ProviderHints } from "../protocol/hints";
@@ -7,6 +8,8 @@
   import type { MenuItem } from "../menu/items";
   import LocalMap from "../map/LocalMap.svelte";
   import { LOCAL_MAP_TOPIC, parseLocalMap } from "../map/localMap";
+  import type { WindowAction } from "../protocol/windowActions";
+  import { focusInput } from "../terminal/focus";
   import { linkTitle } from "../view/links";
   import { parseView, type ViewMenuItem } from "../view/model";
   import type { TabReporter } from "../view/tabReport";
@@ -62,6 +65,14 @@
     onpopout = undefined,
     ontitle = undefined,
     filled = false,
+    locked = false,
+    titlebar = true,
+    tabline = true,
+    resizable = true,
+    headerShade = false,
+    maxLines = undefined,
+    maxTabs = undefined,
+    onaction = undefined,
     ontab = () => undefined,
   }: {
     topic: string;
@@ -92,6 +103,16 @@
     ontitle?: ((title: string) => void) | undefined;
     /** Whether the window fills the page, as in a popped-out tab; close then returns it. */
     filled?: boolean;
+    locked?: boolean;
+    titlebar?: boolean;
+    tabline?: boolean;
+    resizable?: boolean;
+    /** Whether a shaded window keeps showing its view's header. */
+    headerShade?: boolean;
+    maxLines?: number | undefined;
+    maxTabs?: number | undefined;
+    /** Carries out a window action of a view's menu item; without it such an item is disabled. */
+    onaction?: ((action: WindowAction) => void) | undefined;
     onfont?: ((change: WindowFont) => void) | undefined;
     ontoggleauto?: () => void;
     onshade?: (shaded: boolean) => void;
@@ -155,9 +176,29 @@
     ontitle?.(title);
   });
 
+  // A shaded window with the option on shows only the view's header, when it has one.
+  const peek = $derived(shaded && headerShade === true && view !== null && view.header.length > 0);
+
   // The view's own menu items, before the built-in groups. A click runs through the renderer, so it
   // shares the link call path: the reply in the main output, a view-only refusal and the focus return.
   function leafItem(item: ViewMenuItem): MenuItem {
+    const action = item.windowAction;
+    if (action !== undefined) {
+      // A window action runs in the client, never as a command.
+      return {
+        label: item.label,
+        ...(onaction === undefined
+          ? { disabled: true, select: () => undefined }
+          : {
+              select: () => {
+                onaction(action);
+                void tick().then(() => {
+                  focusInput();
+                });
+              },
+            }),
+      };
+    }
     const command = item.command;
     // A display-only item has no command: it stays in the menu, disabled, and does nothing.
     if (command === undefined) {
@@ -224,6 +265,12 @@
   {onlower}
   {onpopout}
   {filled}
+  {locked}
+  {titlebar}
+  {tabline}
+  {resizable}
+  {maxTabs}
+  {peek}
   {trailing}
   {badge}
   {onmove}
@@ -241,7 +288,15 @@
         <p class="note">Unavailable: {topicState.unavailable}</p>
       {:else}
         {#if view !== null}
-          <ViewRenderer bind:this={renderer} {view} {tabs} {call} {tabReport} />
+          <ViewRenderer
+            bind:this={renderer}
+            {view}
+            {tabs}
+            {call}
+            {tabReport}
+            {maxLines}
+            headerOnly={peek}
+          />
         {:else if localMap !== null}
           <LocalMap map={localMap} />
         {:else if hinted && hints !== null}

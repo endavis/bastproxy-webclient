@@ -64,7 +64,9 @@
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { withLocalMapHints } from "./lib/map/localMap";
-  import { defaultRect, type Rect } from "./lib/windows/geometry";
+  import type { WindowAction } from "./lib/protocol/windowActions";
+  import { windowOptionPatch } from "./lib/windows/actions";
+  import { anchorRect, defaultRect, type Rect } from "./lib/windows/geometry";
   import { browserStorage, hasSavedWindows, parseWindowRecord } from "./lib/windows/storage";
   import {
     createWindowStore,
@@ -332,6 +334,58 @@
   function moveWindow(topic: string, rect: Rect): void {
     const existing = windows[topic];
     if (existing) setWindow(topic, { ...existing, rect });
+  }
+
+  // A window action opens the window like a click on Enable does, but leaves the focus alone.
+  function showWindow(topic: string): void {
+    const existing = windows[topic];
+    heldUntilChange[topic] = true;
+    const rect =
+      existing?.rect ??
+      defaultRect(openTopics.length, { width: window.innerWidth, height: window.innerHeight });
+    setWindow(topic, { ...existing, open: true, rect });
+    windowStore.raise(topic);
+  }
+
+  // Carries out a window action a plugin sent, or a view's menu item chose, for a topic's window.
+  function runWindowAction(topic: string, a: WindowAction): void {
+    if (!topics.includes(topic)) return;
+    const existing = windows[topic];
+    const open = existing?.open === true;
+    const popped = poppedTopics.includes(topic);
+    const patch = windowOptionPatch(existing, a);
+    if (patch !== null) {
+      windowStore.patch(topic, patch);
+      return;
+    }
+    // A popped-out window is shown, placed and ordered by its own page.
+    if (popped) return;
+    switch (a.action) {
+      case "show":
+        showWindow(topic);
+        break;
+      case "hide":
+        void hideWindow(topic);
+        break;
+      case "toggle":
+        if (open) void hideWindow(topic);
+        else showWindow(topic);
+        break;
+      case "front":
+        if (open) windowStore.raise(topic);
+        break;
+      case "back":
+        if (open) windowStore.lower(topic);
+        break;
+      case "position": {
+        const viewport = { width: window.innerWidth, height: window.innerHeight };
+        const rect = existing?.rect ?? defaultRect(openTopics.length, viewport);
+        moveWindow(topic, anchorRect(rect, a.value, viewport));
+        break;
+      }
+      default:
+        break;
+    }
   }
 
   function closeWindow(topic: string): void {
@@ -887,6 +941,8 @@
     else bringBack(target);
   }
 
+  $effect(() => connection.onWindowAction(runWindowAction));
+
   $effect(() => {
     if (popout === null) return;
     const stop = popout.listen(onPopoutMessage);
@@ -1093,6 +1149,16 @@
             layer={win.layer}
             colors={win.colors}
             transparency={win.transparency}
+            locked={win.locked === true}
+            titlebar={win.titlebar !== false}
+            tabline={win.tabline !== false}
+            resizable={win.resizable !== false}
+            headerShade={win.headerShade === true}
+            maxLines={win.maxLines}
+            maxTabs={win.maxTabs}
+            onaction={(action: WindowAction) => {
+              runWindowAction(topic, action);
+            }}
             defaults={appearance}
             oncustomize={() => {
               openAppearance(`window:${topic}`);

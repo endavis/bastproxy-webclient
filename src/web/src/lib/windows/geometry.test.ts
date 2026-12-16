@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  anchorRect,
   applyRect,
   clampRect,
   defaultRect,
@@ -153,5 +154,35 @@ describe("applyRect when shaded", () => {
     expect(element.style.height).toBe("");
     applyRect(element, { x: 5, y: 6, width: 7, height: 8 }, false);
     expect(element.style.height).toBe("8px");
+  });
+});
+
+describe("anchorRect", () => {
+  const viewport = { width: 1000, height: 800 };
+  const rect = { x: 123, y: 321, width: 300, height: 200 };
+
+  it.each([
+    ["top_left", 0, 0],
+    ["top", 350, 0],
+    ["top_right", 700, 0],
+    ["left", 0, 300],
+    ["center", 350, 300],
+    ["right", 700, 300],
+    ["bottom_left", 0, 600],
+    ["bottom", 350, 600],
+    ["bottom_right", 700, 600],
+  ] as const)("puts %s at %i,%i and keeps the size", (anchor, x, y) => {
+    expect(anchorRect(rect, anchor, viewport)).toEqual({ x, y, width: 300, height: 200 });
+  });
+
+  it("fits a window larger than the viewport before anchoring", () => {
+    expect(anchorRect({ x: 5, y: 5, width: 2000, height: 2000 }, "bottom_right", viewport)).toEqual(
+      { x: 0, y: 0, width: 1000, height: 800 },
+    );
+  });
+
+  it("raises a window smaller than the minimum to it", () => {
+    const placed = anchorRect({ x: 0, y: 0, width: 10, height: 10 }, "bottom_right", viewport);
+    expect(placed).toEqual({ x: 840, y: 720, width: 160, height: 80 });
   });
 });

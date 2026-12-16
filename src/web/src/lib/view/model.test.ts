@@ -1716,3 +1716,72 @@ describe("parsePrompt colour fields", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 });
+
+describe("parseView window-action menu items", () => {
+  const menuOf = (menu: unknown[]): ReturnType<typeof parsed>["menu"] =>
+    parsed(view([], { menu })).menu;
+
+  it("keeps a leaf with its action, with and without a value", () => {
+    expect(
+      menuOf([
+        { label: "Show", window_action: "show" },
+        { label: "Shade", window_action: "shade", window_value: true },
+        { label: "Keep", window_action: "max_lines", window_value: 500 },
+        { label: "Corner", window_action: "position", window_value: "top_right" },
+      ]),
+    ).toEqual([
+      { label: "Show", windowAction: { action: "show" } },
+      { label: "Shade", windowAction: { action: "shade", value: true } },
+      { label: "Keep", windowAction: { action: "max_lines", value: 500 } },
+      { label: "Corner", windowAction: { action: "position", value: "top_right" } },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps a leaf inside a submenu", () => {
+    expect(
+      menuOf([
+        {
+          label: "Place",
+          items: [{ label: "Mid", window_action: "position", window_value: "center" }],
+        },
+      ]),
+    ).toEqual([
+      {
+        label: "Place",
+        items: [{ label: "Mid", windowAction: { action: "position", value: "center" } }],
+      },
+    ]);
+  });
+
+  it.each([
+    ["a value without an action", { label: "X", window_value: true }],
+    ["a command", { label: "X", window_action: "show", command: "demo:run" }],
+    ["args", { label: "X", window_action: "show", args: "a" }],
+    ["a hint", { label: "X", window_action: "show", hint: "h" }],
+    ["a prompt", { label: "X", window_action: "show", prompt: [] }],
+    ["checked", { label: "X", window_action: "show", checked: true }],
+    ["an unknown action", { label: "X", window_action: "explode" }],
+    ["a value a plain action refuses", { label: "X", window_action: "show", window_value: true }],
+    ["a count out of range", { label: "X", window_action: "max_tabs", window_value: 99 }],
+    ["a count without a value", { label: "X", window_action: "max_lines" }],
+  ])("skips an item with %s and warns", (_name, item) => {
+    expect(menuOf([item, { label: "Fine", window_action: "hide" }])).toEqual([
+      { label: "Fine", windowAction: { action: "hide" } },
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips a submenu that carries a window action", () => {
+    expect(
+      menuOf([
+        {
+          label: "Sub",
+          window_action: "show",
+          items: [{ label: "A", window_action: "hide" }],
+        },
+      ]),
+    ).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});

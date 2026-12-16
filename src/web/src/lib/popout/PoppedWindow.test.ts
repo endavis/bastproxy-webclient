@@ -302,6 +302,50 @@ describe("PoppedWindow topic", () => {
     expect(host.querySelector<HTMLElement>(".body")?.style.fontSize).toBe("80%");
   });
 
+  it("applies the saved line limit, tab limit and tab line", async () => {
+    const line = (text: string): Record<string, unknown> => ({
+      spans: [{ text, fg: null, bg: null, bold: false }],
+    });
+    const tab = (id: string): Record<string, unknown> => ({
+      type: "tab",
+      id,
+      label: id,
+      body: [{ type: "text", lines: [line(`${id} one`), line(`${id} two`)] }],
+    });
+    const view = {
+      v: 1,
+      type: "view",
+      body: [{ type: "tabs", tabs: [tab("a"), tab("b"), tab("c")] }],
+    };
+    const saved = (extra: Record<string, unknown>): Storage =>
+      memory({
+        "bastproxy-webclient.window.test.alpha": JSON.stringify({
+          open: true,
+          x: 1,
+          y: 1,
+          width: 10,
+          height: 10,
+          poppedOut: true,
+          ...extra,
+        }),
+      });
+    render(topicTarget, { storage: saved({ maxLines: 1, maxTabs: 2 }) });
+    hello(["test.alpha"]);
+    last().receive({ type: "snapshot", topic: "test.alpha", data: view });
+    await settle();
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(host.querySelector(".body")?.textContent).toContain("a two");
+    expect(host.querySelector(".body")?.textContent).not.toContain("a one");
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    FakeSocket.all = [];
+    render(topicTarget, { storage: saved({ tabline: false }) });
+    hello(["test.alpha"]);
+    last().receive({ type: "snapshot", topic: "test.alpha", data: view });
+    await settle();
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+  });
+
   it("says so when the proxy does not list the topic, and offers the return", async () => {
     render(topicTarget);
     hello(["test.beta"]);

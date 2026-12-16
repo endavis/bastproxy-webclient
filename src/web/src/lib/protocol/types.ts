@@ -1,6 +1,8 @@
 // Types of the proxy's client socket, protocol v1. The vendored socket-v1.schema.json is the
 // source of truth; schema.test.ts fails when a constant or a field table here drifts from it.
 
+import { parseWindowAction } from "./windowActions";
+
 export const PROTOCOL_VERSION = 1;
 
 export const SERVER_MESSAGE_TYPES = [
@@ -14,6 +16,7 @@ export const SERVER_MESSAGE_TYPES = [
   "response",
   "error",
   "pong",
+  "window_action",
 ] as const;
 export const CLIENT_MESSAGE_TYPES = [
   "input",
@@ -170,6 +173,12 @@ export interface ErrorMessage extends Envelope<"error"> {
 interface PongMessage extends Envelope<"pong"> {
   id: CallId;
 }
+/** A plugin acting on its own window: an event, not state; it has no reply. */
+interface WindowActionMessage extends Envelope<"window_action"> {
+  topic: string;
+  action: string;
+  value?: boolean | number | string;
+}
 export type ServerMessage =
   | HelloMessage
   | TopicsMessage
@@ -180,7 +189,8 @@ export type ServerMessage =
   | ResultMessage
   | ResponseMessage
   | ErrorMessage
-  | PongMessage;
+  | PongMessage
+  | WindowActionMessage;
 
 interface InputMessage extends Envelope<"input"> {
   text: string;
@@ -244,6 +254,7 @@ export const MESSAGE_FIELDS = {
   result: { required: [...BASE, "id", "ok", "reply"], optional: ["reason"] },
   response: { required: [...BASE, "id", "name", "ok", "data"], optional: ["code", "message"] },
   error: { required: [...BASE, "code", "message"], optional: ["for", "topic", "id"] },
+  window_action: { required: [...BASE, "topic", "action"], optional: ["value"] },
   input: { required: [...BASE, "text"], optional: [] },
   cols: { required: [...BASE, "cols"], optional: ["rows"] },
   subscribe: { required: [...BASE, "topic"], optional: [] },
@@ -407,6 +418,10 @@ const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
     isOptionalString(m["topic"]) &&
     (m["id"] === undefined || isCallId(m["id"])),
   pong: (m) => isCallId(m["id"]),
+  window_action: (m) =>
+    typeof m["topic"] === "string" &&
+    m["topic"] !== "" &&
+    parseWindowAction(m["action"], m["value"]) !== null,
 };
 
 /**
