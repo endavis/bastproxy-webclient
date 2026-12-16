@@ -1752,3 +1752,143 @@ describe("heartbeat", () => {
     warn.mockRestore();
   });
 });
+
+describe("probe before send", () => {
+  const frames = (socket: MockSocket, type: string): Record<string, unknown>[] =>
+    socket.sent.filter((message) => message["type"] === type);
+  const quiet = (
+    extra: { probeAfterMs?: number; heartbeatIntervalMs?: number } = {},
+  ): { conn: Connection; socket: MockSocket } => {
+    const conn = createConnection({
+      url: "ws://proxy/ws",
+      createSocket: (url) => new MockSocket(url),
+      ...extra,
+    });
+    conn.connect();
+    const socket = last();
+    socket.answerPings = false;
+    socket.hello();
+    return { conn, socket };
+  };
+
+  it("sends at once when something was heard within 3 seconds", () => {
+    const { conn, socket } = quiet();
+    vi.advanceTimersByTime(2999);
+    expect(conn.sendInput("look")).toBe(true);
+    expect(frames(socket, "input")).toHaveLength(1);
+    expect(frames(socket, "ping")).toHaveLength(0);
+  });
+
+  it("holds a command after 3 seconds of silence, pings, and sends it when the pong comes", async () => {
+    const { conn, socket } = quiet();
+    vi.advanceTimersByTime(3000);
+    const result = conn.sendInput("look");
+    expect(result).toBeInstanceOf(Promise);
+    expect(frames(socket, "ping")).toHaveLength(1);
+    expect(frames(socket, "input")).toHaveLength(0);
+    socket.receive({ type: "pong", id: "hb-1" });
+    await expect(result).resolves.toBe(true);
+    expect(socket.sent.map((message) => message["type"])).toEqual(["ping", "input"]);
+  });
+
+  it("waits on a heartbeat ping already out instead of sending another", async () => {
+    const { conn, socket } = quiet();
+    vi.advanceTimersByTime(15000);
+    expect(frames(socket, "ping")).toHaveLength(1);
+    const result = conn.sendInput("look");
+    expect(frames(socket, "ping")).toHaveLength(1);
+    socket.receive({ type: "pong", id: "hb-1" });
+    await expect(result).resolves.toBe(true);
+    expect(frames(socket, "input")).toHaveLength(1);
+  });
+
+  it("sends held commands in order after one ping, and any frame releases them", async () => {
+    const { conn, socket } = quiet();
+    vi.advanceTimersByTime(4000);
+    const first = conn.sendInput("one");
+    const second = conn.sendInput("two");
+    const third = conn.sendInput("three");
+    expect(frames(socket, "ping")).toHaveLength(1);
+    socket.receive({ type: "output", spans: [], prompt: false, record: "r" });
+    await expect(Promise.all([first, second, third])).resolves.toEqual([true, true, true]);
+    expect(frames(socket, "input").map((message) => message["text"])).toEqual([
+      "one",
+      "two",
+      "three",
+    ]);
+  });
+
+  it("refuses every held command when the pong is late, and closes and reconnects", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { conn, socket } = quiet();
+    vi.advanceTimersByTime(4000);
+    const first = conn.sendInput("one");
+    const second = conn.sendInput("two");
+    vi.advanceTimersByTime(4999);
+    expect(get(conn.state).status).toBe("open");
+    vi.advanceTimersByTime(1);
+    await expect(Promise.all([first, second])).resolves.toEqual([false, false]);
+    expect(frames(socket, "input")).toHaveLength(0);
+    expect(socket.closedWith).toBe(1000);
+    expect(get(conn.state).status).toBe("reconnecting");
+    expect(conn.sendInput("three")).toBe(false);
+    warn.mockRestore();
+  });
+
+  it("holds a call and a request too, and refuses them with the not-sent text", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { conn, socket } = quiet();
+    vi.advanceTimersByTime(4000);
+    const call = conn.call("test.cookbook.greet");
+    const request = conn.request("thing");
+    expect(frames(socket, "call")).toHaveLength(0);
+    socket.receive({ type: "pong", id: "hb-1" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(frames(socket, "call")).toHaveLength(1);
+    expect(frames(socket, "request")).toHaveLength(1);
+    void call.catch(() => undefined);
+    void request.catch(() => undefined);
+    vi.advanceTimersByTime(60000);
+    warn.mockRestore();
+  });
+
+  it("refuses a held call and request when the pong is late", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { conn } = quiet();
+    vi.advanceTimersByTime(4000);
+    const call = conn.call("x");
+    const request = conn.request("y");
+    vi.advanceTimersByTime(5000);
+    await expect(call).rejects.toMatchObject({ reason: "disconnected", message: NOT_SENT_TEXT });
+    await expect(request).rejects.toMatchObject({ code: "disconnected", message: NOT_SENT_TEXT });
+    warn.mockRestore();
+  });
+
+  it("keeps pings at least the probe threshold apart", async () => {
+    const { conn, socket } = quiet();
+    for (let round = 1; round <= 6; round += 1) {
+      vi.advanceTimersByTime(3000);
+      const result = conn.sendInput(`c${round}`);
+      socket.receive({ type: "pong", id: `hb-${round}` });
+      await expect(result).resolves.toBe(true);
+    }
+    expect(frames(socket, "ping")).toHaveLength(6);
+  });
+
+  it("is off with a negative threshold or no heartbeat", () => {
+    for (const extra of [{ probeAfterMs: -1 }, { heartbeatIntervalMs: 0 }]) {
+      const { conn, socket } = quiet(extra);
+      vi.advanceTimersByTime(10000);
+      expect(conn.sendInput("look")).toBe(true);
+      expect(frames(socket, "ping")).toHaveLength(0);
+    }
+  });
+
+  it("refuses at once while the socket is not open", () => {
+    const conn = make();
+    conn.connect();
+    vi.advanceTimersByTime(10000);
+    expect(conn.sendInput("look")).toBe(false);
+  });
+});

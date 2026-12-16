@@ -163,3 +163,63 @@ test("an old proxy that refuses ping keeps the connection open", async ({ page }
   expect(harness.routes).toHaveLength(1);
   expect(harness.problems).toEqual([]);
 });
+
+test("a command typed 4 s after the link went silent is held, refused and kept", async ({
+  page,
+}) => {
+  const harness = await start(page, "silent");
+  await ready(page);
+  harness.hold();
+  await advance(page, 3000);
+  const input = page.getByLabel("Command");
+  await input.fill("look");
+  await input.press("Enter");
+
+  // Held for a probe: a ping went out at once, the command did not, the text stays.
+  await expect.poll(() => count(harness)).toBe(1);
+  expect(harness.inputs).toEqual([]);
+  await expect(input).toHaveValue("look");
+
+  // The pong never comes: 5 s later the command is refused, the text is still there.
+  await advance(page, 5000);
+  await expect(page.getByRole("status").filter({ hasText: NOT_SENT })).toBeVisible();
+  await expect(input).toHaveValue("look");
+  expect(harness.inputs).toEqual([]);
+  await advance(page, 1000);
+  await expect.poll(() => harness.routes.length).toBe(2);
+
+  harness.restore();
+  await expect(page.getByText(CONNECTED)).toBeVisible();
+  expect(harness.inputs).toEqual([]);
+  await input.press("Enter");
+  await expect.poll(() => harness.inputs).toEqual(["look"]);
+  await expect(input).toHaveValue("");
+  expect(harness.problems).toEqual([]);
+});
+
+test("a command after a long idle is sent once the pong comes, with the text cleared then", async ({
+  page,
+}) => {
+  const harness = await start(page, "answer");
+  await ready(page);
+  await advance(page, 5000);
+  const input = page.getByLabel("Command");
+  await input.fill("look");
+  await input.press("Enter");
+  await expect.poll(() => harness.inputs).toEqual(["look"]);
+  await expect(input).toHaveValue("");
+  expect(count(harness)).toBe(1);
+  expect(harness.problems).toEqual([]);
+});
+
+test("a command sent soon after something was heard goes with no ping", async ({ page }) => {
+  const harness = await start(page, "silent");
+  await ready(page);
+  harness.routes[0]?.send(output("hi", { record: "r1" }));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const input = page.getByLabel("Command");
+  await input.fill("look");
+  await input.press("Enter");
+  await expect.poll(() => harness.inputs).toEqual(["look"]);
+  expect(count(harness)).toBe(0);
+});

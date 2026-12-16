@@ -88,6 +88,12 @@ export interface ConnectionOptions {
   /** How long after a ping any frame may take to arrive before the link is dropped. Default 5000. */
   heartbeatTimeoutMs?: number;
   /**
+   * How long nothing may have been heard before a command is held for a probe: the client pings
+   * first and sends the command when any frame comes back, or refuses it when none does.
+   * Default 3000; a negative value turns it off. Has no effect when the heartbeat is off.
+   */
+  probeAfterMs?: number;
+  /**
    * Asked when a socket closes before any hello, to tell an expired login from a network drop.
    * An "expired" answer stops the reconnects. Without it no check is made.
    */
@@ -131,7 +137,13 @@ export interface Connection {
   readonly lines: LineStore;
   connect(): void;
   close(): void;
-  sendInput(text: string): boolean;
+  /**
+   * Send a line as typed. Returns true or false at once when the socket is open and was heard
+   * from recently, or is not open. When nothing was heard for a while it pings first and returns
+   * a promise: true once the line was sent, false when the proxy did not answer in time (the
+   * line was not sent and nothing was kept).
+   */
+  sendInput(text: string): boolean | Promise<boolean>;
   sendCols(cols: number, rows?: number): boolean;
   call(command: string, args?: string | string[] | null): Promise<Reply>;
   /**
@@ -221,6 +233,7 @@ export function createConnection(options: ConnectionOptions): Connection {
   const maxBackoffMs = options.maxBackoffMs ?? 30000;
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 15000;
   const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 5000;
+  const probeAfterMs = options.probeAfterMs ?? 3000;
 
   const state = writable<ConnectionState>({
     status: "closed",
@@ -267,6 +280,9 @@ export function createConnection(options: ConnectionOptions): Connection {
   let lastHeard = 0;
   // Whether a frame arrived since the last ping went out.
   let heardSincePing = false;
+  // A ping is out and nothing has been heard since, and the commands held until it is answered.
+  let awaitingPong = false;
+  const held: ((live: boolean) => void)[] = [];
   let pingCount = 0;
   // Whether the refused-ping note was logged for the current socket.
   let pingRefusedLogged = false;
@@ -323,10 +339,35 @@ export function createConnection(options: ConnectionOptions): Connection {
       armIdle(heartbeatIntervalMs - quietMs);
       return;
     }
+    sendPing();
+  }
+
+  function sendPing(): void {
     heardSincePing = false;
+    awaitingPong = true;
     pingCount += 1;
     send({ v: PROTOCOL_VERSION, type: "ping", id: `hb-${pingCount}` });
+    if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
     heartbeatTimer = setTimeout(pingDeadline, heartbeatTimeoutMs);
+  }
+
+  function releaseHeld(live: boolean): void {
+    for (const resume of held.splice(0)) resume(live);
+  }
+
+  /** True when a command must wait for a probe: silent for a while, or others are waiting. */
+  function mustProbe(): boolean {
+    if (!isOpen || heartbeatIntervalMs <= 0 || probeAfterMs < 0) return false;
+    return held.length > 0 || Date.now() - lastHeard >= probeAfterMs;
+  }
+
+  /** Wait for the proxy to be heard from: true when it was, false when the link was dropped. */
+  function probe(): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      held.push(resolve);
+      // One ping serves every command held; a ping already out is waited on.
+      if (!awaitingPong) sendPing();
+    });
   }
 
   function pingDeadline(): void {
@@ -362,7 +403,9 @@ export function createConnection(options: ConnectionOptions): Connection {
       old.onmessage = null;
       old.onclose = null;
     }
+    awaitingPong = false;
     failAll();
+    releaseHeld(false);
   }
 
   function stop(status: ConnectionStatus, message: string | null, code: number): void {
@@ -666,6 +709,8 @@ export function createConnection(options: ConnectionOptions): Connection {
     created.onmessage = (event: MessageEvent): void => {
       lastHeard = Date.now();
       heardSincePing = true;
+      awaitingPong = false;
+      if (held.length > 0) releaseHeld(true);
       if (typeof event.data !== "string") return;
       const message = parseServerMessage(event.data);
       if (message !== null) handleMessage(message);
@@ -673,7 +718,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     created.onclose = handleClose;
   }
 
-  return {
+  const api: Connection = {
     state: { subscribe: state.subscribe },
     lines,
     connect(): void {
@@ -685,8 +730,10 @@ export function createConnection(options: ConnectionOptions): Connection {
     close(): void {
       stop("closed", null, CLOSE_NORMAL);
     },
-    sendInput(text: string): boolean {
-      return send({ v: PROTOCOL_VERSION, type: "input", text });
+    sendInput(text: string): boolean | Promise<boolean> {
+      const message: ClientMessage = { v: PROTOCOL_VERSION, type: "input", text };
+      if (!mustProbe()) return send(message);
+      return probe().then((live) => live && send(message));
     },
     sendCols(cols: number, rows?: number): boolean {
       return send(
@@ -696,6 +743,13 @@ export function createConnection(options: ConnectionOptions): Connection {
       );
     },
     call(command: string, args?: string | string[] | null): Promise<Reply> {
+      if (mustProbe()) {
+        return probe().then((live) =>
+          live
+            ? api.call(command, args)
+            : Promise.reject(new CallError("disconnected", NOT_SENT_TEXT)),
+        );
+      }
       return new Promise<Reply>((resolve, reject) => {
         const id = nextId;
         nextId += 1;
@@ -715,6 +769,13 @@ export function createConnection(options: ConnectionOptions): Connection {
       });
     },
     request(name: string, data?: Record<string, unknown>): Promise<unknown> {
+      if (mustProbe()) {
+        return probe().then((live) =>
+          live
+            ? api.request(name, data)
+            : Promise.reject(new RequestError("disconnected", NOT_SENT_TEXT)),
+        );
+      }
       return new Promise<unknown>((resolve, reject) => {
         // One id counter for calls and requests, so an id never answers the wrong kind.
         const id = nextId;
@@ -801,4 +862,5 @@ export function createConnection(options: ConnectionOptions): Connection {
       };
     },
   };
+  return api;
 }

@@ -9,7 +9,10 @@ import { insertText } from "./insert";
 let target: HTMLDivElement;
 let app: ReturnType<typeof mount> | undefined;
 
-function render(send: (text: string) => boolean, viewOnly = false): HTMLInputElement {
+function render(
+  send: (text: string) => boolean | Promise<boolean>,
+  viewOnly = false,
+): HTMLInputElement {
   app = mount(InputLine, { target, props: { send, viewOnly } });
   flushSync();
   const input = target.querySelector("input");
@@ -265,5 +268,59 @@ describe("InputLine font", () => {
     const input = render(() => true);
     expect(input.style.getPropertyValue("font-family")).toBe("");
     expect(input.style.getPropertyValue("font-size")).toBe("");
+  });
+
+  describe("a send held for a probe of the link", () => {
+    const flush = async (): Promise<void> => {
+      await Promise.resolve();
+      await Promise.resolve();
+      flushSync();
+    };
+
+    it("keeps the text until the line is sent, then clears it", async () => {
+      let answer: (sent: boolean) => void = () => undefined;
+      const input = render(() => new Promise<boolean>((resolve) => (answer = resolve)));
+      type(input, "look");
+      press(input, "Enter");
+      expect(input.value).toBe("look");
+      answer(true);
+      await flush();
+      expect(input.value).toBe("");
+    });
+
+    it("keeps the text and says so when the line is refused", async () => {
+      let answer: (sent: boolean) => void = () => undefined;
+      const heard = vi.fn();
+      const stop = onInputSent(heard);
+      const input = render(() => new Promise<boolean>((resolve) => (answer = resolve)));
+      type(input, "look");
+      press(input, "Enter");
+      answer(false);
+      await flush();
+      stop();
+      expect(input.value).toBe("look");
+      expect(target.querySelector('[role="status"]')?.textContent).toContain(NOT_SENT_TEXT);
+      expect(heard).not.toHaveBeenCalled();
+    });
+
+    it("does not clear text typed after the line was submitted", async () => {
+      let answer: (sent: boolean) => void = () => undefined;
+      const input = render(() => new Promise<boolean>((resolve) => (answer = resolve)));
+      type(input, "look");
+      press(input, "Enter");
+      type(input, "north");
+      answer(true);
+      await flush();
+      expect(input.value).toBe("north");
+    });
+
+    it("does not queue the same text twice while it waits", () => {
+      const send = vi.fn(() => new Promise<boolean>(() => undefined));
+      const input = render(send);
+      type(input, "look");
+      press(input, "Enter");
+      press(input, "Enter");
+      expect(send).toHaveBeenCalledTimes(1);
+    });
   });
 });

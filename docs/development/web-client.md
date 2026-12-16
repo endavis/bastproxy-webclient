@@ -244,10 +244,25 @@ reconnects after the usual backoff (500 ms the first time) with `?resume=` when 
 hello does not start a second chain) and stops on `close()`, on any close or drop of the socket and on
 `update-client`. A late `pong` or output on the dropped socket is ignored.
 
-A command typed on a link that has died can still be lost: the client learns of the death only after
-up to 20 s of silence (15 s plus the 5 s window), and what it sent in that window, or in flight when
-the drop came, reaches nobody. Calls and requests in flight reject with `disconnected`; input is not
-queued and is not tracked, so a typed line sent in the window is not reported. After the drop the
+**Probe before send.** `probeAfterMs` (default 3000; a negative value turns it off, as does no
+heartbeat) closes most of that window. When `sendInput`, `call` or `request` runs and nothing has been
+heard for that long, the client pings at once and holds the command (a ping already out is waited on,
+not repeated). Any inbound frame releases the held commands, sent in order; when the 5 s window ends
+with silence, every held command is refused with `NOT_SENT_TEXT` and the socket is dropped and
+reconnected as above. While commands are held a newly typed one queues behind them even if something was
+just heard, so order holds. Something heard within 3 s sends at once as before, with no ping. 3 s: a
+shorter threshold would probe nearly every typed command on a quiet MUD, and a longer one widens the
+window in which a line is sent into a dead socket (a death in the last 3 s before typing is still not
+seen). A probe costs one round trip (about 30 ms on loopback, measured the same as an unprobed send) and
+pings stay at least 3 s apart, far inside core's burst of 5 and then 1 per second. `sendInput` returns a
+boolean when it decides at once and a `Promise<boolean>` when it holds; `InputLine.svelte` therefore
+keeps its text until the line is really sent, clears it only if it still holds that text (not
+text typed since), shows `NOT_SENT_TEXT` on a refusal and ignores the same text pressed again while it
+waits; `PluginContent.svelte` awaits the result the same way.
+
+A command typed on a link that has died in the last 3 s, or while a drop is still undetected, can still
+be lost, and a command in flight when the drop came reaches nobody. Calls and requests in flight reject
+with `disconnected`; input already sent is not tracked. After the drop the
 refusals are visible as above (`NOT_SENT_TEXT`, and nothing is queued). A proxy older than ping (core
 before #1090) answers `error` `unknown_type` with `for: "ping"`; `handleError` swallows it without
 setting `state.message` and logs it once per socket with `console.info`, and the answer counts as a
