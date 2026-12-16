@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797455629838,
+  "lastUpdate": 1797456873936,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5959,6 +5959,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.438305531580461e-7",
             "extra": "mean: 1.6592093409596003 usec\nrounds: 64169"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "263d480fcff861c4481d38debcfd5c330149b0f7",
+          "message": "feat: carry out window actions a plugin sends (merges PR #226, addresses #222)\n\nHandle the window_action socket message and view menu items that carry\nwindow_action, vendored from core fa67d138. show, hide, toggle, front,\nback, shade, lock, titlebar, tabline, resize, header_shade, max_lines,\nmax_tabs and position change the topic's window, persisted like the\nclient's own window options; unknown topics are ignored.\n\nAdds the lock, titlebar, tabline, resize, header_shade, max_lines and\nmax_tabs window options, unit, e2e and integration tests, and docs.\n\nAddresses #222\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T21:33:42Z",
+          "tree_id": "6f5dd591053734a678d22af8d659728e44496951",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/263d480fcff861c4481d38debcfd5c330149b0f7"
+        },
+        "date": 1797456872942,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12867419.121381713,
+            "unit": "iter/sec",
+            "range": "stddev: 8.342486628805197e-9",
+            "extra": "mean: 77.71566236917752 nsec\nrounds: 132328"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13288849.451361712,
+            "unit": "iter/sec",
+            "range": "stddev: 7.712327598506259e-9",
+            "extra": "mean: 75.25105944348927 nsec\nrounds: 137761"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9758352.652577864,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1606719410528086e-8",
+            "extra": "mean: 102.4763129190489 nsec\nrounds: 99751"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3501871.318763315,
+            "unit": "iter/sec",
+            "range": "stddev: 4.035415104345039e-8",
+            "extra": "mean: 285.56160663069414 nsec\nrounds: 195542"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 785710.0920423737,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3096978672014586e-7",
+            "extra": "mean: 1.2727340658188588 usec\nrounds: 84689"
           }
         ]
       }
