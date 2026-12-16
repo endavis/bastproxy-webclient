@@ -122,3 +122,29 @@ describe("windowMenu pop out", () => {
     expect(inside(windowMenu(full), "Layer")).toEqual(["Send to front", "Send to back"]);
   });
 });
+
+describe("windowMenu copy text", () => {
+  it("lists Copy text last, after Appearance, and runs it", () => {
+    const copy = vi.fn();
+    const menu = windowMenu({ ...full, copyText: copy });
+    expect(labels(menu)).toEqual(["Mine", "Layer", "Auto", "Appearance", "Copy text"]);
+    const item = menu[menu.length - 1];
+    if (item === undefined || isGroup(item)) throw new Error("not an action");
+    item.select();
+    expect(copy).toHaveBeenCalledTimes(1);
+  });
+
+  it("is absent without a handler", () => {
+    expect(labels(windowMenu(full))).not.toContain("Copy text");
+    expect(windowMenu({ plugin: [] })).toEqual([]);
+  });
+
+  it("drops a plugin item labelled Copy text, with a warning", () => {
+    const menu = windowMenu({
+      plugin: [{ label: "Copy text", select: noop }],
+      copyText: noop,
+    });
+    expect(labels(menu)).toEqual(["Copy text"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});

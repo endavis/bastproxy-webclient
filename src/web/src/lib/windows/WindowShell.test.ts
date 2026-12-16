@@ -170,7 +170,7 @@ describe("WindowShell shading", () => {
   it("has no Shade menu item; the title-bar button still shades", async () => {
     render({ onfont: vi.fn() });
     await openPath();
-    expect(menuTexts()).toEqual(["Appearance"]);
+    expect(menuTexts()).toEqual(["Appearance", "Copy text"]);
     shadeButton().click();
     expect(onshade).toHaveBeenCalledWith(true);
   });
@@ -195,28 +195,28 @@ describe("WindowShell shading", () => {
     const onfont = vi.fn();
     render({ onfont });
     await openPath();
-    expect(menuTexts()).toEqual(["Appearance"]);
+    expect(menuTexts()).toEqual(["Appearance", "Copy text"]);
     entry("Appearance").click();
     await tick();
     flushSync();
-    expect(menuTexts()).toEqual(["Appearance", "Font"]);
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Copy text"]);
     expect(entry("Font").getAttribute("aria-haspopup")).toBe("menu");
     entry("Font").click();
     await tick();
     flushSync();
-    expect(menuTexts()).toEqual(["Appearance", "Font", "Type", "Size"]);
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Type", "Size", "Copy text"]);
   });
 
   it("has no Font group without onfont", async () => {
     render({ oncolors: vi.fn() });
     await openPath("Appearance");
-    expect(menuTexts()).toEqual(["Appearance", "Color"]);
+    expect(menuTexts()).toEqual(["Appearance", "Color", "Copy text"]);
   });
 
   it("has an empty menu without any handler", async () => {
     render();
     await openPath();
-    expect(menuTexts()).toEqual([]);
+    expect(menuTexts()).toEqual(["Copy text"]);
   });
 
   it("reports a font choice through onfont and refocuses the input", async () => {
@@ -470,11 +470,11 @@ describe("WindowShell tabs", () => {
       const onlower = vi.fn();
       render({ onraise, onlower });
       await menuLabels();
-      expect(menuTexts()).toEqual(["Layer"]);
+      expect(menuTexts()).toEqual(["Layer", "Copy text"]);
       entry("Layer").click();
       await tick();
       flushSync();
-      expect(menuTexts()).toEqual(["Layer", "Send to front", "Send to back"]);
+      expect(menuTexts()).toEqual(["Layer", "Send to front", "Send to back", "Copy text"]);
       entry("Send to back").click();
       await tick();
       await tick();
@@ -491,7 +491,7 @@ describe("WindowShell tabs", () => {
     it("has neither item without handlers", async () => {
       render();
       const items = await menuLabels();
-      expect(items.map((node) => node.textContent.trim())).toEqual([]);
+      expect(items.map((node) => node.textContent.trim())).toEqual(["Copy text"]);
     });
   });
 });
@@ -530,7 +530,7 @@ describe("auto width", () => {
   it("has no menu item without onautowidth", async () => {
     render();
     const labels = (await menuItems()).map((node) => node.textContent.trim());
-    expect(labels).toEqual([]);
+    expect(labels).toEqual(["Copy text"]);
   });
 
   it("puts the item in the Auto group before Appearance, as a checkbox", async () => {
@@ -542,7 +542,7 @@ describe("auto width", () => {
       autoWidth: true,
     });
     await menuItems();
-    expect(menuTexts()).toEqual(["Auto", "Appearance"]);
+    expect(menuTexts()).toEqual(["Auto", "Appearance", "Copy text"]);
     entry("Auto").click();
     await tick();
     flushSync();
@@ -1087,7 +1087,7 @@ describe("WindowShell trailing menu items", () => {
       onautowidth: vi.fn(),
       trailing: [{ label: "Mine", select: vi.fn() }],
     });
-    expect(await labels()).toEqual(["Mine", "Auto", "Appearance"]);
+    expect(await labels()).toEqual(["Mine", "Auto", "Appearance", "Copy text"]);
   });
 
   it("drops a trailing item whose label a built-in group uses", async () => {
@@ -1099,7 +1099,7 @@ describe("WindowShell trailing menu items", () => {
         { label: "Mine", select: vi.fn() },
       ],
     });
-    expect(await labels()).toEqual(["Mine", "Layer"]);
+    expect(await labels()).toEqual(["Mine", "Layer", "Copy text"]);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
@@ -1149,13 +1149,13 @@ describe("WindowShell colours and transparency", () => {
   it("has no Color or Transparency entry without their handlers", async () => {
     render({ onfont: vi.fn() });
     await openPath("Appearance");
-    expect(menuTexts()).toEqual(["Appearance", "Font"]);
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Copy text"]);
   });
 
   it("lists Color and Transparency in Appearance after Font", async () => {
     render({ onfont: vi.fn(), oncolors: vi.fn(), ontransparency: vi.fn() });
     await openPath("Appearance");
-    expect(menuTexts()).toEqual(["Appearance", "Font", "Color", "Transparency"]);
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Color", "Transparency", "Copy text"]);
   });
 
   it("renders the colour input, visually hidden but not display:none", () => {
@@ -1295,7 +1295,15 @@ describe("WindowShell colours and transparency", () => {
     const ontransparency = vi.fn();
     render({ ontransparency, transparency: 25 });
     await openPath("Appearance", "Transparency");
-    expect(menuTexts().slice(-6)).toEqual(["Default", "Opaque", "10%", "25%", "50%", "75%"]);
+    expect(menuTexts().slice(-7)).toEqual([
+      "Default",
+      "Opaque",
+      "10%",
+      "25%",
+      "50%",
+      "75%",
+      "Copy text",
+    ]);
     expect(entry("25%").getAttribute("aria-checked")).toBe("true");
     expect(entry("Default").getAttribute("aria-checked")).toBe("false");
     entry("75%").click();
@@ -1308,7 +1316,7 @@ describe("WindowShell colours and transparency", () => {
     render({ onmenu, onraise: vi.fn() });
     await tick();
     const first = onmenu.mock.calls.at(-1)?.[0] as { label: string }[] | null;
-    expect(first?.map((item) => item.label)).toEqual(["Layer"]);
+    expect(first?.map((item) => item.label)).toEqual(["Layer", "Copy text"]);
     void unmount(app as object);
     app = undefined;
     expect(onmenu).toHaveBeenLastCalledWith(null);
@@ -1394,7 +1402,7 @@ describe("WindowShell global appearance", () => {
     const oncustomize = vi.fn();
     render({ onfont: vi.fn(), oncustomize });
     await openPath("Appearance");
-    expect(menuTexts()).toEqual(["Appearance", "Font", "Customize..."]);
+    expect(menuTexts()).toEqual(["Appearance", "Font", "Customize...", "Copy text"]);
     entry("Customize...").click();
     await tick();
     expect(oncustomize).toHaveBeenCalledTimes(1);
@@ -1406,7 +1414,7 @@ describe("pop out and filled", () => {
     const onpopout = vi.fn();
     render({ onraise: vi.fn(), onlower: vi.fn(), onpopout });
     await openPath("Layer");
-    expect(menuTexts()).toEqual(["Layer", "Send to front", "Send to back", "Pop out"]);
+    expect(menuTexts()).toEqual(["Layer", "Send to front", "Send to back", "Pop out", "Copy text"]);
     entry("Pop out").click();
     await tick();
     expect(onpopout).toHaveBeenCalledTimes(1);
@@ -1415,7 +1423,7 @@ describe("pop out and filled", () => {
   it("has no Pop out without a handler", async () => {
     render({ onraise: vi.fn() });
     await openPath("Layer");
-    expect(menuTexts()).toEqual(["Layer", "Send to front"]);
+    expect(menuTexts()).toEqual(["Layer", "Send to front", "Copy text"]);
   });
 
   describe("filled", () => {
@@ -1455,10 +1463,96 @@ describe("pop out and filled", () => {
       await tick();
       expect(onclose).toHaveBeenCalledTimes(1);
       await openPath("Layer");
-      expect(menuTexts()).toEqual(["Layer", "Return to main page"]);
+      expect(menuTexts()).toEqual(["Layer", "Return to main page", "Copy text"]);
       entry("Return to main page").click();
       await tick();
       expect(onclose).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe("WindowShell copy text", () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    writeText.mockReset();
+    writeText.mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, "clipboard");
+  });
+
+  async function copy(): Promise<void> {
+    await openPath();
+    entry("Copy text").click();
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+  }
+
+  function copied(): string {
+    return target.querySelector(".window-copied")?.textContent.trim() ?? "";
+  }
+
+  it("has a menu that is exactly Copy text without any handler", async () => {
+    render({}, ["One", "Two"]);
+    await openPath();
+    expect(menuTexts()).toEqual(["Copy text"]);
+  });
+
+  it("copies only the chosen tab's text and shows Copied for 1500 ms", async () => {
+    render({ activeTab: "Two" }, ["One", "Two"]);
+    await copy();
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("Section Two");
+    expect(copied()).toBe("Copied");
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(copied()).toBe("Copied");
+    await vi.advanceTimersByTimeAsync(1);
+    flushSync();
+    expect(copied()).toBe("");
+  });
+
+  it("shows the text selected in a box outside the body when the clipboard refuses", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    render({}, ["One", "Two"]);
+    await copy();
+    const area = target.querySelector<HTMLTextAreaElement>("textarea.copy-text");
+    if (!area) throw new Error("no fallback box");
+    expect(area.getAttribute("aria-label")).toBe("Text to copy");
+    expect(area.readOnly).toBe(true);
+    expect(area.value).toBe("Section One");
+    expect(area.closest(".body")).toBeNull();
+    expect(document.activeElement).toBe(area);
+    expect(area.value.slice(area.selectionStart, area.selectionEnd)).toBe("Section One");
+    expect(copied()).toBe("");
+  });
+
+  it("removes the box on Escape", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    render({}, ["One"]);
+    await copy();
+    const area = target.querySelector<HTMLTextAreaElement>("textarea.copy-text");
+    area?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    flushSync();
+    expect(target.querySelector("textarea.copy-text")).toBeNull();
+  });
+
+  it("removes the box on blur", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    render({}, ["One"]);
+    await copy();
+    target.querySelector<HTMLTextAreaElement>("textarea.copy-text")?.blur();
+    flushSync();
+    expect(target.querySelector("textarea.copy-text")).toBeNull();
+  });
+
+  it("still copies from a shaded window", async () => {
+    render({ shaded: true }, ["One"]);
+    await copy();
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("Section One");
+    expect(copied()).toBe("Copied");
   });
 });

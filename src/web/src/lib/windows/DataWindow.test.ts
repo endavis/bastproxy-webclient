@@ -415,11 +415,11 @@ describe("DataWindow shading", () => {
     flushSync();
     const labels = (): string[] =>
       [...target.querySelectorAll('[role^="menuitem"]')].map((node) => node.textContent.trim());
-    expect(labels()).toEqual(["Auto"]);
+    expect(labels()).toEqual(["Auto", "Copy text"]);
     target.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
     await tick();
     flushSync();
-    expect(labels()).toEqual(["Auto", "Auto open/hide"]);
+    expect(labels()).toEqual(["Auto", "Auto open/hide", "Copy text"]);
   });
 });
 
@@ -580,7 +580,7 @@ describe("DataWindow colours", () => {
     expect(section().style.getPropertyValue("--window-bg")).toBe("rgba(26, 26, 26, 0.75)");
     await tick();
     const labels = (onmenu.mock.calls.at(-1)?.[0] as { label: string }[]).map((item) => item.label);
-    expect(labels).toEqual(["Appearance"]);
+    expect(labels).toEqual(["Appearance", "Copy text"]);
   });
 });
 
@@ -646,7 +646,7 @@ describe("DataWindow view menu items", () => {
   it("lists the items before the built-in groups", async () => {
     mountWindow(undefined, { hints: { title: "T", open_on_change: true }, onfont: vi.fn() });
     ready(viewWith([{ label: "Mine", command: "demo:run" }]));
-    expect(names(await items())).toEqual(["Mine", "Auto", "Appearance"]);
+    expect(names(await items())).toEqual(["Mine", "Auto", "Appearance", "Copy text"]);
   });
 
   it("calls the command with its args when an item is chosen", async () => {
@@ -701,7 +701,7 @@ describe("DataWindow view menu items", () => {
       ]),
     );
     const top = await items();
-    expect(names(top)).toEqual(["Stamps"]);
+    expect(names(top)).toEqual(["Stamps", "Copy text"]);
     top[0]?.click();
     await tick();
     flushSync();
@@ -719,13 +719,13 @@ describe("DataWindow view menu items", () => {
   it("drops a view submenu whose label is a built-in group", async () => {
     mountWindow(undefined, { hints: { title: "T", open_on_change: true }, onfont: vi.fn() });
     ready(viewWith([{ label: "Auto", items: [{ label: "Mine", command: "demo:run" }] }]));
-    expect(names(await items())).toEqual(["Auto", "Appearance"]);
+    expect(names(await items())).toEqual(["Auto", "Appearance", "Copy text"]);
   });
 
   it("replaces the items when a new view arrives", async () => {
     mountWindow();
     ready(viewWith([{ label: "First", command: "demo:a", checked: false }]));
-    expect(names(await items())).toEqual(["First"]);
+    expect(names(await items())).toEqual(["First", "Copy text"]);
     ready(
       viewWith([
         { label: "First", command: "demo:a", checked: true },
@@ -735,20 +735,20 @@ describe("DataWindow view menu items", () => {
     await tick();
     flushSync();
     const list = [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
-    expect(names(list)).toEqual(["First", "Second"]);
+    expect(names(list)).toEqual(["First", "Second", "Copy text"]);
     expect(list[0]?.getAttribute("aria-checked")).toBe("true");
     ready(viewWith([]));
     await tick();
     flushSync();
-    expect(names([...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')])).toEqual(
-      [],
-    );
+    expect(names([...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')])).toEqual([
+      "Copy text",
+    ]);
   });
 
   it("leaves the menu as it is for a view without a menu", async () => {
     mountWindow();
     ready(viewWith(undefined));
-    expect(names(await items())).toEqual([]);
+    expect(names(await items())).toEqual(["Copy text"]);
   });
 
   it("publishes a view-only refusal as the link result", async () => {
@@ -951,7 +951,7 @@ describe("pop out", () => {
   it("passes onpopout to the Layer group and calls it", async () => {
     const onpopout = vi.fn();
     render({ onpopout });
-    expect(await menuTexts()).toEqual(["Layer", "Pop out"]);
+    expect(await menuTexts()).toEqual(["Layer", "Pop out", "Copy text"]);
     [...target.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
       .find((node) => node.textContent.trim() === "Pop out")
       ?.click();
