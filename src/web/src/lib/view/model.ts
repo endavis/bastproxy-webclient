@@ -3,6 +3,7 @@
 // formed: an unknown or malformed part is skipped with a console warning, so one bad part never
 // costs the window the parts that are fine.
 
+import { parseWindowAction, type WindowAction } from "../protocol/windowActions";
 import { COUNTDOWN_FORMATS, type CountdownFormat } from "../windows/countdown";
 import type { WindowTab } from "../windows/tabs";
 
@@ -36,9 +37,20 @@ export const MENU_ITEM_KEYS = [
   "prompt",
   "checked",
   "items",
+  "window_action",
+  "window_value",
 ] as const;
 /** The keys of an item inside a submenu: a menu item without `items`; schema.test.ts checks them. */
-export const SUBMENU_ITEM_KEYS = ["label", "command", "args", "hint", "prompt", "checked"] as const;
+export const SUBMENU_ITEM_KEYS = [
+  "label",
+  "command",
+  "args",
+  "hint",
+  "prompt",
+  "checked",
+  "window_action",
+  "window_value",
+] as const;
 /** The keys of a prompt field; schema.test.ts checks them against the schema. */
 export const PROMPT_FIELD_KEYS = [
   "name",
@@ -143,6 +155,8 @@ export interface ViewMenuItem {
   hint?: string;
   prompt?: PromptField[];
   checked?: boolean;
+  /** A leaf that acts on the plugin's own window instead of running a command; has no other field. */
+  windowAction?: WindowAction;
 }
 
 /** A run of the title-bar badge: text with a palette colour and bold. */
@@ -511,6 +525,23 @@ export function parseLink(value: unknown): ViewLink | undefined {
   return link;
 }
 
+function parseWindowItem(value: Record<string, unknown>, label: string): ViewMenuItem | null {
+  if (value["window_action"] === undefined) {
+    warn("skipped a menu item with window_value but no window_action");
+    return null;
+  }
+  if (["command", "args", "hint", "prompt", "checked"].some((key) => value[key] !== undefined)) {
+    warn("skipped a window-action menu item that also carries command fields or checked");
+    return null;
+  }
+  const windowAction = parseWindowAction(value["window_action"], value["window_value"]);
+  if (windowAction === null) {
+    warn("skipped a menu item with a window action that is not usable");
+    return null;
+  }
+  return { label, windowAction };
+}
+
 function parseMenuItem(value: unknown, nested = false): ViewMenuItem | null {
   const label = isRecord(value) ? value["label"] : undefined;
   if (!isRecord(value) || typeof label !== "string" || label === "" || label.includes("\n")) {
@@ -518,6 +549,10 @@ function parseMenuItem(value: unknown, nested = false): ViewMenuItem | null {
     return null;
   }
   if (Array.isArray(value["items"])) {
+    if (value["window_action"] !== undefined || value["window_value"] !== undefined) {
+      warn("skipped a submenu that carries a window action");
+      return null;
+    }
     if (nested) {
       warn("skipped a submenu inside a submenu: one level only");
       return null;
@@ -532,6 +567,9 @@ function parseMenuItem(value: unknown, nested = false): ViewMenuItem | null {
       return null;
     }
     return { label, items: children };
+  }
+  if (value["window_action"] !== undefined || value["window_value"] !== undefined) {
+    return parseWindowItem(value, label);
   }
   let item: ViewMenuItem;
   if (value["command"] === undefined) {

@@ -348,3 +348,46 @@ describe("poppedOut", () => {
     expect(get(store)["a"]?.poppedOut).toBe(true);
   });
 });
+
+describe("window options in the store", () => {
+  const options = {
+    locked: true,
+    titlebar: false,
+    tabline: false,
+    resizable: false,
+    headerShade: true,
+    maxLines: 500,
+    maxTabs: 4,
+  };
+
+  it("round-trip through toRecord and fromRecord", () => {
+    const state = { open: true, rect, ...options };
+    expect(toRecord(state)).toEqual({ open: true, ...rect, ...options });
+    expect(fromRecord(toRecord(state))).toEqual(state);
+  });
+
+  it("leave out an option that is undefined", () => {
+    const state = { open: true, rect, locked: undefined, maxLines: undefined };
+    expect(toRecord(state)).toEqual({ open: true, ...rect });
+    expect(fromRecord({ open: true, ...rect })).toEqual({ open: true, rect });
+  });
+
+  it("are saved by patch and loaded by restore", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("t", { open: true, rect });
+    store.patch("t", { locked: true, maxLines: 50 });
+    expect(loadWindow(storage, "t")).toEqual({ open: true, ...rect, locked: true, maxLines: 50 });
+    const again = createWindowStore(() => storage);
+    again.restore(["t"]);
+    expect(get(again)["t"]).toEqual({ open: true, rect, locked: true, maxLines: 50 });
+  });
+
+  it("drops an option patched back to undefined", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("t", { open: true, rect, locked: true });
+    store.patch("t", { locked: undefined });
+    expect(loadWindow(storage, "t")).toEqual({ open: true, ...rect });
+  });
+});

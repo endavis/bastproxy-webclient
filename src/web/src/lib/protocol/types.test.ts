@@ -337,3 +337,28 @@ describe("a topics message", () => {
     expect(parsed?.type).toBe("topics");
   });
 });
+
+describe("window_action messages", () => {
+  const ok = (extra: Record<string, unknown>): boolean =>
+    parseServerMessage(frame({ type: "window_action", topic: "t", ...extra })) !== null;
+
+  it("accepts a plain action, a flag with and without a value, a count and a position", () => {
+    expect(ok({ action: "show" })).toBe(true);
+    expect(ok({ action: "shade" })).toBe(true);
+    expect(ok({ action: "lock", value: false })).toBe(true);
+    expect(ok({ action: "max_lines", value: 0 })).toBe(true);
+    expect(ok({ action: "position", value: "center" })).toBe(true);
+  });
+
+  it("refuses a bad action, value or topic", () => {
+    expect(ok({ action: "explode" })).toBe(false);
+    expect(ok({ action: "show", value: true })).toBe(false);
+    expect(ok({ action: "max_tabs", value: 33 })).toBe(false);
+    expect(ok({ action: "max_lines" })).toBe(false);
+    expect(ok({ action: "position", value: "middle" })).toBe(false);
+    expect(ok({ action: "show", topic: "" })).toBe(false);
+    expect(ok({ action: "show", topic: 5 })).toBe(false);
+    expect(parseServerMessage(frame({ type: "window_action", topic: "t" }))).toBeNull();
+    expect(parseServerMessage(frame({ type: "window_action", action: "show" }))).toBeNull();
+  });
+});

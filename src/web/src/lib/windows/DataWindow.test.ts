@@ -1338,3 +1338,110 @@ describe("DataWindow tab reports", () => {
     expect(reportTab).not.toHaveBeenCalled();
   });
 });
+
+describe("DataWindow window actions", () => {
+  const plain = (text: string): Record<string, unknown> => ({
+    type: "text",
+    lines: [{ spans: [{ text, fg: null, bg: null, bold: false }] }],
+  });
+  const line = (text: string): Record<string, unknown> => ({
+    spans: [{ text, fg: null, bg: null, bold: false }],
+  });
+  const viewWith = (extra: Record<string, unknown>): Record<string, unknown> => ({
+    v: 1,
+    type: "view",
+    body: [plain("body text")],
+    ...extra,
+  });
+
+  function mountWindow(extra: Record<string, unknown>, call?: Call): void {
+    app = mount(DataWindow, {
+      target,
+      props: {
+        ...extra,
+        topic: "test.alpha",
+        source: call === undefined ? { subscribe, unsubscribe } : { subscribe, unsubscribe, call },
+        rect,
+        onmove,
+        onclose,
+        onremoved,
+      },
+    });
+    flushSync();
+  }
+
+  function ready(data: unknown): void {
+    store.set({ status: "ready", data, unavailable: null });
+    flushSync();
+  }
+
+  async function items(): Promise<HTMLButtonElement[]> {
+    target.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.click();
+    await tick();
+    flushSync();
+    return [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+  }
+
+  const menu = [{ label: "Hide", window_action: "hide" }];
+
+  it("runs a window-action item through onaction, never as a command", async () => {
+    const call = vi.fn<Call>();
+    const onaction = vi.fn();
+    mountWindow({ onaction }, call);
+    ready(viewWith({ menu }));
+    const item = (await items()).find((node) => node.textContent.trim() === "Hide");
+    expect(item?.getAttribute("aria-disabled")).not.toBe("true");
+    item?.click();
+    await tick();
+    expect(onaction).toHaveBeenCalledWith({ action: "hide" });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("passes a value to onaction", async () => {
+    const onaction = vi.fn();
+    mountWindow({ onaction });
+    ready(viewWith({ menu: [{ label: "Keep 2", window_action: "max_lines", window_value: 2 }] }));
+    (await items()).find((node) => node.textContent.trim() === "Keep 2")?.click();
+    await tick();
+    expect(onaction).toHaveBeenCalledWith({ action: "max_lines", value: 2 });
+  });
+
+  it("disables a window-action item without onaction", async () => {
+    mountWindow({});
+    ready(viewWith({ menu }));
+    const item = (await items()).find((node) => node.textContent.trim() === "Hide");
+    expect(item?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("shows only the header of a shaded window with header shade on", () => {
+    mountWindow({ shaded: true, headerShade: true });
+    ready(viewWith({ header: [line("header text")] }));
+    expect(section().textContent).toContain("header text");
+    expect(section().textContent).not.toContain("body text");
+  });
+
+  it("shows the body without header shade, or when not shaded", () => {
+    mountWindow({ shaded: true });
+    ready(viewWith({ header: [line("header text")] }));
+    expect(section().textContent).toContain("body text");
+  });
+
+  it("limits the lines of a view with maxLines", () => {
+    mountWindow({ maxLines: 1 });
+    ready({
+      v: 1,
+      type: "view",
+      body: [
+        {
+          type: "text",
+          lines: [
+            { spans: [{ text: "first", fg: null, bg: null, bold: false }] },
+            { spans: [{ text: "second", fg: null, bg: null, bold: false }] },
+          ],
+        },
+      ],
+    });
+    expect(section().textContent).toContain("second");
+    expect(section().textContent).not.toContain("first");
+  });
+});

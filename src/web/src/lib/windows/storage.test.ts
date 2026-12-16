@@ -309,3 +309,51 @@ describe("poppedOut", () => {
     });
   });
 });
+
+describe("window options", () => {
+  const options = {
+    locked: true,
+    titlebar: false,
+    tabline: false,
+    resizable: false,
+    headerShade: true,
+    maxLines: 500,
+    maxTabs: 4,
+  };
+
+  it("round-trips every option", () => {
+    const storage = memory();
+    saveWindow(storage, "test.alpha", { ...record, ...options });
+    expect(loadWindow(storage, "test.alpha")).toEqual({ ...record, ...options });
+  });
+
+  it("keeps the edges of the count ranges", () => {
+    expect(parseWindowRecord({ ...record, maxLines: 1, maxTabs: 1 })).toEqual({
+      ...record,
+      maxLines: 1,
+      maxTabs: 1,
+    });
+    expect(parseWindowRecord({ ...record, maxLines: 1000, maxTabs: 32 })).toEqual({
+      ...record,
+      maxLines: 1000,
+      maxTabs: 32,
+    });
+  });
+
+  it("drops an option of the wrong type or range and keeps the record", () => {
+    expect(
+      parseWindowRecord({
+        ...record,
+        locked: "yes",
+        titlebar: 1,
+        tabline: null,
+        resizable: "no",
+        headerShade: [],
+        maxLines: 0,
+        maxTabs: 33,
+      }),
+    ).toEqual(record);
+    expect(parseWindowRecord({ ...record, maxLines: 1001, maxTabs: 1.5 })).toEqual(record);
+    expect(parseWindowRecord({ ...record, maxLines: "5", maxTabs: -1 })).toEqual(record);
+  });
+});

@@ -1985,3 +1985,44 @@ describe("tab reports", () => {
     });
   });
 });
+
+describe("ViewRenderer max_lines and header only", () => {
+  const lines = (...texts: string[]): Record<string, unknown>[] =>
+    texts.map((line) => ({ spans: [span(line)] }));
+  const body = (): string => target.querySelector(".body")?.textContent ?? "";
+
+  it("shows the last lines of each text node and leaves header and footer whole", () => {
+    show(
+      view([text("a1", "a2", "a3"), text("b1", "b2", "b3")], {
+        header: lines("H1", "H2", "H3"),
+        footer: lines("F1", "F2", "F3"),
+      }),
+      { maxLines: 2 },
+    );
+    const shown = body();
+    for (const gone of ["a1", "b1"]) expect(shown).not.toContain(gone);
+    for (const kept of ["a2", "a3", "b2", "b3", "H1", "H3", "F1", "F3"]) {
+      expect(shown).toContain(kept);
+    }
+  });
+
+  it("shows every line without a limit", () => {
+    show(view([text("a1", "a2", "a3")]));
+    expect(body()).toContain("a1");
+  });
+
+  it("limits a text node inside a tab", () => {
+    show(view([{ type: "tabs", tabs: [tab("One", [text("x1", "x2", "x3")])] }]), { maxLines: 1 });
+    expect(body()).toContain("x3");
+    expect(body()).not.toContain("x2");
+  });
+
+  it("renders only the header when asked", () => {
+    show(view([text("body line")], { header: lines("the header"), footer: lines("the footer") }), {
+      headerOnly: true,
+    });
+    expect(body()).toContain("the header");
+    expect(body()).not.toContain("body line");
+    expect(body()).not.toContain("the footer");
+  });
+});

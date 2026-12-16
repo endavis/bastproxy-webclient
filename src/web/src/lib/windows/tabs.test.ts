@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { neighbourTab, pickActive, pickTab, sameTabs, savedTab, type WindowTab } from "./tabs";
+import {
+  neighbourTab,
+  pickActive,
+  pickTab,
+  sameTabs,
+  savedTab,
+  visibleTabs,
+  type WindowTab,
+} from "./tabs";
 
 const declared: WindowTab[] = [
   { id: "one", label: "First" },
@@ -103,5 +111,33 @@ describe("neighbourTab", () => {
     expect(neighbourTab(old, ["a"], "x")).toBeNull();
     expect(neighbourTab(old, ["a"], null)).toBeNull();
     expect(neighbourTab(old, [], "b")).toBeNull();
+  });
+});
+
+describe("visibleTabs", () => {
+  const tabs: WindowTab[] = ["a", "b", "c", "d"].map((id) => ({ id, label: id.toUpperCase() }));
+  const ids = (list: WindowTab[]): string[] => list.map((tab) => tab.id);
+
+  it("shows all tabs without a limit or under it", () => {
+    expect(ids(visibleTabs(tabs, "a"))).toEqual(["a", "b", "c", "d"]);
+    expect(ids(visibleTabs(tabs, "a", 4))).toEqual(["a", "b", "c", "d"]);
+    expect(ids(visibleTabs(tabs, null, 10))).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("shows the first tabs up to the limit", () => {
+    expect(ids(visibleTabs(tabs, "b", 2))).toEqual(["a", "b"]);
+    expect(ids(visibleTabs(tabs, null, 2))).toEqual(["a", "b"]);
+  });
+
+  it("adds the active tab when it is past the limit", () => {
+    expect(ids(visibleTabs(tabs, "d", 2))).toEqual(["a", "b", "d"]);
+  });
+
+  it("ignores an active id that is not a tab", () => {
+    expect(ids(visibleTabs(tabs, "zz", 2))).toEqual(["a", "b"]);
+  });
+
+  it("returns a copy", () => {
+    expect(visibleTabs(tabs, "a")).not.toBe(tabs);
   });
 });

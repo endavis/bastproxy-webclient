@@ -1,3 +1,5 @@
+import type { WindowPosition } from "../protocol/windowActions";
+
 export interface Rect {
   x: number;
   y: number;
@@ -47,6 +49,16 @@ export function defaultRect(
     },
     viewport,
   );
+}
+
+/** The rect moved to an anchor of the viewport, keeping its size, then fitted inside it. */
+export function anchorRect(rect: Rect, anchor: WindowPosition, viewport: Viewport): Rect {
+  const fitted = clampRect(rect, viewport);
+  const spareX = viewport.width - fitted.width;
+  const spareY = viewport.height - fitted.height;
+  const x = anchor.endsWith("left") ? 0 : anchor.endsWith("right") ? spareX : spareX / 2;
+  const y = anchor.startsWith("top") ? 0 : anchor.startsWith("bottom") ? spareY : spareY / 2;
+  return clampRect({ ...fitted, x, y }, viewport);
 }
 
 export function moveBy(rect: Rect, dx: number, dy: number, viewport: Viewport): Rect {

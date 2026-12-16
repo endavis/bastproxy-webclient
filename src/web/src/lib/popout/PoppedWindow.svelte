@@ -201,6 +201,9 @@
         {fontSize}
         {colors}
         {transparency}
+        maxLines={saved?.maxLines}
+        maxTabs={saved?.maxTabs}
+        tabline={saved?.tabline !== false}
         defaults={appearance}
         onfont={(value: WindowFont) => {
           change({ ...value });

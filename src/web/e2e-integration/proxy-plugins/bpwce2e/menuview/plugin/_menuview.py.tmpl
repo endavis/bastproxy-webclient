@@ -22,6 +22,34 @@ class MenuViewPlugin(BasePlugin):
             kind="view",
             title="Integration menu",
         )
+        self.api("plugins.core.web:web.provider.add")(
+            self.plugin_id,
+            "windowed",
+            self._windowed_view_snapshot,
+            kind="view",
+            title="Integration window",
+        )
+
+    @AddParser(description="send a window action for the Integration window to connected web clients")
+    @AddArgument("action", help="the window action, such as hide, shade or max_lines")
+    @AddArgument("value", help="true or false, a whole number, or a word such as top_left", nargs="?")
+    def _command_window(self) -> CommandResult:
+        """Send the action to the web clients; ``true``/``false`` are bools and digits are ints."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        raw = args["value"]
+        value: bool | int | str | None
+        if raw is None:
+            value = None
+        elif raw in ("true", "false"):
+            value = raw == "true"
+        elif raw.isdigit():
+            value = int(raw)
+        else:
+            value = raw
+        sent = self.api("plugins.core.web:web.window.action.send")(
+            self.plugin_id, "bpwce2e.menuview.windowed", args["action"], value
+        )
+        return CommandResult(bool(sent), [f"Sent {args['action']} {value!r}: {sent}"])
 
     @AddParser(description="report the values a multi-select prompt sent")
     @AddArgument("values", help="the values to report", nargs="*")
@@ -144,4 +172,31 @@ class MenuViewPlugin(BasePlugin):
             title="Integration menu",
             menu=menu,
             badge="@RNOEXP",
+        )
+
+    def _windowed_view_snapshot(self) -> dict[str, Any]:
+        """A header, three tabs with five lines each, and a menu of window actions."""
+        builder = ViewBuilder(self.api("plugins.core.colors:colorcode.to.spans"))
+        action = builder.menu_item
+        menu = [
+            action("Hide", window_action="hide"),
+            action("Shade", window_action="shade"),
+            action("Lock on", window_action="lock", window_value=True),
+            action("Keep 2 lines", window_action="max_lines", window_value=2),
+            action("Max 1 tab", window_action="max_tabs", window_value=1),
+            builder.menu_item(
+                "Place",
+                items=[
+                    action("Top left", window_action="position", window_value="top_left"),
+                    action("Bottom right", window_action="position", window_value="bottom_right"),
+                ],
+            ),
+        ]
+        body_lines = [f"row {number}" for number in range(1, 6)]
+        tabs = [builder.tab(name, name.title(), builder.text(*body_lines)) for name in ("one", "two", "three")]
+        return builder.view(
+            builder.tabs(*tabs),
+            title="Integration window",
+            header=["Window header"],
+            menu=menu,
         )

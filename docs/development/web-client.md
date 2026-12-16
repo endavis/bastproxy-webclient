@@ -279,6 +279,16 @@ message is described in core's
 pings, steady traffic, an old proxy) and `e2e-integration/heartbeat.spec.ts` runs in real time against
 a real proxy (it answers; a half-open link, with frames dropped both ways, is dropped and recovers).
 
+A plugin can act on its own window with core's `window_action` message (`{v, type: "window_action",
+topic, action, value?}`, core ADR-0025). `connection.onWindowAction(listener)` registers a
+`(topic, action) => void` listener and returns its unsubscribe function; `App` is the one listener. The
+message is checked by `protocol/windowActions.ts` (`parseWindowAction`, which also checks a view-menu
+item's `window_action` and `window_value`): `show`, `hide`, `toggle`, `front` and `back` take no value;
+`shade`, `lock`, `titlebar`, `tabline`, `resize` and `header_shade` take a boolean or flip the option;
+`max_lines` (0 to 1000) and `max_tabs` (0 to 32) take a whole number, 0 meaning no limit; `position` takes
+one of nine anchors (`top_left` ... `bottom_right`). A message that fails the check is dropped, and an
+unknown topic is ignored.
+
 ### The vendored schema
 
 `socket-v1.schema.json` is a byte-for-byte copy of core's JSON Schema, and
@@ -310,6 +320,11 @@ An output span may carry a `link` (`$defs/outputSpan`, `$defs/link`, core ADR-00
 checks `OUTPUT_SPAN_KEYS` and `LINK_KEYS` in `types.ts` against them. `LINK_KEYS` includes `prompt`
 (core #1066 re-vendor); the client sends `tab_selected` (`{v, type, topic, tab}`), and `ERROR_CODES`
 lists `unknown_tab`.
+
+`src/web/src/lib/protocol/views/window-menu.json` (the example view with window-action menu items) is vendored like the other
+examples but is checked by `windowActionsSchema.test.ts`, not listed in `VIEW_FILES`: that test checks
+its sha256 and, with `BASTPROXY_CORE_DIR` set, its bytes, and checks the constants in
+`protocol/windowActions.ts` and the `window_action` fields in `view/model.ts` against both schemas.
 
 To re-vendor: copy [core's schema](https://github.com/endavis/bastproxy/blob/main/src/bastproxy/plugins/core/web/schema/socket-v1.schema.json)
 over the copy, update `commit` and `sha256` in the source file, then update `types.ts` until the schema tests
@@ -468,6 +483,15 @@ a removed topic's window closes at once. Its saved layout stays, with `open` sti
 drops the topic's "held until change" mark (`topicRemoved`), it does not call `closeWindow`. When the
 topic is listed again the window returns at its saved rect and subscribes again.
 
+Window actions (above, core ADR-0025) are carried out by `App.runWindowAction`. `show`, `hide`, `toggle`, `front` and `back` use the same handlers as the Window menu, and `position` calls `anchorRect(rect, anchor, viewport)` in `geometry.ts`, which clamps the window to the viewport and places it at one of nine anchors. `windowOptionPatch` in `actions.ts` turns the option actions into a patch of the stored state. A topic that is not listed is ignored, and a popped-out topic takes option patches only. Each option shows in `WindowShell`:
+
+- `locked` blocks the user's drag and keys (not `position`) and adds `.locked` to the title bar;
+- `titlebar: false` hides the title bar (its menu stays under **Windows > topic > Options**);
+- `tabline: false` hides the tab strip and `maxTabs` shows only the first tabs through `visibleTabs(tabs, active, max)` in `tabs.ts`, keeping the active tab visible;
+- `resizable: false` removes the resize corner;
+- `maxLines` shows the newest lines of a text view (`lineLimit.ts`);
+- `headerShade` makes shading keep the view header showing (`ViewRenderer`'s `headerOnly`), so a shaded window peeks at its header and no more.
+
 The **Window** menu, before **Help**, has a **Windows** group that lists `connState.topics` (the topics
 of the last `hello`, replaced by each later `topics` message), one group per topic holding a checkable **Enable** (`menuitemcheckbox`,
 `aria-checked`) and **Options** (see Window menu below); with no topics **Windows** holds one disabled
@@ -493,6 +517,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
 | File (`src/lib/windows/`) | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `geometry.ts`             | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect`                                                                                                                                                                                                                                                                        |
+| `actions.ts`              | `windowOptionPatch(state, action)`: the stored-option change a window action makes (shade, lock, titlebar, tabline, resize, header_shade, max_lines, max_tabs), with a default stored as absent, or null for an action that is not an option |
 | `storage.ts`              | `browserStorage()` (null when the browser refuses `localStorage`), `loadWindow` and `saveWindow`, which never throw; `parseWindowRecord` (an untrusted value to a `WindowRecord` or null, shared with the layouts) and `hasSavedWindows` (any `bastproxy-webclient.window.*` key exists)                                                                                                                                                                |
 | `windowStore.ts`          | `createWindowStore(storage)`: a readable map of topic to `WindowState` with `restore(topics)`, `set`, `patch`, `patchAll` (patch and save every known topic), `raise`, `lower`, `snapshot()` (every window as a stored record) and `apply(records)` (set those windows, close the open ones that are not in them, save the changes); `toRecord` and `fromRecord` convert a state; the one place that loads and saves per-window state, which `App` uses |
 | `appearance.ts`           | `Appearance` (font type and size, colours, transparency, all optional), `parseAppearance`, `isEmptyAppearance`, `loadAppearance` and `saveAppearance` (the global defaults, never throw, an empty value removes the key), `effectiveAppearance(defaults, own)` (a window's own value over the global one), `ownAppearance` and `appearancePatch`                                                                                                        |
@@ -502,6 +527,7 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
 | `font.ts`                 | The fixed list of font families (id to CSS), the size limits, `isFontFamily`, `isFontSize`, `fontMenu` (the Font group, with Type and Size submenus) and `applyFont`                                                                                                                                                                                                                                                                                    |
 | `autosize.ts`             | `measureWidth(section, body)`, `measureTitleWidth(section, title)` and `measureHeight(section, body)`: the width the body needs, the width the title bar needs and the height the body needs, for auto-size                                                                                                                                                                                                                                             |
 | `tabs.ts`                 | `WindowTabs` (the content's side of the tab contract: `declare` and `follow`), `WindowTab` (`id`, `label`, `spans`), `pickActive`, `savedTab`, `pickTab` and `sameTabs`                                                                                                                                                                                                                                                                                 |
+| `../view/lineLimit.ts`    | `setLineLimitContext`/`lineLimit` (the window's `max_lines` for the view inside it) and `newestLines`, which keeps the newest lines |
 | `WindowShell.svelte`      | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar, the hidden colour input and the CSSOM geometry, font and colours. Content goes in its `children` snippet, which receives a `WindowTabs`                                                                                                                                                                                   |
 | `testing/`                | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests                                                                                                                                                                                                                                                                         |
 | `../map/`                 | The local map: `localMap.ts` (model) and `LocalMap.svelte` (SVG renderer), used by `DataWindow` for the topic `client.mapper.local`                                                                                                                                                                                                                                                                                                                     |
@@ -1046,7 +1072,7 @@ client.
 
 **Payload.** A layout is `{"version":1,"windows":{"<topic>":WindowRecord}}`, plus an optional `"appearance"` key (the global defaults: font type and size, colours, transparency) written only when
 they are not empty. The windows are the same record
-`localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer, colours, transparency, popped out), validated by
+`localStorage` holds for each window (open, rect, shade, auto width, tab, font, layer, colours, transparency, popped out, and the window-action options `locked`, `titlebar`, `tabline`, `resizable`, `headerShade`, `maxLines` and `maxTabs`), validated by
 `parseWindowRecord`. A record that cannot be used is left out when a layout loads; a payload of another
 version or shape is refused with a notice. The proxy limits a layout to 32768 bytes and 50 layouts, and a
 name to 64 characters. A layout holds only windows of topics the user opened or moved, since only those
@@ -1262,6 +1288,7 @@ and that no `pageerror` or console error (including a CSP violation) occurs.
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
 a data window open, a data window with Font and Type open (the window dragged left so the nested lists open beside it, since axe cannot judge text a menu covers), the Windows list with a window's Options open, Appearance with the Color list and its separator open, a window with a custom colour and a transparency, the Appearance dialog open on Global and on a window with **Use global** unticked, a hinted data window open and an output link with its result shown.
+`e2e/window-actions.spec.ts` sends each `window_action` through the mocked socket and checks the window (shown, hidden, layer, shaded, header peek, locked, no title bar, no tab strip, no resize corner, line and tab limits, anchors), the menu items of a view with `window_action`, a view-only session and a popped-out topic.
 `e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×, plus a link with a `prompt` (the dialog, one call with the typed value, Escape sending nothing). `e2e/windows.spec.ts` also covers a dropdown that starts on the shown tab (a menu item, a submenu child and a span link) and sends the chosen value, and a menu item and a submenu child with a `prompt` (dialog by role and name, first field focused, default filled, OK disabled until the required field is filled, Enter sending one call with the fixed and typed args, Cancel and Escape sending nothing with the focus back), `e2e/popout.spec.ts` the same, and a dropdown preselected from the tab shown in the popped-out tab; `e2e/output-links.spec.ts` also covers an output link's dropdown starting on its default; `e2e/windows.spec.ts` also covers a text field with `default_from` starting on the fill of the shown tab and following the dropdown until typed in, `e2e/popout.spec.ts` the same in the popped-out tab, `e2e/output-links.spec.ts` an output link's text field filled from its dropdown, `e2e/output-links.spec.ts` also an output link's checkbox list listing only the picked choice's `options` subset, dropping the hidden ticks and sending only the listed ones; `e2e/a11y.spec.ts` runs axe with the dialog open, with a dropdown too and with a filled text field; `e2e/windows.spec.ts` also covers a menu item's colour picker (default checked and focused, ArrowDown moving 16 in the grid, a grid pick sent as one call, Escape sending nothing) and `e2e/a11y.spec.ts` runs axe with a colour picker open.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
@@ -1343,6 +1370,14 @@ empty|short|long`, keeps its header band the same height and clips long text;
 - `plugins.spec.ts`: Plugins > the cookbook plugin opens a window whose `greeting` setting changes
   and is restored to its default, and whose Commands and Help tabs show; it skips when the proxy lacks
   `web.plugins.state`;
+- `window-actions.spec.ts`: the fixture's `#bp.bpwce2e.menuview.window <action> [value]` command sends
+  each of the 14 window actions for the "Integration window" provider (`bpwce2e.menuview.windowed`),
+  and the spec checks the window each time (show, hide and toggle; front and back against "Integration
+  menu"; shade and header_shade; lock by a refused drag; titlebar, with its menu kept under Windows >
+  topic > Options; tabline, resize, max_lines, max_tabs and position); the window's own menu items
+  (Place, Keep 2 lines, Max 1 tab, Lock on, Shade, Hide) act on the window and send no command,
+  also in a view-only session, which follows an owner's actions; and `#bp.test.cookbook.window` shows,
+  shades and places the cookbook's status window. Every test fails on a console or page error;
 - `popout.spec.ts`: "Cookbook status" popped out from its window menu opens a tab that shows the window
   alone, `#bp.test.cookbook.greet` in the main page updates the tab's visit count live, the main page
   hides the window and marks it "(popped out)", a reload of the main page keeps it hidden, closing the

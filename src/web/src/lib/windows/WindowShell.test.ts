@@ -1556,3 +1556,149 @@ describe("WindowShell copy text", () => {
     expect(copied()).toBe("Copied");
   });
 });
+
+describe("WindowShell window options", () => {
+  function press(element: Element, type: string, x: number, y: number): void {
+    element.dispatchEvent(
+      new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }),
+    );
+    flushSync();
+  }
+
+  function drag(element: Element): void {
+    press(element, "pointerdown", 10, 10);
+    press(element, "pointermove", 60, 60);
+    press(element, "pointerup", 60, 60);
+  }
+
+  describe("locked", () => {
+    it("does not move by pointer or arrows, and has no corner or move cursor", () => {
+      render({ locked: true });
+      drag(title());
+      key("ArrowRight");
+      key("ArrowDown", true);
+      expect(onmove).not.toHaveBeenCalled();
+      expect(target.querySelector(".corner")).toBeNull();
+      expect(title().classList.contains("locked")).toBe(true);
+    });
+
+    it("still moves when not locked", () => {
+      render();
+      key("ArrowRight");
+      expect(onmove).toHaveBeenCalledTimes(1);
+      expect(target.querySelector(".corner")).not.toBeNull();
+    });
+
+    it("keeps Escape working", () => {
+      render({ locked: true });
+      expect(key("Escape").defaultPrevented).toBe(true);
+    });
+
+    it("still fits to its content", async () => {
+      vi.mocked(measureWidth).mockReturnValue(400);
+      vi.mocked(measureHeight).mockReturnValue(rect.height);
+      vi.mocked(measureTitleWidth).mockReturnValue(0);
+      vi.mocked(measureTabsWidth).mockReturnValue(0);
+      render({ locked: true, autoWidth: true });
+      await tick();
+      expect(onmove).toHaveBeenCalledWith({ ...rect, width: 400 });
+    });
+  });
+
+  describe("resizable false", () => {
+    it("ignores Shift and arrows and the corner, but plain arrows still move", () => {
+      render({ resizable: false });
+      expect(target.querySelector(".corner")).toBeNull();
+      key("ArrowRight", true);
+      expect(onmove).not.toHaveBeenCalled();
+      key("ArrowRight");
+      expect(onmove).toHaveBeenCalledTimes(1);
+    });
+
+    it("still drags by the title bar", () => {
+      render({ resizable: false });
+      drag(title());
+      expect(onmove).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("titlebar false", () => {
+    it("draws no title bar but keeps the window's name and the colour picker", () => {
+      render({ titlebar: false, oncolors: vi.fn() });
+      expect(target.querySelector(".title")).toBeNull();
+      expect(section().getAttribute("aria-label")).toBe("Test");
+      const picker = target.querySelector(".picker");
+      expect(picker).not.toBeNull();
+      expect(picker?.parentElement).toBe(section());
+    });
+
+    it("still reports the menu items", () => {
+      const reported: (readonly { label: string }[] | null)[] = [];
+      render({
+        titlebar: false,
+        onmenu: (items: readonly { label: string }[] | null) => reported.push(items),
+        trailing: [{ label: "Mine", select: vi.fn() }],
+      });
+      const items = reported.filter((list) => list !== null).at(-1);
+      expect(items?.map((item) => item.label)).toContain("Mine");
+    });
+
+    it("shows the title bar while shaded", () => {
+      render({ titlebar: false, shaded: true });
+      expect(target.querySelector(".title")).not.toBeNull();
+    });
+
+    it("still fits to its content without a bar to measure", async () => {
+      vi.mocked(measureWidth).mockReturnValue(400);
+      vi.mocked(measureHeight).mockReturnValue(rect.height);
+      vi.mocked(measureTabsWidth).mockReturnValue(0);
+      vi.mocked(measureTitleWidth).mockClear();
+      render({ titlebar: false, autoWidth: true });
+      await tick();
+      expect(onmove).toHaveBeenCalledWith({ ...rect, width: 400 });
+      expect(measureTitleWidth).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("tabline false", () => {
+    it("draws no tab bar and no tabpanel role, but still shows the active tab", () => {
+      render({ tabline: false }, ["One", "Two"]);
+      expect(target.querySelector('[role="tablist"]')).toBeNull();
+      expect(target.querySelector('[role="tabpanel"]')).toBeNull();
+      expect(target.querySelector(".body")?.getAttribute("aria-labelledby")).toBeNull();
+      expect(target.querySelector(".body")?.textContent).toContain("Section One");
+    });
+  });
+
+  describe("maxTabs", () => {
+    it("draws the first tabs and the active one beyond them", () => {
+      render({ maxTabs: 2 }, ["One", "Two", "Three", "Four"]);
+      expect(tabs().map((node) => node.textContent.trim())).toEqual(["One", "Two"]);
+      void unmount(app as ReturnType<typeof mount>);
+      app = undefined;
+      render({ maxTabs: 2, activeTab: "Four" }, ["One", "Two", "Three", "Four"]);
+      expect(tabs().map((node) => node.textContent.trim())).toEqual(["One", "Two", "Four"]);
+    });
+
+    it("walks only the drawn tabs with the arrow keys", async () => {
+      render({ maxTabs: 2, activeTab: "Two" }, ["One", "Two", "Three"]);
+      tabs()[1]?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+      );
+      await tick();
+      expect(ontab).toHaveBeenLastCalledWith("One");
+    });
+  });
+
+  describe("peek", () => {
+    it("marks a window so a shaded one shows its body", () => {
+      render({ shaded: true, peek: true });
+      expect(section().classList.contains("peek")).toBe(true);
+      expect(section().classList.contains("shaded")).toBe(true);
+      void unmount(app as ReturnType<typeof mount>);
+      app = undefined;
+      render({ shaded: true });
+      expect(section().classList.contains("peek")).toBe(false);
+    });
+  });
+});

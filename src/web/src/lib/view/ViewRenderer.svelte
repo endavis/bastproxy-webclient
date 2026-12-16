@@ -5,6 +5,7 @@
   import { focusInput } from "../terminal/focus";
   import type { WindowTabs } from "../windows/tabs";
   import { EndFollower, setFollowContext } from "./follow";
+  import { setLineLimitContext } from "./lineLimit";
   import { callLink } from "./links";
   import { showLinkResult } from "./linkResult";
   import { applyHeaderRows, hasDetails, windowTabs, type View, type ViewLink } from "./model";
@@ -18,6 +19,8 @@
     tabs,
     call,
     tabReport,
+    maxLines = undefined,
+    headerOnly = false,
   }: {
     view: View;
     tabs: WindowTabs;
@@ -25,7 +28,13 @@
     call?: (command: string, args?: string | string[] | null) => Promise<Reply>;
     /** Tells the proxy which tab the window shows; without it nothing is reported. */
     tabReport?: TabReporter | undefined;
+    /** The most lines each text node shows (the newest); header, footer and tables are not limited. */
+    maxLines?: number | undefined;
+    /** Shows only the header, as a shaded window with a header peek does. */
+    headerOnly?: boolean;
   } = $props();
+
+  setLineLimitContext(() => maxLines);
 
   // A view that is one tabs node drives the window's tab bar; any other tabs are drawn inside.
   const split = $derived(windowTabs(view));
@@ -172,7 +181,9 @@
   <ViewLines lines={view.footer} {onlink} />
 {/snippet}
 
-{#if view.center === true}
+{#if headerOnly}
+  {@render header()}
+{:else if view.center === true}
   <div class="center" class:gutter use:middle>
     {@render header()}
     <div class="fill"><div class="block">{@render body()}</div></div>

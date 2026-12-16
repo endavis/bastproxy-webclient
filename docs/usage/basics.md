@@ -16,6 +16,20 @@ This guide covers both package usage and development workflows.
 > [CLI Guide](cli.md) for the console script, subcommands, and how to
 > extend them.
 
+## I want a plugin to show, hide or change its window
+
+A plugin can send actions for its own window to your web client, so a trigger or a command can show or hide
+it, bring it to the front, shade it, lock it, hide its title bar or tab strip, limit its lines or tabs, or put
+it at a place on the page, such as the top right. Its window menu can offer the same choices as items.
+
+1. Run the plugin's command or use its menu item, for example **Place > Top left** in the window's menu.
+2. The window changes at once, and the choice is saved with the window and with your layouts.
+3. To change it back, use the same command or menu item, or **Window > Windows > the window > Options**.
+
+A window with its title bar hidden has no menu button of its own; its menu stays under
+**Windows > the window's name > Options**. A view-only session can use a window's menu items too, since they
+change only your own page.
+
 ## Package Usage
 
 ### Basic Usage

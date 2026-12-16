@@ -1892,3 +1892,68 @@ describe("probe before send", () => {
     expect(conn.sendInput("look")).toBe(false);
   });
 });
+
+describe("onWindowAction", () => {
+  it("gives the listener each valid frame", () => {
+    const { conn, socket } = opened();
+    const seen: [string, unknown][] = [];
+    conn.onWindowAction((topic, action) => seen.push([topic, action]));
+    socket.receive({ type: "window_action", topic: "t1", action: "show" });
+    socket.receive({ type: "window_action", topic: "t2", action: "max_lines", value: 50 });
+    expect(seen).toEqual([
+      ["t1", { action: "show" }],
+      ["t2", { action: "max_lines", value: 50 }],
+    ]);
+  });
+
+  it("reaches the listener in a view-only session", () => {
+    const conn = make();
+    conn.connect();
+    const socket = last();
+    socket.hello(["t1"], 1, { view_only: true });
+    const listener = vi.fn();
+    conn.onWindowAction(listener);
+    socket.receive({ type: "window_action", topic: "t1", action: "toggle" });
+    expect(get(conn.state).viewOnly).toBe(true);
+    expect(listener).toHaveBeenCalledWith("t1", { action: "toggle" });
+  });
+
+  it("ignores an invalid frame", () => {
+    const { conn, socket } = opened();
+    const listener = vi.fn();
+    conn.onWindowAction(listener);
+    socket.receive({ type: "window_action", topic: "t1", action: "show", value: 1 });
+    socket.receive({ type: "window_action", topic: "", action: "show" });
+    socket.receive({ type: "window_action", topic: "t1", action: "nope" });
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("stops after the returned function is called", () => {
+    const { conn, socket } = opened();
+    const listener = vi.fn();
+    const stop = conn.onWindowAction(listener);
+    stop();
+    socket.receive({ type: "window_action", topic: "t1", action: "show" });
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing back and keeps the connection open", () => {
+    const { conn, socket } = opened();
+    conn.onWindowAction(() => undefined);
+    const before = socket.sent.length;
+    socket.receive({ type: "window_action", topic: "t1", action: "hide" });
+    expect(socket.sent).toHaveLength(before);
+    expect(get(conn.state).status).toBe("open");
+  });
+
+  it("lets a listener unsubscribe itself while frames are delivered", () => {
+    const { conn, socket } = opened();
+    const second = vi.fn();
+    const stop = conn.onWindowAction(() => {
+      stop();
+    });
+    conn.onWindowAction(second);
+    socket.receive({ type: "window_action", topic: "t1", action: "show" });
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+});

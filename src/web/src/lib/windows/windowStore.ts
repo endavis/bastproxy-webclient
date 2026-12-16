@@ -19,6 +19,33 @@ export interface WindowState {
   transparency?: Transparency;
   /** Whether the window is shown in its own browser tab; only meaningful while open. */
   poppedOut?: boolean;
+  locked?: boolean;
+  titlebar?: boolean;
+  tabline?: boolean;
+  resizable?: boolean;
+  headerShade?: boolean;
+  maxLines?: number;
+  maxTabs?: number;
+}
+
+const OPTION_KEYS = [
+  "locked",
+  "titlebar",
+  "tabline",
+  "resizable",
+  "headerShade",
+  "maxLines",
+  "maxTabs",
+] as const;
+
+/** The window options of a state or record that are set, copied as they are. */
+function options(source: Pick<WindowState, (typeof OPTION_KEYS)[number]>): Partial<WindowState> {
+  const copy: Record<string, boolean | number> = {};
+  for (const key of OPTION_KEYS) {
+    const value = source[key];
+    if (value !== undefined) copy[key] = value;
+  }
+  return copy;
 }
 
 /** The storable form of a window state. */
@@ -36,6 +63,7 @@ export function toRecord(state: WindowState): WindowRecord {
     ...(state.colors === undefined ? {} : { colors: state.colors }),
     ...(state.transparency === undefined ? {} : { transparency: state.transparency }),
     ...(state.open && state.poppedOut === true ? { poppedOut: true } : {}),
+    ...options(state),
   };
 }
 
@@ -54,6 +82,7 @@ export function fromRecord(record: WindowRecord): WindowState {
     ...(record.colors === undefined ? {} : { colors: record.colors }),
     ...(record.transparency === undefined ? {} : { transparency: record.transparency }),
     ...(record.open && record.poppedOut === true ? { poppedOut: true } : {}),
+    ...options(record),
   };
 }
 

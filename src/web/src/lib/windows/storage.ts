@@ -1,3 +1,4 @@
+import { MAX_WINDOW_LINES, MAX_WINDOW_TABS } from "../protocol/windowActions";
 import { isTransparency, parseColors, type Transparency, type WindowColors } from "./colors";
 import { isFontFamily, isFontSize } from "./font";
 import type { Rect } from "./geometry";
@@ -24,6 +25,20 @@ export interface WindowRecord extends Rect {
   transparency?: Transparency;
   /** Whether the window is shown in its own browser tab; kept only when true and `open` is true. */
   poppedOut?: boolean;
+  /** Whether the user's drag and keys are blocked; absent when unlocked. */
+  locked?: boolean;
+  /** False hides the titlebar; absent when shown. */
+  titlebar?: boolean;
+  /** False hides the tab strip; absent when shown. */
+  tabline?: boolean;
+  /** False blocks resizing; absent when resizable. */
+  resizable?: boolean;
+  /** Whether the header shades to a peek; absent when off. */
+  headerShade?: boolean;
+  /** The most lines a window keeps, 1 to 1000; absent when unlimited. */
+  maxLines?: number;
+  /** The most tabs a window shows, 1 to 32; absent when unlimited. */
+  maxTabs?: number;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -39,6 +54,10 @@ export function browserStorage(): Storage | null {
 
 function isLayer(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+}
+
+function isCount(value: unknown, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max;
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -69,6 +88,13 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
     layer,
     transparency,
     poppedOut,
+    locked,
+    titlebar,
+    tabline,
+    resizable,
+    headerShade,
+    maxLines,
+    maxTabs,
   } = record;
   const colors = parseColors(record.colors);
   return {
@@ -87,6 +113,13 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
     ...(colors === undefined ? {} : { colors }),
     ...(isTransparency(transparency) ? { transparency } : {}),
     ...(open && poppedOut === true ? { poppedOut } : {}),
+    ...(typeof locked === "boolean" ? { locked } : {}),
+    ...(typeof titlebar === "boolean" ? { titlebar } : {}),
+    ...(typeof tabline === "boolean" ? { tabline } : {}),
+    ...(typeof resizable === "boolean" ? { resizable } : {}),
+    ...(typeof headerShade === "boolean" ? { headerShade } : {}),
+    ...(isCount(maxLines, MAX_WINDOW_LINES) ? { maxLines } : {}),
+    ...(isCount(maxTabs, MAX_WINDOW_TABS) ? { maxTabs } : {}),
   };
 }
 

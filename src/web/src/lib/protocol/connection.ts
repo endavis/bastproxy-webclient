@@ -9,6 +9,7 @@ import {
   type LineStore,
   type TopicState,
 } from "./stores";
+import { parseWindowAction, type WindowAction } from "./windowActions";
 import {
   PROTOCOL_VERSION,
   parsePackages,
@@ -161,6 +162,11 @@ export interface Connection {
    * Returns true when a message went.
    */
   reportTab(topic: string, tab: string): boolean;
+  /**
+   * Run `listener` for each window action a plugin sends for its window. Frames reach it in any
+   * session, view-only included; nothing is sent back. The returned function stops it.
+   */
+  onWindowAction(listener: (topic: string, action: WindowAction) => void): () => void;
   /** Forget a reported tab, so a later report of it sends again (a strip left it, or came back). */
   forgetTab(topic: string, tab: string): void;
   /**
@@ -253,6 +259,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     string,
     Set<{ update: (data: unknown) => void; snapshot: ((data: unknown) => void) | undefined }>
   >();
+  const windowActionListeners = new Set<(topic: string, action: WindowAction) => void>();
   const pending = new Map<CallId, PendingCall>();
   const pendingRequests = new Map<CallId, PendingRequest>();
   // The tabs reported to the proxy on this socket, by topic. The proxy keeps no more than the
@@ -685,6 +692,12 @@ export function createConnection(options: ConnectionOptions): Connection {
         return;
       case "pong":
         return;
+      case "window_action": {
+        const action = parseWindowAction(message.action, message.value);
+        if (action === null) return;
+        for (const listener of [...windowActionListeners]) listener(message.topic, action);
+        return;
+      }
     }
   }
 
@@ -819,6 +832,16 @@ export function createConnection(options: ConnectionOptions): Connection {
       if (reported === undefined) reportedTabs.set(topic, new Set([tab]));
       else reported.add(tab);
       return true;
+    },
+    onWindowAction(listener: (topic: string, action: WindowAction) => void): () => void {
+      // A fresh wrapper per call, so two subscriptions of one function stay apart in the set.
+      const entry = (topic: string, action: WindowAction): void => {
+        listener(topic, action);
+      };
+      windowActionListeners.add(entry);
+      return () => {
+        windowActionListeners.delete(entry);
+      };
     },
     forgetTab(topic: string, tab: string): void {
       const reported = reportedTabs.get(topic);
