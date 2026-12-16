@@ -4,6 +4,7 @@
   import type { MenuItem } from "../menu/items";
   import Menu from "../menu/Menu.svelte";
   import { focusInput } from "../terminal/focus";
+  import { writeClipboard } from "../view/copy";
   import { badgeChip } from "../view/contrast";
   import { badgeText, type ViewBadgeSpan } from "../view/model";
   import { measureHeight, measureTabsWidth, measureTitleWidth, measureWidth } from "./autosize";
@@ -29,6 +30,7 @@
     type Rect,
     type Viewport,
   } from "./geometry";
+  import { windowText } from "./copyText";
   import { windowMenu } from "./menu";
   import ViewSpans from "../view/ViewSpans.svelte";
   import {
@@ -240,7 +242,44 @@
   let destroyed = false;
   onDestroy(() => {
     destroyed = true;
+    clearTimeout(copiedTimer);
   });
+
+  /** How long "Copied" stays in the title bar, in milliseconds. */
+  const COPIED_MS = 1500;
+  /** The most rows the copy fallback box grows to before it scrolls. */
+  const COPY_MAX_ROWS = 8;
+  let copied = $state(false);
+  let copyFallback = $state<string | null>(null);
+  let copyBox: HTMLTextAreaElement | undefined = $state();
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Copies the current tab's text. When the clipboard is missing or refuses, the text is shown in
+  // a selected box for the user to copy by hand.
+  async function copyText(): Promise<void> {
+    const text = body === undefined || body === null ? "" : windowText(body);
+    if (await writeClipboard(text)) {
+      copyFallback = null;
+      copied = true;
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => {
+        copied = false;
+      }, COPIED_MS);
+      await tick();
+      focusInput();
+      return;
+    }
+    copied = false;
+    copyFallback = text;
+    await tick();
+    // The menu item that ran this is gone, so the click still on its way to the document would
+    // hand the focus back to the input line and blur the box; wait until the click is over.
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    copyBox?.focus();
+    copyBox?.select();
+  }
 
   // `defer` is for the effect path: `onmove` writes the window store, and a state write inside an
   // effect flush trips a Svelte 5.59.2/5.61.0 bug (a keyed `{#each}` over a `$derived` is left
@@ -581,6 +620,9 @@
               },
             },
       customize: oncustomize,
+      copyText: () => {
+        void copyText();
+      },
     }),
   );
 
@@ -682,6 +724,7 @@
       </span>
     {/if}
     <span class="buttons">
+      <span class="window-copied" aria-live="polite">{copied ? "Copied" : ""}</span>
       <Menu label="M ▾" title="Menu" name="M: Menu for {title}" align="end" {items} />
       <input
         bind:this={picker}
@@ -739,6 +782,25 @@
         </button>
       {/each}
     </div>
+  {/if}
+  {#if copyFallback !== null}
+    <textarea
+      bind:this={copyBox}
+      class="copy-text"
+      readonly
+      aria-label="Text to copy"
+      rows={Math.min(copyFallback.split("\n").length, COPY_MAX_ROWS)}
+      value={copyFallback}
+      onblur={() => {
+        copyFallback = null;
+      }}
+      onkeydown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          copyFallback = null;
+          focusInput();
+        }
+      }}></textarea>
   {/if}
   <div
     bind:this={body}
@@ -864,6 +926,23 @@
   }
   .tabs button[aria-selected="true"] {
     border-bottom-color: var(--window-tabs-text, #8fb4ff);
+  }
+  .window-copied {
+    align-self: center;
+    font-size: 0.85em;
+    color: var(--window-link, #8fb4ff);
+  }
+  .window-copied:empty {
+    display: none;
+  }
+  .copy-text {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentcolor;
   }
   .body {
     font-family: var(--font-content);

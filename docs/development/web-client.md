@@ -757,7 +757,13 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
   topic's storage record, which `loadWindow` ignores when it is not a boolean) and the checkable
   **Auto size** (checked when on; see Auto-size; only when the owner passes `onautowidth`).
   **Appearance** holds **Font** (only with `onfont`; see Per-window font), **Color** (only with
-  `oncolors`; see Per-window colours) and **Transparency** (only with `ontransparency`). An entry
+  `oncolors`; see Per-window colours) and **Transparency** (only with `ontransparency`). **Copy
+  text** is the last entry, after Appearance: it copies the current tab's visible text as plain text
+  (`windowText` in `windows/copyText.ts`: lines, blank lines and tabs kept, colours dropped, a table
+  row one line with its cells tab-separated, a closed `details` only its summary; the tab bar,
+  live regions and form controls skipped), shows **Copied** in the title bar for 1.5 seconds, and
+  when the clipboard is missing or refuses shows the text selected in a read-only box labelled
+  "Text to copy" that Escape or a blur removes (the way a view's copy span does). An entry
   shows only when its handler is given, and a group with no entry is left out, so a window with
   nothing to offer has an empty menu. Shade is not in the menu; the title-bar button shades.
   Labels are the menu's keys, so a view item whose label is already one of the built-in groups
@@ -1264,7 +1270,7 @@ sideways, that the input line sits inside the window with the status bar below i
 output panel fills the space between the header and the input line, also with the Help menu and the
 About dialog open. `e2e/menu.spec.ts` covers the URL each of Proxy pages and Data index opens, About's contents (the table, its column headers, each link in its component's row, the package rows, the dev tag and a malformed `packages` that still connects), closing it (x, Escape, backdrop) with the
 focus returning to the input, the keyboard-only flow, and the focus rules above. `e2e/socket.ts` holds the mock frame
-builders these tests share, and `e2e/windowMenu.ts` the menu paths (`toggleWindow`: Window, Windows, the topic, Enable; `openWindowMenu`: a window's own menu and a path of groups). `e2e/session.spec.ts` closes the mocked socket before any hello and answers `/data/` with 401 (the dialog, its link target, axe, focus, Escape, no further sockets) or 200 (the client keeps reconnecting and shows no dialog). `e2e/windows.spec.ts` covers opening, updating and closing a window with the
+builders these tests share, and `e2e/windowMenu.ts` the menu paths (`toggleWindow`: Window, Windows, the topic, Enable; `openWindowMenu`: a window's own menu and a path of groups). `e2e/session.spec.ts` closes the mocked socket before any hello and answers `/data/` with 401 (the dialog, its link target, axe, focus, Escape, no further sockets) or 200 (the client keeps reconnecting and shows no dialog). `e2e/window-copy-text.spec.ts` copies the second tab's text exactly from the window menu and checks the Copied notice, the selected fallback box when the clipboard refuses, and that Copy text is the last top-level entry. `e2e/windows.spec.ts` covers opening, updating and closing a window with the
 input keeping the focus, the keyboard menu flow, mouse drag and resize clamped to the viewport, keyboard
 move and resize, reload persistence, blocked storage, `topic_removed` and the waiting and unavailable
 states, all asserting no page or console error. It also covers hinted windows: one that opens on an update

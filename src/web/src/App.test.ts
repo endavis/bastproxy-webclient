@@ -1259,7 +1259,7 @@ describe("App data windows", () => {
       flushSync();
       expect(entry("Options").getAttribute("aria-disabled")).toBe("true");
       await press("Enable");
-      const own = ["Layer", "Auto", "Appearance"];
+      const own = ["Layer", "Auto", "Appearance", "Copy text"];
       const topEntries = await topicEntries();
       topEntries[0]?.click();
       await tick();

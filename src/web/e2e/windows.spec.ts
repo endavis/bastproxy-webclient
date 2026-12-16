@@ -977,7 +977,7 @@ test("a view's menu items work from the keyboard, show the answer and follow the
   await expect(auto).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("menuitem", { name: "Reset" })).toBeVisible();
   await page.keyboard.press("End");
-  await expect(window.getByRole("menuitem", { name: "Appearance" })).toBeFocused();
+  await expect(window.getByRole("menuitem", { name: "Copy text" })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(auto).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -1297,7 +1297,7 @@ test("Options is disabled for a closed window and lists the window's own menu fo
     .locator(":scope > li > button")
     .allTextContents();
   expect(options).toEqual(own);
-  expect(own.map((text) => text.trim())).toEqual(["Layer", "Auto", "Appearance"]);
+  expect(own.map((text) => text.trim())).toEqual(["Layer", "Auto", "Appearance", "Copy text"]);
   expect(harness.problems).toEqual([]);
 });
 

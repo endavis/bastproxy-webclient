@@ -37,6 +37,8 @@ export interface WindowMenuInput {
     | undefined;
   /** Open the Appearance dialog on this window; the last entry of the Appearance group. */
   customize?: (() => void) | undefined;
+  /** Copy the current tab's text to the clipboard; the last entry of the menu. */
+  copyText?: (() => void) | undefined;
 }
 
 function group(label: string, items: readonly MenuItem[]): MenuGroup[] {
@@ -52,7 +54,7 @@ function check(label: string, setting: Toggle | undefined): MenuAction[] {
 }
 
 /**
- * A window's menu: the plugin's items, then the Layer, Auto and Appearance groups. An entry shows
+ * A window's menu: the plugin's items, then the Layer, Auto and Appearance groups and the Copy text action. An entry shows
  * only when its handler is given and a group with no entries is left out, so a window with
  * nothing to offer has an empty menu.
  */
@@ -80,6 +82,7 @@ export function windowMenu(input: WindowMenuInput): readonly MenuItem[] {
         : [transparencyMenu(input.transparency.value, input.transparency.change)]),
       ...action("Customize...", input.customize),
     ]),
+    ...action("Copy text", input.copyText),
   ];
   return prependUnique(input.plugin, builtin);
 }

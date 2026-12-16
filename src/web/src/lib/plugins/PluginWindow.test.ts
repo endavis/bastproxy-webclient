@@ -1571,7 +1571,7 @@ describe("pop out", () => {
   it("passes onpopout to the shell's Layer group", async () => {
     const onpopout = vi.fn();
     await render(snapshot(), { onpopout });
-    expect(await layerEntries()).toEqual(["Layer", "Pop out"]);
+    expect(await layerEntries()).toEqual(["Layer", "Pop out", "Copy text"]);
     [...target.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')]
       .find((node) => node.textContent.trim() === "Pop out")
       ?.click();
