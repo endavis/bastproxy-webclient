@@ -57,3 +57,26 @@ describe("parseTopicHints", () => {
     });
   });
 });
+
+describe("parseTopicHints open_on_first_view", () => {
+  it("keeps a boolean open_on_first_view", () => {
+    expect(parseTopicHints({ t: { open_on_first_view: true } })).toEqual({
+      t: { open_on_first_view: true },
+    });
+    expect(parseTopicHints({ t: { open_on_first_view: false } })).toEqual({
+      t: { open_on_first_view: false },
+    });
+  });
+
+  it.each(["yes", 1, null])("drops a non-boolean open_on_first_view (%s)", (bad) => {
+    expect(parseTopicHints({ t: { title: "T", open_on_first_view: bad } })).toEqual({
+      t: { title: "T" },
+    });
+  });
+
+  it("keeps both flags when both are true", () => {
+    expect(parseTopicHints({ t: { open_on_change: true, open_on_first_view: true } })).toEqual({
+      t: { open_on_change: true, open_on_first_view: true },
+    });
+  });
+});

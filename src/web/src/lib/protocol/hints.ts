@@ -12,11 +12,20 @@ export interface ProviderHints {
   fields?: FieldHint[];
   countdown?: string[];
   open_on_change?: boolean;
+  /** Open once, on the first non-empty data, while the window has no stored state. Core refuses it together with open_on_change true; the client keeps both and open_on_change wins. */
+  open_on_first_view?: boolean;
   empty?: string;
 }
 
 /** The keys of providerHints; schema.test.ts fails when they drift from the schema. */
-export const HINT_KEYS = ["title", "fields", "countdown", "open_on_change", "empty"] as const;
+export const HINT_KEYS = [
+  "title",
+  "fields",
+  "countdown",
+  "open_on_change",
+  "open_on_first_view",
+  "empty",
+] as const;
 
 type Fields = Record<string, unknown>;
 
@@ -54,6 +63,9 @@ function parseHints(value: unknown): ProviderHints | null {
   const countdown = parseCountdown(value["countdown"]);
   if (countdown !== null) hints.countdown = countdown;
   if (typeof value["open_on_change"] === "boolean") hints.open_on_change = value["open_on_change"];
+  if (typeof value["open_on_first_view"] === "boolean") {
+    hints.open_on_first_view = value["open_on_first_view"];
+  }
   if (isNonEmptyString(value["empty"])) hints.empty = value["empty"];
   return Object.keys(hints).length > 0 ? hints : null;
 }

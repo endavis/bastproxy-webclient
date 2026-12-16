@@ -300,13 +300,32 @@
     }
   }
 
+  // A first-view topic has no stored window state yet; open_on_change wins when both are set.
+  function isFirstView(topic: string): boolean {
+    return (
+      topicHints[topic]?.open_on_first_view === true &&
+      topicHints[topic]?.open_on_change !== true &&
+      windows[topic] === undefined
+    );
+  }
+
   function onTopicUpdate(topic: string, data: unknown): void {
+    if (isFirstView(topic)) {
+      // Non-empty data opens the window and creates its state, which ends the watch; empty
+      // data changes nothing.
+      if (!isEmpty(data)) autoOpenWindow(topic);
+      return;
+    }
     Reflect.deleteProperty(heldUntilChange, topic);
     if (isEmpty(data)) void hideWindow(topic);
     else autoOpenWindow(topic);
   }
 
   function onTopicSnapshot(topic: string, data: unknown): void {
+    if (isFirstView(topic)) {
+      if (!isEmpty(data)) autoOpenWindow(topic);
+      return;
+    }
     if (isEmpty(data) && !Object.hasOwn(heldUntilChange, topic)) void hideWindow(topic);
   }
 
@@ -700,6 +719,18 @@
     ),
   );
 
+  // Topics whose hints say to open on the first view are watched until they have window state.
+  const firstTopics = $derived(
+    topics.filter(
+      (topic) =>
+        topicHints[topic]?.open_on_first_view === true &&
+        topicHints[topic]?.open_on_change !== true &&
+        windows[topic] === undefined &&
+        !poppedTopics.includes(topic),
+    ),
+  );
+  const watchedTopics = $derived([...autoTopics, ...firstTopics]);
+
   function stopWatching(topic: string): void {
     watchStops[topic]?.();
     Reflect.deleteProperty(watchStops, topic);
@@ -707,9 +738,9 @@
 
   $effect(() => {
     for (const topic of Object.keys(watchStops)) {
-      if (!autoTopics.includes(topic)) stopWatching(topic);
+      if (!watchedTopics.includes(topic)) stopWatching(topic);
     }
-    for (const topic of autoTopics) {
+    for (const topic of watchedTopics) {
       if (topic in watchStops) continue;
       watchStops[topic] = connection.watch(
         topic,

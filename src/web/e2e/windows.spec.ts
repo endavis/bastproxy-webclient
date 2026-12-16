@@ -2018,3 +2018,25 @@ test("Enter on a checkbox submits the ticked values, Enter on All only ticks the
   });
   expect(harness.problems).toEqual([]);
 });
+
+test("an open_on_first_view window opens once on the first data and stays closed after a close", async ({
+  page,
+}) => {
+  const harness = await start(page, {
+    hints: { [QUEST]: { title: "Test quest", open_on_first_view: true } },
+    data: null,
+  });
+  await expect(win(page, "Test quest")).toBeHidden();
+  harness.route().send(update(QUEST, null));
+  await expect(win(page, "Test quest")).toBeHidden();
+
+  harness.route().send(update(QUEST, { hp: 3 }));
+  await expect(win(page, "Test quest")).toBeVisible();
+  await expect(page.getByLabel("Command")).toBeFocused();
+
+  await page.getByRole("button", { name: "Close Test quest" }).click();
+  await expect(win(page, "Test quest")).toBeHidden();
+  harness.route().send(update(QUEST, { hp: 4 }));
+  await expect(win(page, "Test quest")).toBeHidden();
+  expect(harness.problems).toEqual([]);
+});

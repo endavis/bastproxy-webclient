@@ -724,6 +724,13 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
   unless the user opened it by hand (or turned Auto on) since the last change: that window is held open
   until the next update, close or hide. A topic with Auto off, or without `open_on_change`, is neither
   opened nor hidden.
+- **Open on first view.** A topic with `open_on_first_view: true` (core #1101, #219) is watched while
+  its window has no stored state (`windows[topic] === undefined` after the restore; a saved layout
+  record, even a closed one or one with Auto off, counts as state). The first non-empty snapshot or
+  update opens the window through the same auto-open path, which saves its state, so the watch ends
+  and the window never opens on its own again, even after the user closes it. Empty data does
+  nothing: it hides nothing and saves nothing. When a hint sets both `open_on_first_view` and
+  `open_on_change` (core refuses that pair), both are parsed and `open_on_change` wins.
 - **Hiding and focus.** Hiding never takes the focus: the app checks whether the focus is inside the
   window (`[data-window=<topic>]`) and only then returns it to the input after the window is gone;
   otherwise the focus stays where it was.
@@ -1355,6 +1362,10 @@ empty|short|long`, keeps its header band the same height and clips long text;
   size under a 30 ms load, then two are closed and opened again, and a saved layout is loaded; every
   window is drawn with content each time and the page logs no error (#204, a Svelte bug that left a
   reopened auto-size window undrawn when an effect wrote the window store);
+- `open-on-first-view.spec.ts`: the fixture's "Integration first view" provider (`bpwce2e/followview`,
+  hint `open_on_first_view`; `#bp.bpwce2e.followview.firstview <n|none>` sets its data) opens
+  nothing while empty, opens its window on the first data and stays closed after the user closes it
+  (#219);
 - `session.spec.ts`: `#bp.core.web.logout` ends the session, the "Login expired" dialog shows and
   its link logs in again;
 - `hello.spec.ts`: a full session can send and About shows the proxy's version; About lists the

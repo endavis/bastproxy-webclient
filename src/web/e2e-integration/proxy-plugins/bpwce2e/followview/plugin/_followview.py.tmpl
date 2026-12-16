@@ -26,6 +26,7 @@ class FollowViewPlugin(BasePlugin):
         self.dyn_selected = ""
         self.dyn_nested = False
         self.dyn_opened = ""
+        self.first_value: int | None = None
         self.load_tick = 0
         self.load_task: asyncio.Task[None] | None = None
 
@@ -46,6 +47,14 @@ class FollowViewPlugin(BasePlugin):
             kind="view",
             title="Integration dynamic tabs",
         )
+        self.api("plugins.core.web:web.provider.add")(
+            self.plugin_id,
+            "firstview",
+            lambda: None if self.first_value is None else {"value": self.first_value},
+            kind="json",
+            title="Integration first view",
+            hints={"title": "Integration first view", "open_on_first_view": True},
+        )
         for index, name in enumerate(LOAD_VIEWS, start=1):
             self.api("plugins.core.web:web.provider.add")(
                 self.plugin_id,
@@ -54,6 +63,15 @@ class FollowViewPlugin(BasePlugin):
                 kind="view",
                 title=f"Integration load {index}",
             )
+
+    @AddParser(description="set the value of the first view provider, or clear it with none")
+    @AddArgument("value", help="a number, or none for empty data")
+    def _command_firstview(self) -> CommandResult:
+        """Change the first view provider's data, empty for none, and tell web clients."""
+        args = self.api("plugins.core.commands:command.current.args.get")()
+        self.first_value = None if args["value"] == "none" else int(args["value"])
+        self.api("plugins.core.web:web.provider.changed.raise")(self.plugin_id, "firstview")
+        return CommandResult(True, [f"The first view value is {self.first_value}"])
 
     @AddParser(description="append lines to a tab of the follow view")
     @AddArgument("tab", help="the tab to grow", choices=list(TABS))
