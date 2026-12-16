@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797453468883,
+  "lastUpdate": 1797453772429,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5841,6 +5841,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3777444968127968e-7",
             "extra": "mean: 1.2853261894046895 usec\nrounds: 83278"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "372bdff5d4f017d80b4a94426229cd5754f3ff0e",
+          "message": "feat: show a colour picker for a colour prompt field (merges PR #224, addresses #220)\n\nParse the prompt field kind \"colour\" (core #1102) with core's rules and\nshow it as a keyboard-accessible picker: 16 named colours and the 256\npalette as native radio groups, with arrow, Home and End keys in the\ngrid. The picker starts on the field's default or the fill of the picked\nchoice, and sends the chosen @ code in the field's place in the args.\n\nThe schemas and the prompt example are re-vendored from core 484a3273.\nThe provider hint key open_on_first_view that came with it belongs to\nthat merges.\n\nAddresses #220\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T20:42:14Z",
+          "tree_id": "2be11afc6fff0744a9fe0931932db8dfa463a12a",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/372bdff5d4f017d80b4a94426229cd5754f3ff0e"
+        },
+        "date": 1797453771996,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10169664.111496968,
+            "unit": "iter/sec",
+            "range": "stddev: 1.281634207088699e-8",
+            "extra": "mean: 98.33166455020711 nsec\nrounds: 103157"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10492165.449761374,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1248008916290563e-8",
+            "extra": "mean: 95.3092099803614 nsec\nrounds: 104124"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8164817.4228710085,
+            "unit": "iter/sec",
+            "range": "stddev: 1.253560466695008e-8",
+            "extra": "mean: 122.47671297570403 nsec\nrounds: 83209"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2942586.530295371,
+            "unit": "iter/sec",
+            "range": "stddev: 4.842104048912804e-8",
+            "extra": "mean: 339.83707520730815 nsec\nrounds: 191682"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 595941.9952058897,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3804148967161604e-7",
+            "extra": "mean: 1.6780156593168332 usec\nrounds: 62838"
           }
         ]
       }
