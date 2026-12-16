@@ -709,6 +709,80 @@ describe("App data windows", () => {
       expect(section()).toBeNull();
     });
 
+    describe("open_on_first_view", () => {
+      const first = { "test.quest": { title: "Test quest", open_on_first_view: true } };
+
+      it("opens on the first non-empty snapshot and saves the state", () => {
+        render(makeConnection());
+        helloWith(last(), list, first);
+        expect(subscribesOf("test.quest")).toHaveLength(1);
+        last().receive({ type: "snapshot", topic: "test.quest", data: { hp: 4 } });
+        expect(section()?.getAttribute("aria-label")).toBe("Test quest");
+        expect(JSON.parse(localStorage.getItem(key("test.quest")) ?? "{}")).toMatchObject({
+          open: true,
+        });
+      });
+
+      it("opens on the first non-empty update", () => {
+        render(makeConnection());
+        helloWith(last(), list, first);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        expect(section()?.getAttribute("aria-label")).toBe("Test quest");
+      });
+
+      it("does not open or save state on empty data", () => {
+        render(makeConnection());
+        helloWith(last(), list, first);
+        last().receive({ type: "snapshot", topic: "test.quest", data: null });
+        last().receive({ type: "update", topic: "test.quest", data: null });
+        expect(section()).toBeNull();
+        expect(localStorage.getItem(key("test.quest"))).toBeNull();
+      });
+
+      it("does not reopen after the user closes the window", async () => {
+        render(makeConnection());
+        helloWith(last(), list, first);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        target.querySelector<HTMLButtonElement>('button[aria-label="Close Test quest"]')?.click();
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 5 } });
+        expect(section()).toBeNull();
+      });
+
+      it("does not open when a closed window has stored state", () => {
+        localStorage.setItem(
+          key("test.quest"),
+          JSON.stringify({ open: false, x: 5, y: 6, width: 250, height: 150 }),
+        );
+        render(makeConnection());
+        helloWith(last(), list, first);
+        expect(subscribesOf("test.quest")).toEqual([]);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        expect(section()).toBeNull();
+      });
+
+      it("does not open when the stored state turned auto-open off", () => {
+        localStorage.setItem(
+          key("test.quest"),
+          JSON.stringify({ open: false, x: 5, y: 6, width: 250, height: 150, autoOpen: false }),
+        );
+        render(makeConnection());
+        helloWith(last(), list, first);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        expect(section()).toBeNull();
+      });
+
+      it("opens nothing without the hint", () => {
+        render(makeConnection());
+        helloWith(last(), list, { "test.quest": { title: "Test quest" } });
+        expect(subscribesOf("test.quest")).toEqual([]);
+        last().receive({ type: "update", topic: "test.quest", data: { hp: 4 } });
+        expect(section()).toBeNull();
+      });
+    });
+
     async function autoItem(): Promise<HTMLButtonElement> {
       target.querySelector<HTMLButtonElement>("section button[aria-haspopup]")?.click();
       await tick();
