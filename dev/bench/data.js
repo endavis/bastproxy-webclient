@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797453772429,
+  "lastUpdate": 1797455629838,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5900,6 +5900,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3804148967161604e-7",
             "extra": "mean: 1.6780156593168332 usec\nrounds: 62838"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f0f9c9506e37d1b8102e8f3894ecc7bc1804ad4e",
+          "message": "feat: copy a window's text from its window menu (merges PR #225, addresses #221)\n\nAdd a \"Copy text\" item as the last entry of every window's own menu. It\ncopies the shown tab's text to the clipboard as plain text, keeping lines\nand tabs and dropping colours. Success shows \"Copied\" in the title bar;\na missing or refused clipboard shows a selected read-only box to copy by\nhand.\n\nAddresses #221\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T21:13:05Z",
+          "tree_id": "c9c377256add57293bf770a122e05e5ec4749969",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/f0f9c9506e37d1b8102e8f3894ecc7bc1804ad4e"
+        },
+        "date": 1797455629043,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10854845.708880903,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0801655486231781e-8",
+            "extra": "mean: 92.12475486241587 nsec\nrounds: 111570"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10484754.007174019,
+            "unit": "iter/sec",
+            "range": "stddev: 2.7820261962629328e-8",
+            "extra": "mean: 95.37658196995052 nsec\nrounds: 108308"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 8284645.037303305,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1955630213179916e-8",
+            "extra": "mean: 120.70523184726635 nsec\nrounds: 85056"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2969975.412738847,
+            "unit": "iter/sec",
+            "range": "stddev: 4.847299794566384e-8",
+            "extra": "mean: 336.7031241103177 nsec\nrounds: 193163"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 602696.7033717711,
+            "unit": "iter/sec",
+            "range": "stddev: 2.438305531580461e-7",
+            "extra": "mean: 1.6592093409596003 usec\nrounds: 64169"
           }
         ]
       }
