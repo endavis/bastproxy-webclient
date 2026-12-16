@@ -147,7 +147,7 @@ UI: panels build on it. The protocol is described in the
 | :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `types.ts`      | Message types (including `request` and `response`), error codes, call reasons, close codes, the `MESSAGE_FIELDS` table and `parseServerMessage`                       |
 | `stores.ts`     | `createLineStore` (the newest output lines, with `push`, `append` and `replace`) and `createTopicStore` (the state of each topic)                                     |
-| `connection.ts` | `createConnection`: the socket, reconnects, calls, requests and subscriptions; `socketUrl`, `CallError` and `RequestError`                                            |
+| `connection.ts` | `createConnection`: the socket, reconnects, the heartbeat, calls, requests and subscriptions; `socketUrl`, `CallError` and `RequestError`                            |
 | `session.ts`    | `checkSession` (a same-origin fetch of `/data/`: 401 is `expired`, 200 is `valid`, anything else `unknown`) and `loginUrl` (`/login?next=` plus the page's directory) |
 | `index.ts`      | The public exports                                                                                                                                                    |
 
@@ -202,7 +202,7 @@ and reconnect. A call rejects with a `CallError` whose `reason` is the proxy's r
 `timeout` after 30 s, or `disconnected` when the socket is not open or closes first. Nothing is
 queued while the socket is not open (#182): a call or request refused before it is sent rejects with
 `NOT_SENT_TEXT` ("Not sent: the connection is not open."), and one that closes in flight keeps its
-own message. `sendInput` returns false then; `InputLine` keeps the text and shows `NOT_SENT_TEXT`
+own message. A socket the heartbeat drops (below) counts as closed, so the same refusals apply. `sendInput` returns false then; `InputLine` keeps the text and shows `NOT_SENT_TEXT`
 under the input until the next edit, and every other path (links, menu items, prompts, the Plugin
 window's Run, Reload and Unload) shows it in the "Link result" region (`notSentLines()` in
 `view/links.ts`). A topic the
@@ -227,6 +227,42 @@ set. It returns a function that stops. It is kept apart from `subscribe`:
 the proxy subscription is the union of both, `unsubscribe` of a watched topic and a stop of a
 subscribed topic send nothing, and after a reconnect a watched topic is subscribed again only if the
 hello lists it. Data of a watched topic is kept, so a window opened by an update starts with it.
+
+**Heartbeat.** A socket that goes quiet without closing (a sleeping laptop, a dropped NAT entry, a
+half-open link) would otherwise look `open` while every command vanished. After the hello the client
+watches the socket. `heartbeatIntervalMs` (default 15000; 0 or less turns the heartbeat off) is how long
+the socket may be silent; then the client sends `{"v":1,"type":"ping","id":"hb-<n>"}`, `n` counting up
+for the life of the connection object, and waits `heartbeatTimeoutMs` (default 5000). The liveness rule
+is that any frame counts as proof of life, not only a `pong`: output, a replay, an update, even an
+unparsable or binary frame, since any arrival shows the link works. Frames
+that arrive while the client waits postpone the next ping to `interval` after the last one, and a busy
+link sends no ping at all. When nothing arrives in the window, `connection.ts` closes the socket with
+1000, records a close of code 1006 (`wasClean` false, a description that names the heartbeat) in
+`state.lastClose` and the console (`warn`), fails calls and requests in flight with `disconnected`, and
+reconnects after the usual backoff (500 ms the first time) with `?resume=` when a record is known. The
+`message` is "The proxy stopped answering; reconnecting.". The heartbeat starts at each hello (a second
+hello does not start a second chain) and stops on `close()`, on any close or drop of the socket and on
+`update-client`. A late `pong` or output on the dropped socket is ignored.
+
+A command typed on a link that has died can still be lost: the client learns of the death only after
+up to 20 s of silence (15 s plus the 5 s window), and what it sent in that window, or in flight when
+the drop came, reaches nobody. Calls and requests in flight reject with `disconnected`; input is not
+queued and is not tracked, so a typed line sent in the window is not reported. After the drop the
+refusals are visible as above (`NOT_SENT_TEXT`, and nothing is queued). A proxy older than ping (core
+before #1090) answers `error` `unknown_type` with `for: "ping"`; `handleError` swallows it without
+setting `state.message` and logs it once per socket with `console.info`, and the answer counts as a
+frame, so such a proxy never gets its link dropped for a ping it cannot answer. 15 s and 5 s sit under
+core's own limits (the proxy pings every 20 s and closes a client silent for 40 s) so the client notices
+first, and 5 s is long enough for a slow link. Browsers throttle the timers of a background tab, so a
+hidden tab may notice a dead link later than 20 s; it never notices it wrongly, because the check
+compares the clock, not a count of ticks. This heartbeat is the connection's and is not the pop-out
+channel's `ping` (below), which asks popped pages for `alive` over a `BroadcastChannel`. The wire
+message is described in core's
+[web server docs](https://github.com/endavis/bastproxy/blob/main/docs/web-server.md#client-socket).
+`connection.test.ts` has the unit tests (a `MockSocket` answers pings unless `answerPings` is false),
+`e2e/heartbeat.spec.ts` drives a mocked proxy under Playwright's fake clock (a silent socket, answered
+pings, steady traffic, an old proxy) and `e2e-integration/heartbeat.spec.ts` runs in real time against
+a real proxy (it answers; a half-open link, with frames dropped both ways, is dropped and recovers).
 
 ### The vendored schema
 

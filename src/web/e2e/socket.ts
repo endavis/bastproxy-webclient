@@ -167,6 +167,19 @@ export const resumedReplay = (
     })),
   });
 
+/** The answer to a heartbeat ping, carrying the ping's id. */
+export const pong = (id: unknown): string => JSON.stringify({ v: 1, type: "pong", id });
+
+/** What a proxy older than the heartbeat answers a ping with. */
+export const pingRefused = (): string =>
+  JSON.stringify({
+    v: 1,
+    type: "error",
+    code: "unknown_type",
+    message: "unknown message type",
+    for: "ping",
+  });
+
 export const viewOnlyError = (): string =>
   JSON.stringify({
     v: 1,

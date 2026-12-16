@@ -81,6 +81,13 @@ export interface ConnectionOptions {
   maxBackoffMs?: number;
   maxLines?: number;
   /**
+   * How long the socket may be silent before the client pings the proxy, in milliseconds.
+   * Default 15000; 0 or less turns the heartbeat off.
+   */
+  heartbeatIntervalMs?: number;
+  /** How long after a ping any frame may take to arrive before the link is dropped. Default 5000. */
+  heartbeatTimeoutMs?: number;
+  /**
    * Asked when a socket closes before any hello, to tell an expired login from a network drop.
    * An "expired" answer stops the reconnects. Without it no check is made.
    */
@@ -185,6 +192,10 @@ const CLOSE_DESCRIPTIONS: Readonly<Record<number, string>> = {
   4001: "The session ended (logout or an invalid session).",
 };
 
+const HEARTBEAT_MESSAGE = "The proxy stopped answering; reconnecting.";
+const HEARTBEAT_DESCRIPTION =
+  "The client heard nothing from the proxy after a heartbeat ping and dropped the connection.";
+
 const QUIET_CLOSE_CODES: ReadonlySet<number> = new Set([1000, 1001, CLOSE_SESSION_ENDED]);
 
 interface PendingCall {
@@ -208,6 +219,8 @@ export function createConnection(options: ConnectionOptions): Connection {
   const callTimeoutMs = options.callTimeoutMs ?? 30000;
   const initialBackoffMs = options.initialBackoffMs ?? 500;
   const maxBackoffMs = options.maxBackoffMs ?? 30000;
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 15000;
+  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 5000;
 
   const state = writable<ConnectionState>({
     status: "closed",
@@ -248,6 +261,15 @@ export function createConnection(options: ConnectionOptions): Connection {
   // of the check in flight, so one check runs at a time per token.
   let checkToken = 0;
   let checkRunning: number | null = null;
+  // The heartbeat: one timer at a time, for the idle wait or the wait for an answer to a ping.
+  let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
+  // When the last frame of any kind arrived on the current socket.
+  let lastHeard = 0;
+  // Whether a frame arrived since the last ping went out.
+  let heardSincePing = false;
+  let pingCount = 0;
+  // Whether the refused-ping note was logged for the current socket.
+  let pingRefusedLogged = false;
 
   function isWatched(topic: string): boolean {
     return (watchers.get(topic)?.size ?? 0) > 0;
@@ -278,10 +300,62 @@ export function createConnection(options: ConnectionOptions): Connection {
     }
   }
 
+  function stopHeartbeat(): void {
+    if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+
+  function armIdle(waitMs: number): void {
+    heartbeatTimer = setTimeout(idleCheck, waitMs);
+  }
+
+  function startHeartbeat(): void {
+    stopHeartbeat();
+    if (heartbeatIntervalMs <= 0) return;
+    armIdle(Math.max(0, heartbeatIntervalMs - (Date.now() - lastHeard)));
+  }
+
+  function idleCheck(): void {
+    heartbeatTimer = null;
+    if (!isOpen) return;
+    const quietMs = Date.now() - lastHeard;
+    if (quietMs < heartbeatIntervalMs) {
+      armIdle(heartbeatIntervalMs - quietMs);
+      return;
+    }
+    heardSincePing = false;
+    pingCount += 1;
+    send({ v: PROTOCOL_VERSION, type: "ping", id: `hb-${pingCount}` });
+    heartbeatTimer = setTimeout(pingDeadline, heartbeatTimeoutMs);
+  }
+
+  function pingDeadline(): void {
+    heartbeatTimer = null;
+    if (!isOpen) return;
+    if (heardSincePing) {
+      armIdle(Math.max(0, heartbeatIntervalMs - (Date.now() - lastHeard)));
+      return;
+    }
+    declareDead();
+  }
+
+  function declareDead(): void {
+    const old = socket;
+    dropSocket();
+    old?.close(CLOSE_NORMAL);
+    const delay = Math.min(initialBackoffMs * 2 ** attempt, maxBackoffMs);
+    scheduleReconnect(
+      HEARTBEAT_MESSAGE,
+      recordClose({ code: 1006, reason: "", wasClean: false }, delay, HEARTBEAT_DESCRIPTION),
+      delay,
+    );
+  }
+
   function dropSocket(): void {
     const old = socket;
     socket = null;
     isOpen = false;
+    stopHeartbeat();
     reportedTabs.clear();
     refusedTabTopics.clear();
     if (old !== null) {
@@ -301,7 +375,11 @@ export function createConnection(options: ConnectionOptions): Connection {
     patch({ status, message, retryInMs: null });
   }
 
-  function recordClose(event: CloseEvent, reconnectInMs: number | null): LastClose {
+  function recordClose(
+    event: Pick<CloseEvent, "code" | "reason" | "wasClean">,
+    reconnectInMs: number | null,
+    description?: string,
+  ): LastClose {
     const now = Date.now();
     const openMs = openedAt === null ? null : now - openedAt;
     openedAt = null;
@@ -310,7 +388,7 @@ export function createConnection(options: ConnectionOptions): Connection {
       code: event.code,
       reason: event.reason,
       wasClean: event.wasClean,
-      description: CLOSE_DESCRIPTIONS[event.code] ?? null,
+      description: description ?? CLOSE_DESCRIPTIONS[event.code] ?? null,
     };
     const log = QUIET_CLOSE_CODES.has(event.code) ? console.info : console.warn;
     log("web socket closed", {
@@ -390,6 +468,18 @@ export function createConnection(options: ConnectionOptions): Connection {
   }
 
   function handleError(message: ErrorMessage): void {
+    if (message.for === "ping") {
+      // An older proxy does not know ping. Its answer still proves the link is alive, and is not
+      // an error to show.
+      if (!pingRefusedLogged) {
+        pingRefusedLogged = true;
+        console.info("the proxy does not answer heartbeat pings", {
+          code: message.code,
+          message: message.message,
+        });
+      }
+      return;
+    }
     if (message.for === "tab_selected") {
       // A refused tab report is not a topic or connection error: it must not show a message or
       // change a topic's state. unknown_tab names no tab, so the whole topic is forgotten.
@@ -458,6 +548,7 @@ export function createConnection(options: ConnectionOptions): Connection {
         attempt = 0;
         checkToken += 1;
         isOpen = true;
+        startHeartbeat();
         patch({
           status: "open",
           message: null,
@@ -549,6 +640,8 @@ export function createConnection(options: ConnectionOptions): Connection {
       case "error":
         handleError(message);
         return;
+      case "pong":
+        return;
     }
   }
 
@@ -566,8 +659,13 @@ export function createConnection(options: ConnectionOptions): Connection {
     isOpen = false;
     replayed = false;
     openedAt = Date.now();
+    lastHeard = openedAt;
+    heardSincePing = false;
+    pingRefusedLogged = false;
     patch({ status: "connecting", retryInMs: null });
     created.onmessage = (event: MessageEvent): void => {
+      lastHeard = Date.now();
+      heardSincePing = true;
       if (typeof event.data !== "string") return;
       const message = parseServerMessage(event.data);
       if (message !== null) handleMessage(message);
