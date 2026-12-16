@@ -42,6 +42,7 @@ export interface OutputLinkTarget {
     choices?: { value: string; label: string; fill?: string | string[]; options?: string[] }[];
     default_from?: string;
     multiple?: boolean;
+    kind?: "colour";
   }[];
 }
 

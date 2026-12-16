@@ -2040,3 +2040,64 @@ test("an open_on_first_view window opens once on the first data and stays closed
   await expect(win(page, "Test quest")).toBeHidden();
   expect(harness.problems).toEqual([]);
 });
+
+const colourView = (): unknown => ({
+  v: 1,
+  type: "view",
+  title: "Colour view",
+  body: [{ type: "text", lines: [gridLine("body text")] }],
+  menu: [
+    {
+      label: "Pick a colour",
+      command: "demo:colour",
+      args: ["m"],
+      prompt: [{ name: "colour", label: "Colour", kind: "colour", default: "@r" }],
+    },
+  ],
+});
+
+test("a menu item's colour picker starts on its default, moves 16 in the grid on ArrowDown, and sends the picked code", async ({
+  page,
+}) => {
+  const harness = await start(page, { data: colourView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Colour view");
+  await page.getByRole("menuitem", { name: "Pick a colour", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick a colour" });
+  const group = dialog.getByRole("group", { name: "Colour" });
+  await expect(group.getByRole("radio")).toHaveCount(16 + 256);
+  const red = group.getByRole("radio", { name: "Red (@r)", exact: true });
+  await expect(red).toBeChecked();
+  await expect(red).toBeFocused();
+  expect(ofType(harness, "call")).toHaveLength(0);
+
+  const grid100 = group.getByRole("radio", { name: "Colour 100 (@x100)", exact: true });
+  await grid100.click();
+  await expect(grid100).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  const next = group.getByRole("radio", { name: "Colour 116 (@x116)", exact: true });
+  await expect(next).toBeChecked();
+  await expect(next).toBeFocused();
+  await group.getByRole("radio", { name: "Colour 196 (@x196)", exact: true }).click();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => ofType(harness, "call").length).toBe(1);
+  expect(ofType(harness, "call")[0]).toMatchObject({
+    command: "demo:colour",
+    args: ["m", "@x196"],
+  });
+  expect(harness.problems).toEqual([]);
+});
+
+test("Escape on a colour picker sends nothing", async ({ page }) => {
+  const harness = await start(page, { data: colourView() });
+  await toggle(page, "test.alpha");
+  await openWindowMenu(page, "Colour view");
+  await page.getByRole("menuitem", { name: "Pick a colour", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Pick a colour" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(ofType(harness, "call")).toHaveLength(0);
+  expect(harness.problems).toEqual([]);
+});

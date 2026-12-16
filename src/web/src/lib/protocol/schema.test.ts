@@ -21,7 +21,9 @@ import {
   SUBMENU_ITEM_KEYS,
   NODE_TYPES,
   PROMPT_CHOICE_KEYS,
+  PROMPT_COLOUR_PATTERN,
   PROMPT_FIELD_KEYS,
+  PROMPT_FIELD_KINDS,
   SPAN_KEYS,
   VIEW_VERSION,
 } from "../view/model";
@@ -334,6 +336,20 @@ describe("the view renderer", () => {
       sorted(PROMPT_FIELD_KEYS),
     );
     expect(viewDef("promptfield")["required"]).toEqual(["name", "label"]);
+  });
+
+  it("knows the prompt field kinds the schema lists", () => {
+    const props = viewDef("promptfield")["properties"] as Record<string, Json>;
+    expect(props["kind"]?.["enum"]).toEqual([...PROMPT_FIELD_KINDS]);
+  });
+
+  it("accepts the colour codes the schema's colour default pattern does", () => {
+    const branch = (viewDef("promptfield")["allOf"] as Json[]).find(
+      (entry) => JSON.stringify(entry).includes('"kind"') && entry["then"] !== undefined,
+    );
+    const then = branch?.["then"] as Json;
+    const props = then["properties"] as Record<string, Json>;
+    expect(props["default"]?.["pattern"]).toBe(`^(?:${PROMPT_COLOUR_PATTERN})$`);
   });
 
   it("allows as much prompt text as the client keeps, on one line", () => {

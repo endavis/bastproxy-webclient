@@ -569,3 +569,111 @@ describe("PromptDialog multiple field", () => {
     });
   });
 });
+
+describe("PromptDialog colour field", () => {
+  const colour = (extra: Partial<PromptField> = {}): PromptField =>
+    field("c", { label: "Colour", kind: "colour", default: "@R", ...extra });
+  const radios = (): HTMLInputElement[] => [
+    ...target.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+  ];
+  const radio = (name: string): HTMLInputElement => {
+    const found = radios().find((entry) => entry.getAttribute("aria-label") === name);
+    if (!found) throw new Error(`no ${name}`);
+    return found;
+  };
+  const checked = (): string[] =>
+    radios()
+      .filter((entry) => entry.checked)
+      .map((entry) => entry.getAttribute("aria-label") ?? "");
+
+  async function settle(): Promise<void> {
+    await tick();
+    flushSync();
+  }
+
+  async function arrow(from: HTMLInputElement, key: string): Promise<void> {
+    from.focus();
+    from.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    await settle();
+  }
+
+  it("shows a fieldset named by the label with 16 basic and 256 grid radios", () => {
+    render([colour()]);
+    expect(target.querySelector("fieldset legend")?.textContent).toBe("Colour");
+    expect(target.querySelector("label")).toBeNull();
+    expect(radios()).toHaveLength(16 + 256);
+    expect(radio("Grey (@D)")).toBeTruthy();
+    expect(radio("Colour 196 (@x196)")).toBeTruthy();
+  });
+
+  it("checks the default in the basic group only, and shows its name", () => {
+    render([colour()]);
+    expect(checked()).toEqual(["Bright red (@R)"]);
+    expect(target.querySelector("output")?.textContent).toBe("Bright red (@R)");
+  });
+
+  it("checks a grid default in the grid group", () => {
+    render([colour({ default: "@x214" })]);
+    expect(checked()).toEqual(["Colour 214 (@x214)"]);
+  });
+
+  it("moves 16 on ArrowDown and ArrowUp in the grid, and to the ends on Home and End", async () => {
+    render([colour({ default: "@x100" })]);
+    await arrow(radio("Colour 100 (@x100)"), "ArrowDown");
+    expect(checked()).toEqual(["Colour 116 (@x116)"]);
+    expect(document.activeElement).toBe(radio("Colour 116 (@x116)"));
+    await arrow(radio("Colour 116 (@x116)"), "ArrowUp");
+    await arrow(radio("Colour 100 (@x100)"), "ArrowUp");
+    expect(checked()).toEqual(["Colour 84 (@x084)"]);
+    await arrow(radio("Colour 84 (@x084)"), "Home");
+    expect(checked()).toEqual(["Colour 0 (@x000)"]);
+    await arrow(radio("Colour 0 (@x000)"), "End");
+    expect(checked()).toEqual(["Colour 255 (@x255)"]);
+  });
+
+  it("sends the picked code in field order with a text field", async () => {
+    const onsubmit = vi.fn();
+    render([field("who"), colour()], onsubmit);
+    const text = inputs().find((entry) => entry.type === "text");
+    if (!text) throw new Error("no text");
+    text.value = "bob";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    radio("Colour 196 (@x196)").click();
+    await settle();
+    ok().click();
+    await settle();
+    expect(onsubmit).toHaveBeenCalledWith(["bob", "@x196"]);
+  });
+
+  it("sends the default when nothing is picked", async () => {
+    const onsubmit = vi.fn();
+    render([colour()], onsubmit);
+    ok().click();
+    await settle();
+    expect(onsubmit).toHaveBeenCalledWith(["@R"]);
+  });
+
+  it("follows the source choice until a colour is picked", async () => {
+    const source = field("tab", {
+      choices: [
+        { value: "chat", label: "Chat", fill: "@g" },
+        { value: "say", label: "Say", fill: "@x214" },
+      ],
+    });
+    render([source, colour({ default: undefined, defaultFrom: "tab" })]);
+    expect(checked()).toEqual(["Green (@g)"]);
+    const select = target.querySelector("select");
+    if (!select) throw new Error("no select");
+    const choose = async (value: string): Promise<void> => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await settle();
+    };
+    await choose("say");
+    expect(checked()).toEqual(["Colour 214 (@x214)"]);
+    radio("Bright red (@R)").click();
+    await settle();
+    await choose("chat");
+    expect(checked()).toEqual(["Bright red (@R)"]);
+  });
+});

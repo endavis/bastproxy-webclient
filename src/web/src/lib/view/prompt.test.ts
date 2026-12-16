@@ -466,3 +466,39 @@ describe("per-choice options of a multiple field", () => {
     expect(promptValues(fields, ["none", ""], [true, true, true])).toEqual(["none"]);
   });
 });
+
+describe("colour fields", () => {
+  const source: PromptField = {
+    name: "tab",
+    label: "Tab",
+    required: true,
+    choices: [
+      { value: "chat", label: "Chat", fill: "@g" },
+      { value: "say", label: "Say", fill: "@x214" },
+    ],
+  };
+  const colour: PromptField = {
+    name: "c",
+    label: "Colour",
+    required: true,
+    kind: "colour",
+    defaultFrom: "tab",
+  };
+
+  it("starts a colour field with its default, like a text field", () => {
+    expect(initialValue({ ...field("c"), kind: "colour", default: "@R" }, null)).toBe("@R");
+  });
+
+  it("starts a dependent colour field on the first choice's fill", () => {
+    expect(initialValues([source, colour], null)).toEqual(["chat", "@g"]);
+  });
+
+  it("follows the picked choice until the colour is picked", () => {
+    const fields = [source, colour];
+    expect(followChoice(fields, ["chat", "@g"], [false, false], 0, "say")).toEqual([
+      "say",
+      "@x214",
+    ]);
+    expect(followChoice(fields, ["chat", "@R"], [false, true], 0, "say")).toEqual(["say", "@R"]);
+  });
+});

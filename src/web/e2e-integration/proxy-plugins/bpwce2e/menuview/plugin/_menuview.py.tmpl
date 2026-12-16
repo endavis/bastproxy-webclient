@@ -28,7 +28,9 @@ class MenuViewPlugin(BasePlugin):
     def _command_echo(self) -> CommandResult:
         """Return the values it received, so a test sees what the dialog sent."""
         values = self.api("plugins.core.commands:command.current.args.get")()["values"]
-        return CommandResult(True, [f"Received {len(values)}: {', '.join(values)}"])
+        # A colour code such as @x196 would be read as a colour; "@@" shows a literal "@".
+        shown = ", ".join(values).replace("@", "@@")
+        return CommandResult(True, [f"Received {len(values)}: {shown}"])
 
     def _menu_view_snapshot(self) -> dict[str, Any]:
         """Build the view each time it is asked for, with the cookbook's greet command."""
@@ -115,6 +117,25 @@ class MenuViewPlugin(BasePlugin):
                         default_from="tab",
                         multiple=True,
                     ),
+                ],
+            ),
+            builder.menu_item(
+                "Pick a colour",
+                "bpwce2e.menuview.echo",
+                ["colour"],
+                prompt=[builder.prompt_field("colour", "Colour", default="@R", kind="colour")],
+            ),
+            builder.menu_item(
+                "Colour by tab",
+                "bpwce2e.menuview.echo",
+                ["bytabcolour"],
+                prompt=[
+                    builder.prompt_field(
+                        "tab",
+                        "Tab",
+                        choices=[("chat", "Chat", "@g"), ("say", "Say", "@x214")],
+                    ),
+                    builder.prompt_field("colour", "Colour", default_from="tab", kind="colour"),
                 ],
             ),
         ]

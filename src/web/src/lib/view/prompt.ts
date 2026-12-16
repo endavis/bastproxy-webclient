@@ -66,7 +66,8 @@ export function askPrompt(
 /**
  * What a field starts with. A text field starts with its default. A choices field starts on the
  * choice whose value is the shown tab when `default_selected_tab` is set, else on its default,
- * else on the first choice (required) or no choice (optional).
+ * else on the first choice (required) or no choice (optional). A colour field starts with its
+ * default colour code, like a text field.
  */
 export function initialValue(field: PromptField, tab: string | null): string {
   if (field.multiple === true) return "";
