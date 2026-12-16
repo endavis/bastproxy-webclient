@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
+import { expect, test } from "./frames";
 import { PASSWORD, login, openWindow, runCommand, trackProblems } from "./proxy";
 
 // #181: with less output than its panel holds, the main output and a follow_end view sit at the

@@ -1,5 +1,6 @@
-import { expect, test, type WebSocketRoute } from "@playwright/test";
+import type { WebSocketRoute } from "@playwright/test";
 
+import { expect, test } from "./frames";
 import { PASSWORD, login, runCommand } from "./proxy";
 
 test("a command typed while reconnecting is refused, kept, and sent once Connected", async ({

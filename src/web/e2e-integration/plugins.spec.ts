@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
+import { expect, test } from "./frames";
 import { PASSWORD, login, trackProblems } from "./proxy";
 
 const PLUGIN = "Plugin cookbook";

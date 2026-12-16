@@ -1,5 +1,6 @@
-import { expect, test, type Locator } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
+import { expect, test } from "./frames";
 import { PASSWORD, login, openWindow, runCommand, trackProblems } from "./proxy";
 
 const TITLE = "Cookbook header";

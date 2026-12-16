@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "./frames";
 import { PASSWORD, login, runCommand, trackProblems } from "./proxy";
 
 test("a link in a command's output runs its command", async ({ page }) => {
