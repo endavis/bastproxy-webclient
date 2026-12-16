@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
 
+  import ColourPicker from "./ColourPicker.svelte";
   import type { PromptField } from "./model";
   import {
     fieldFilled,
@@ -150,13 +151,24 @@
             {/if}
           </div>
         </fieldset>
-      {:else}
+      {:else if field.kind !== "colour"}
         <label for={`${id}-field-${String(index)}`}>
           {field.label}{field.required ? "" : " (optional)"}
         </label>
       {/if}
       {#if field.multiple === true}
         <!-- the checkbox group above is the control -->
+      {:else if field.kind === "colour"}
+        <ColourPicker
+          label={field.label}
+          value={values[index] ?? ""}
+          idBase={`${id}-field-${String(index)}`}
+          autofocus={index === 0}
+          onpick={(code) => {
+            values[index] = code;
+            edited[index] = true;
+          }}
+        />
       {:else if field.choices !== undefined}
         <!-- svelte-ignore a11y_autofocus -->
         <select

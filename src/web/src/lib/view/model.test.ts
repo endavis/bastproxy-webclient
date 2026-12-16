@@ -1632,3 +1632,87 @@ describe("parsePrompt multiple", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 });
+
+describe("parsePrompt colour fields", () => {
+  const colour = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    name: "c",
+    label: "Colour",
+    kind: "colour",
+    default: "@r",
+    ...extra,
+  });
+  const source = (fills: unknown[]): Record<string, unknown> => ({
+    name: "tab",
+    label: "Tab",
+    choices: fills.map((fill, at) => ({
+      value: `v${String(at)}`,
+      label: `V${String(at)}`,
+      ...(fill === undefined ? {} : { fill }),
+    })),
+  });
+  const from = (): Record<string, unknown> => ({
+    name: "c",
+    label: "Colour",
+    kind: "colour",
+    default_from: "tab",
+  });
+
+  it("keeps a colour field with a letter or grid default", () => {
+    for (const code of ["@r", "@D", "@x000", "@x255", "@x196"]) {
+      const result = parsePrompt([colour({ default: code })]);
+      expect(result?.[0]).toMatchObject({ kind: "colour", default: code, required: true });
+    }
+  });
+
+  it("drops a field with another kind, or one that is not text", () => {
+    expect(parsePrompt([colour({ kind: "color" })])).toBeNull();
+    expect(parsePrompt([colour({ kind: "other" })])).toBeNull();
+    expect(parsePrompt([colour({ kind: 1 })])).toBeNull();
+  });
+
+  it("drops a colour field with choices, multiple, default_selected_tab or required false", () => {
+    const choices = [{ value: "@r", label: "Red" }];
+    expect(parsePrompt([colour({ choices })])).toBeNull();
+    expect(parsePrompt([colour({ choices, multiple: true, default: undefined })])).toBeNull();
+    expect(parsePrompt([colour({ default_selected_tab: true })])).toBeNull();
+    expect(parsePrompt([colour({ required: false })])).toBeNull();
+  });
+
+  it("drops a colour field with neither default nor default_from", () => {
+    expect(parsePrompt([colour({ default: undefined })])).toBeNull();
+  });
+
+  it("drops a default that is not a whole colour code", () => {
+    for (const code of ["@K", "@x1", "@x256", "@z12", "@rr", "r", "@x1000", "@r ", " @r", "@"]) {
+      expect(parsePrompt([colour({ default: code })])).toBeNull();
+    }
+  });
+
+  it("keeps default_from when every fill of the source is a colour code", () => {
+    const result = parsePrompt([source(["@g", "@x214"]), from()]);
+    expect(result?.[1]).toMatchObject({ kind: "colour", defaultFrom: "tab" });
+  });
+
+  it("drops default_from when a fill is missing, empty, not a code or a list", () => {
+    expect(parsePrompt([source(["@g", undefined]), from()])).toBeNull();
+    expect(parsePrompt([source(["@g", ""]), from()])).toBeNull();
+    expect(parsePrompt([source(["@g", "green"]), from()])).toBeNull();
+    expect(parsePrompt([source(["@g", ["@r"]]), from()])).toBeNull();
+  });
+
+  it("does not ask a plain text field for colour fills", () => {
+    const text = { name: "t", label: "T", default_from: "tab" };
+    expect(parsePrompt([source(["green"]), text])).not.toBeNull();
+  });
+
+  it("keeps the colour items of the vendored prompt example without warnings", () => {
+    const dir = join(process.cwd(), "src", "lib", "protocol", "views");
+    const result = parsed(JSON.parse(readFileSync(join(dir, "prompt.json"), "utf8")));
+    const spans = result.body.flatMap((node) =>
+      node.type === "text" ? node.lines.flatMap((line) => line.spans) : [],
+    );
+    const link = spans.find((span) => span.text === "Set a colour")?.link;
+    expect(link?.prompt?.[0]).toMatchObject({ kind: "colour", default: "@r" });
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

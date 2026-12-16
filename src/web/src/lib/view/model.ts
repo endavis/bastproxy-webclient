@@ -50,7 +50,21 @@ export const PROMPT_FIELD_KEYS = [
   "default_selected_tab",
   "default_from",
   "multiple",
+  "kind",
 ] as const;
+/** The prompt field kinds the client knows; schema.test.ts checks them against the schema. */
+export const PROMPT_FIELD_KINDS = ["colour"] as const;
+/**
+ * One foreground colour code as core accepts it in a colour field: `@` and a letter of
+ * krgybmcwDRGYBMCW, or `@x` and three digits 000 to 255. Unanchored; schema.test.ts checks it.
+ */
+export const PROMPT_COLOUR_PATTERN =
+  "@(?:[krgybmcwDRGYBMCW]|x(?:[01][0-9]{2}|2[0-4][0-9]|25[0-5]))";
+const COLOUR_CODE = new RegExp(`^(?:${PROMPT_COLOUR_PATTERN})$`);
+/** Whether the whole text is one colour code a colour field takes. */
+export function isColourCode(text: string): boolean {
+  return COLOUR_CODE.test(text);
+}
 /** The keys of a prompt choice the client reads; others are ignored. schema.test.ts checks them against the schema. */
 export const PROMPT_CHOICE_KEYS = ["value", "label", "fill", "options"] as const;
 /** The most choices a prompt field may offer; schema.test.ts checks it against the schema. */
@@ -103,6 +117,8 @@ export interface PromptField {
   multiple?: true;
   /** The choice values a multiple field starts ticked on, from its list `default`. */
   defaultTicks?: string[];
+  /** A colour picker: the value is one `@` colour code (core #1102); needs a colour default or `default_from`. */
+  kind?: "colour";
 }
 
 export interface ViewLink {
@@ -346,6 +362,15 @@ function parsePromptField(value: unknown): PromptField | null {
   if (name === undefined || label === undefined) return null;
   const required = value["required"];
   if (required !== undefined && typeof required !== "boolean") return null;
+  const rawKind: unknown = value["kind"];
+  if (rawKind !== undefined && !(PROMPT_FIELD_KINDS as readonly unknown[]).includes(rawKind)) {
+    return null;
+  }
+  const colour = rawKind === "colour";
+  if (colour && (required === false || value["multiple"] !== undefined)) return null;
+  if (colour && (value["choices"] !== undefined || value["default_selected_tab"] !== undefined)) {
+    return null;
+  }
   const flag = value["multiple"];
   if (flag !== undefined && (typeof flag !== "boolean" || value["choices"] === undefined)) {
     return null;
@@ -395,6 +420,11 @@ function parsePromptField(value: unknown): PromptField | null {
     if (field.choices !== undefined && !multiple) return null;
     field.defaultFrom = from;
   }
+  if (colour) {
+    if (field.default === undefined && field.defaultFrom === undefined) return null;
+    if (field.default !== undefined && !isColourCode(field.default)) return null;
+    field.kind = "colour";
+  }
   return field;
 }
 
@@ -405,6 +435,12 @@ function fillsFit(fields: readonly PromptField[]): boolean {
     if (choices === undefined) return true;
     const targets = fields.filter((other, at) => at > index && other.defaultFrom === source.name);
     const multi = targets.filter((target) => target.multiple === true);
+    // A colour field takes a colour code from every pick, so every choice needs one as its fill.
+    if (targets.some((target) => target.kind === "colour")) {
+      if (!choices.every((choice) => choice.fill !== undefined && isColourCode(choice.fill))) {
+        return false;
+      }
+    }
     const allowed = new Set(multi.flatMap((target) => (target.choices ?? []).map((c) => c.value)));
     return choices.every((choice) => {
       const text = targets.length > multi.length;

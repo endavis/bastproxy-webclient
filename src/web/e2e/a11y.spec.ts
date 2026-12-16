@@ -828,3 +828,26 @@ test("axe finds no violation with a 100-choice checkbox list open", async ({ pag
   const targets = unclear.flatMap((result) => result.nodes.map((node) => node.target.join(" ")));
   expect(targets.every((target) => target.startsWith(".tick:nth-child("))).toBe(true);
 });
+
+test("axe finds nothing with a prompt colour picker open", async ({ page }) => {
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.send(hello());
+    ws.send(
+      linkedOutput(
+        "exits: ",
+        "go north",
+        {
+          command: "demo.go",
+          prompt: [{ name: "c", label: "Colour", kind: "colour", default: "@R" }],
+        },
+        " end",
+        "r1",
+      ),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByRole("radio", { name: "Bright red (@R)", exact: true })).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+});
