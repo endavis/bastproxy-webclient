@@ -44,6 +44,8 @@ const valid: Record<string, string> = {
   unknownRequest: frame({ type: "error", code: "unknown_request", message: "m", id: 3 }),
   error: frame({ type: "error", code: "bad_message", message: "m", for: "call", id: 4 }),
   errorTopic: frame({ type: "error", code: "unknown_topic", message: "m", topic: "t" }),
+  pong: frame({ type: "pong", id: 5 }),
+  pongString: frame({ type: "pong", id: "hb-1" }),
 };
 
 describe("parseServerMessage", () => {
@@ -133,6 +135,8 @@ describe("parseServerMessage", () => {
       "an error id that is not an id",
       frame({ type: "error", code: "internal", message: "m", id: [] }),
     ],
+    ["a pong without an id", frame({ type: "pong" })],
+    ["a pong with a bad id", frame({ type: "pong", id: 1.5 })],
     [
       "an error for that is not a string",
       frame({ type: "error", code: "internal", message: "m", for: 1 }),

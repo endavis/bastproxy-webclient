@@ -81,6 +81,19 @@ export interface ConnectionOptions {
   maxBackoffMs?: number;
   maxLines?: number;
   /**
+   * How long the socket may be silent before the client pings the proxy, in milliseconds.
+   * Default 15000; 0 or less turns the heartbeat off.
+   */
+  heartbeatIntervalMs?: number;
+  /** How long after a ping any frame may take to arrive before the link is dropped. Default 5000. */
+  heartbeatTimeoutMs?: number;
+  /**
+   * How long nothing may have been heard before a command is held for a probe: the client pings
+   * first and sends the command when any frame comes back, or refuses it when none does.
+   * Default 3000; a negative value turns it off. Has no effect when the heartbeat is off.
+   */
+  probeAfterMs?: number;
+  /**
    * Asked when a socket closes before any hello, to tell an expired login from a network drop.
    * An "expired" answer stops the reconnects. Without it no check is made.
    */
@@ -124,7 +137,13 @@ export interface Connection {
   readonly lines: LineStore;
   connect(): void;
   close(): void;
-  sendInput(text: string): boolean;
+  /**
+   * Send a line as typed. Returns true or false at once when the socket is open and was heard
+   * from recently, or is not open. When nothing was heard for a while it pings first and returns
+   * a promise: true once the line was sent, false when the proxy did not answer in time (the
+   * line was not sent and nothing was kept).
+   */
+  sendInput(text: string): boolean | Promise<boolean>;
   sendCols(cols: number, rows?: number): boolean;
   call(command: string, args?: string | string[] | null): Promise<Reply>;
   /**
@@ -185,6 +204,10 @@ const CLOSE_DESCRIPTIONS: Readonly<Record<number, string>> = {
   4001: "The session ended (logout or an invalid session).",
 };
 
+const HEARTBEAT_MESSAGE = "The proxy stopped answering; reconnecting.";
+const HEARTBEAT_DESCRIPTION =
+  "The client heard nothing from the proxy after a heartbeat ping and dropped the connection.";
+
 const QUIET_CLOSE_CODES: ReadonlySet<number> = new Set([1000, 1001, CLOSE_SESSION_ENDED]);
 
 interface PendingCall {
@@ -208,6 +231,9 @@ export function createConnection(options: ConnectionOptions): Connection {
   const callTimeoutMs = options.callTimeoutMs ?? 30000;
   const initialBackoffMs = options.initialBackoffMs ?? 500;
   const maxBackoffMs = options.maxBackoffMs ?? 30000;
+  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 15000;
+  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 5000;
+  const probeAfterMs = options.probeAfterMs ?? 3000;
 
   const state = writable<ConnectionState>({
     status: "closed",
@@ -248,6 +274,18 @@ export function createConnection(options: ConnectionOptions): Connection {
   // of the check in flight, so one check runs at a time per token.
   let checkToken = 0;
   let checkRunning: number | null = null;
+  // The heartbeat: one timer at a time, for the idle wait or the wait for an answer to a ping.
+  let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
+  // When the last frame of any kind arrived on the current socket.
+  let lastHeard = 0;
+  // Whether a frame arrived since the last ping went out.
+  let heardSincePing = false;
+  // A ping is out and nothing has been heard since, and the commands held until it is answered.
+  let awaitingPong = false;
+  const held: ((live: boolean) => void)[] = [];
+  let pingCount = 0;
+  // Whether the refused-ping note was logged for the current socket.
+  let pingRefusedLogged = false;
 
   function isWatched(topic: string): boolean {
     return (watchers.get(topic)?.size ?? 0) > 0;
@@ -278,17 +316,96 @@ export function createConnection(options: ConnectionOptions): Connection {
     }
   }
 
+  function stopHeartbeat(): void {
+    if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+
+  function armIdle(waitMs: number): void {
+    heartbeatTimer = setTimeout(idleCheck, waitMs);
+  }
+
+  function startHeartbeat(): void {
+    stopHeartbeat();
+    if (heartbeatIntervalMs <= 0) return;
+    armIdle(Math.max(0, heartbeatIntervalMs - (Date.now() - lastHeard)));
+  }
+
+  function idleCheck(): void {
+    heartbeatTimer = null;
+    if (!isOpen) return;
+    const quietMs = Date.now() - lastHeard;
+    if (quietMs < heartbeatIntervalMs) {
+      armIdle(heartbeatIntervalMs - quietMs);
+      return;
+    }
+    sendPing();
+  }
+
+  function sendPing(): void {
+    heardSincePing = false;
+    awaitingPong = true;
+    pingCount += 1;
+    send({ v: PROTOCOL_VERSION, type: "ping", id: `hb-${pingCount}` });
+    if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
+    heartbeatTimer = setTimeout(pingDeadline, heartbeatTimeoutMs);
+  }
+
+  function releaseHeld(live: boolean): void {
+    for (const resume of held.splice(0)) resume(live);
+  }
+
+  /** True when a command must wait for a probe: silent for a while, or others are waiting. */
+  function mustProbe(): boolean {
+    if (!isOpen || heartbeatIntervalMs <= 0 || probeAfterMs < 0) return false;
+    return held.length > 0 || Date.now() - lastHeard >= probeAfterMs;
+  }
+
+  /** Wait for the proxy to be heard from: true when it was, false when the link was dropped. */
+  function probe(): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      held.push(resolve);
+      // One ping serves every command held; a ping already out is waited on.
+      if (!awaitingPong) sendPing();
+    });
+  }
+
+  function pingDeadline(): void {
+    heartbeatTimer = null;
+    if (!isOpen) return;
+    if (heardSincePing) {
+      armIdle(Math.max(0, heartbeatIntervalMs - (Date.now() - lastHeard)));
+      return;
+    }
+    declareDead();
+  }
+
+  function declareDead(): void {
+    const old = socket;
+    dropSocket();
+    old?.close(CLOSE_NORMAL);
+    const delay = Math.min(initialBackoffMs * 2 ** attempt, maxBackoffMs);
+    scheduleReconnect(
+      HEARTBEAT_MESSAGE,
+      recordClose({ code: 1006, reason: "", wasClean: false }, delay, HEARTBEAT_DESCRIPTION),
+      delay,
+    );
+  }
+
   function dropSocket(): void {
     const old = socket;
     socket = null;
     isOpen = false;
+    stopHeartbeat();
     reportedTabs.clear();
     refusedTabTopics.clear();
     if (old !== null) {
       old.onmessage = null;
       old.onclose = null;
     }
+    awaitingPong = false;
     failAll();
+    releaseHeld(false);
   }
 
   function stop(status: ConnectionStatus, message: string | null, code: number): void {
@@ -301,7 +418,11 @@ export function createConnection(options: ConnectionOptions): Connection {
     patch({ status, message, retryInMs: null });
   }
 
-  function recordClose(event: CloseEvent, reconnectInMs: number | null): LastClose {
+  function recordClose(
+    event: Pick<CloseEvent, "code" | "reason" | "wasClean">,
+    reconnectInMs: number | null,
+    description?: string,
+  ): LastClose {
     const now = Date.now();
     const openMs = openedAt === null ? null : now - openedAt;
     openedAt = null;
@@ -310,7 +431,7 @@ export function createConnection(options: ConnectionOptions): Connection {
       code: event.code,
       reason: event.reason,
       wasClean: event.wasClean,
-      description: CLOSE_DESCRIPTIONS[event.code] ?? null,
+      description: description ?? CLOSE_DESCRIPTIONS[event.code] ?? null,
     };
     const log = QUIET_CLOSE_CODES.has(event.code) ? console.info : console.warn;
     log("web socket closed", {
@@ -390,6 +511,18 @@ export function createConnection(options: ConnectionOptions): Connection {
   }
 
   function handleError(message: ErrorMessage): void {
+    if (message.for === "ping") {
+      // An older proxy does not know ping. Its answer still proves the link is alive, and is not
+      // an error to show.
+      if (!pingRefusedLogged) {
+        pingRefusedLogged = true;
+        console.info("the proxy does not answer heartbeat pings", {
+          code: message.code,
+          message: message.message,
+        });
+      }
+      return;
+    }
     if (message.for === "tab_selected") {
       // A refused tab report is not a topic or connection error: it must not show a message or
       // change a topic's state. unknown_tab names no tab, so the whole topic is forgotten.
@@ -458,6 +591,7 @@ export function createConnection(options: ConnectionOptions): Connection {
         attempt = 0;
         checkToken += 1;
         isOpen = true;
+        startHeartbeat();
         patch({
           status: "open",
           message: null,
@@ -549,6 +683,8 @@ export function createConnection(options: ConnectionOptions): Connection {
       case "error":
         handleError(message);
         return;
+      case "pong":
+        return;
     }
   }
 
@@ -566,8 +702,15 @@ export function createConnection(options: ConnectionOptions): Connection {
     isOpen = false;
     replayed = false;
     openedAt = Date.now();
+    lastHeard = openedAt;
+    heardSincePing = false;
+    pingRefusedLogged = false;
     patch({ status: "connecting", retryInMs: null });
     created.onmessage = (event: MessageEvent): void => {
+      lastHeard = Date.now();
+      heardSincePing = true;
+      awaitingPong = false;
+      if (held.length > 0) releaseHeld(true);
       if (typeof event.data !== "string") return;
       const message = parseServerMessage(event.data);
       if (message !== null) handleMessage(message);
@@ -575,7 +718,7 @@ export function createConnection(options: ConnectionOptions): Connection {
     created.onclose = handleClose;
   }
 
-  return {
+  const api: Connection = {
     state: { subscribe: state.subscribe },
     lines,
     connect(): void {
@@ -587,8 +730,10 @@ export function createConnection(options: ConnectionOptions): Connection {
     close(): void {
       stop("closed", null, CLOSE_NORMAL);
     },
-    sendInput(text: string): boolean {
-      return send({ v: PROTOCOL_VERSION, type: "input", text });
+    sendInput(text: string): boolean | Promise<boolean> {
+      const message: ClientMessage = { v: PROTOCOL_VERSION, type: "input", text };
+      if (!mustProbe()) return send(message);
+      return probe().then((live) => live && send(message));
     },
     sendCols(cols: number, rows?: number): boolean {
       return send(
@@ -598,6 +743,13 @@ export function createConnection(options: ConnectionOptions): Connection {
       );
     },
     call(command: string, args?: string | string[] | null): Promise<Reply> {
+      if (mustProbe()) {
+        return probe().then((live) =>
+          live
+            ? api.call(command, args)
+            : Promise.reject(new CallError("disconnected", NOT_SENT_TEXT)),
+        );
+      }
       return new Promise<Reply>((resolve, reject) => {
         const id = nextId;
         nextId += 1;
@@ -617,6 +769,13 @@ export function createConnection(options: ConnectionOptions): Connection {
       });
     },
     request(name: string, data?: Record<string, unknown>): Promise<unknown> {
+      if (mustProbe()) {
+        return probe().then((live) =>
+          live
+            ? api.request(name, data)
+            : Promise.reject(new RequestError("disconnected", NOT_SENT_TEXT)),
+        );
+      }
       return new Promise<unknown>((resolve, reject) => {
         // One id counter for calls and requests, so an id never answers the wrong kind.
         const id = nextId;
@@ -703,4 +862,5 @@ export function createConnection(options: ConnectionOptions): Connection {
       };
     },
   };
+  return api;
 }

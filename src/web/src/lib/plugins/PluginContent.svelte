@@ -32,7 +32,7 @@
 
   interface Source extends Requester {
     /** Sends a line as the input bar does, for the Run button; false when it did not go out. */
-    send?(text: string): boolean;
+    send?(text: string): boolean | Promise<boolean>;
     /** Runs a command as a link in an extra tab does; without it a link needs a connection. */
     call?(command: string, args?: string | string[] | null): Promise<Reply>;
   }
@@ -201,7 +201,7 @@
 
   /** Send the line as if typed and entered: its output shows in the main output. */
   async function sendLine(line: string): Promise<void> {
-    if (source.send?.(line) === true) noteInputSent();
+    if ((await source.send?.(line)) === true) noteInputSent();
     else showLinkResult(notSentLines());
     await tick();
     focusInput();

@@ -13,6 +13,7 @@ export const SERVER_MESSAGE_TYPES = [
   "result",
   "response",
   "error",
+  "pong",
 ] as const;
 export const CLIENT_MESSAGE_TYPES = [
   "input",
@@ -22,6 +23,7 @@ export const CLIENT_MESSAGE_TYPES = [
   "call",
   "request",
   "tab_selected",
+  "ping",
 ] as const;
 export const ERROR_CODES = [
   "bad_json",
@@ -164,6 +166,10 @@ export interface ErrorMessage extends Envelope<"error"> {
   topic?: string;
   id?: CallId;
 }
+/** The answer to a ping, carrying the ping's id. */
+interface PongMessage extends Envelope<"pong"> {
+  id: CallId;
+}
 export type ServerMessage =
   | HelloMessage
   | TopicsMessage
@@ -173,7 +179,8 @@ export type ServerMessage =
   | UpdateMessage
   | ResultMessage
   | ResponseMessage
-  | ErrorMessage;
+  | ErrorMessage
+  | PongMessage;
 
 interface InputMessage extends Envelope<"input"> {
   text: string;
@@ -202,6 +209,10 @@ interface TabSelectedMessage extends Envelope<"tab_selected"> {
   topic: string;
   tab: string;
 }
+/** A heartbeat; the proxy answers with a pong carrying the same id. */
+interface PingMessage extends Envelope<"ping"> {
+  id: CallId;
+}
 export type ClientMessage =
   | InputMessage
   | ColsMessage
@@ -209,7 +220,8 @@ export type ClientMessage =
   | UnsubscribeMessage
   | CallMessage
   | RequestMessage
-  | TabSelectedMessage;
+  | TabSelectedMessage
+  | PingMessage;
 
 interface FieldSpec {
   readonly required: readonly string[];
@@ -239,6 +251,8 @@ export const MESSAGE_FIELDS = {
   call: { required: [...BASE, "id", "command"], optional: ["args"] },
   request: { required: [...BASE, "id", "name"], optional: ["data"] },
   tab_selected: { required: [...BASE, "topic", "tab"], optional: [] },
+  pong: { required: [...BASE, "id"], optional: [] },
+  ping: { required: [...BASE, "id"], optional: [] },
 } as const satisfies Record<MessageType, FieldSpec>;
 
 type Fields = Record<string, unknown>;
@@ -392,6 +406,7 @@ const CHECKS: Record<ServerMessageType, (m: Fields) => boolean> = {
     isOptionalString(m["for"]) &&
     isOptionalString(m["topic"]) &&
     (m["id"] === undefined || isCallId(m["id"])),
+  pong: (m) => isCallId(m["id"]),
 };
 
 /**

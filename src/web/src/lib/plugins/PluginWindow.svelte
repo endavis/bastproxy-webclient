@@ -7,7 +7,7 @@
   import { getPlugin, type PluginState, type Requester } from "./plugins";
 
   interface Source extends Requester {
-    send?(text: string): boolean;
+    send?(text: string): boolean | Promise<boolean>;
     /** Runs a command as a link in an extra tab does. */
     call?(command: string, args?: string | string[] | null): Promise<Reply>;
   }
