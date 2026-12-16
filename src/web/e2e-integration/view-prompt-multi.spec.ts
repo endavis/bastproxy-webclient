@@ -83,6 +83,52 @@ test("the checkbox list follows the source dropdown's fill until a box is change
   expect(problems).toEqual([]);
 });
 
+test("a source choice's options list only its subset, hide ticks on the rest and send only listed ticks", async ({
+  page,
+}) => {
+  const problems = trackProblems(page);
+  await login(page, PASSWORD);
+  await openItem(page, "Edit captures by tab");
+  const dialog = page.getByRole("dialog", { name: "Edit captures by tab" });
+  const tab = dialog.getByLabel("Tab", { exact: true });
+  const boxes = dialog.getByRole("checkbox");
+  await expect(tab).toHaveValue("all");
+  await expect(boxes).toHaveCount(5);
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(5);
+
+  await tab.selectOption("social");
+  await expect(boxes).toHaveCount(3);
+  await expect(dialog.getByRole("checkbox", { name: "Newbie" })).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox", { name: "Chat" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Tell" })).not.toBeChecked();
+
+  await tab.selectOption("noise");
+  await expect(boxes).toHaveCount(2);
+  await expect(dialog.getByRole("checkbox", { name: "Newbie" })).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Chat" })).toHaveCount(0);
+
+  await tab.selectOption("off");
+  await expect(boxes).toHaveCount(0);
+  await expect(dialog.getByText("Nothing to choose for this pick.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "OK" })).toBeEnabled();
+
+  // A tick edit stops the pick resetting the boxes; the hidden ticks must still not be sent.
+  await tab.selectOption("all");
+  await dialog.getByRole("checkbox", { name: "Ooc" }).uncheck();
+  await tab.selectOption("social");
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(3);
+  // Newbie was ticked under "all" but hidden under "social", so it does not come back ticked.
+  await tab.selectOption("noise");
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "Ooc" }).check();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText(
+    "Received 3: bytab, noise, ooc",
+  );
+  expect(problems).toEqual([]);
+});
+
 test("cancelling a checkbox list, with Cancel or Escape, runs nothing", async ({ page }) => {
   const problems = trackProblems(page);
   await login(page, PASSWORD);

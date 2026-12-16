@@ -52,7 +52,7 @@ export const PROMPT_FIELD_KEYS = [
   "multiple",
 ] as const;
 /** The keys of a prompt choice the client reads; others are ignored. schema.test.ts checks them against the schema. */
-export const PROMPT_CHOICE_KEYS = ["value", "label", "fill"] as const;
+export const PROMPT_CHOICE_KEYS = ["value", "label", "fill", "options"] as const;
 /** The most choices a prompt field may offer; schema.test.ts checks it against the schema. */
 export const MAX_PROMPT_CHOICES = 64;
 /** The most choices a multiple (checkbox list) prompt field may offer; schema.test.ts checks it. */
@@ -78,6 +78,11 @@ interface PromptChoice {
   fill?: string;
   /** What a multiple field with `default_from` starts ticked on when this is picked (choice values). */
   fillTicks?: string[];
+  /**
+   * The multiple field's choice values to list while this is picked (core #1098); absent lists
+   * them all, empty lists none.
+   */
+  options?: string[];
 }
 
 /** One input a prompt asks for before its link or menu item runs. */
@@ -321,6 +326,12 @@ function parsePromptChoices(
       if (fill === undefined) return null;
       choice.fill = fill;
     }
+    const rawOptions: unknown = entry["options"];
+    if (rawOptions !== undefined) {
+      const options = promptList(rawOptions);
+      if (options === undefined) return null;
+      choice.options = options;
+    }
     seen.add(choiceValue);
     choices.push(choice);
   }
@@ -396,8 +407,17 @@ function fillsFit(fields: readonly PromptField[]): boolean {
     const multi = targets.filter((target) => target.multiple === true);
     const allowed = new Set(multi.flatMap((target) => (target.choices ?? []).map((c) => c.value)));
     return choices.every((choice) => {
+      const text = targets.length > multi.length;
+      const options = choice.options;
+      // options is allowed only where a list fill is, names choice values of the multiple field,
+      // and holds every fill entry (core #1098).
+      if (options !== undefined) {
+        if (multi.length === 0 || text || !options.every((entry) => allowed.has(entry))) {
+          return false;
+        }
+        if (choice.fillTicks?.some((tick) => !options.includes(tick)) === true) return false;
+      }
       if (choice.fillTicks !== undefined) {
-        const text = targets.length > multi.length;
         return multi.length > 0 && !text && choice.fillTicks.every((tick) => allowed.has(tick));
       }
       return !(multi.length > 0 && choice.fill !== undefined);

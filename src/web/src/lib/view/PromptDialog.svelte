@@ -6,6 +6,8 @@
     fieldFilled,
     followChoice,
     initialValues,
+    listedChoices,
+    listedTicks,
     promptReady,
     promptValues,
     startTicks,
@@ -47,6 +49,8 @@
   let ticked = $state(startTicks(fields, values));
   // Once the user ticks, unticks or presses All/None, picking a source choice stops resetting the ticks.
   let ticksEdited = $state(false);
+  // Which choices of the multiple field the picked source choice lists, one flag per choice.
+  const listed = $derived(listedChoices(fields, values));
   const ready = $derived(promptReady(fields, values, ticked));
   // Every required field is filled yet a blank field sits before a filled one.
   const gap = $derived(
@@ -57,7 +61,7 @@
   );
 
   function tickAll(on: boolean): void {
-    ticked = ticked.map(() => on);
+    ticked = ticked.map((_, at) => on && listed[at] === true);
     ticksEdited = true;
   }
 
@@ -126,19 +130,24 @@
           </div>
           <div class="ticks">
             {#each field.choices ?? [] as choice, at (choice.value)}
-              <label class="tick">
-                <!-- svelte-ignore a11y_autofocus -->
-                <input
-                  type="checkbox"
-                  autofocus={index === 0 && at === 0}
-                  bind:checked={ticked[at]}
-                  onchange={() => {
-                    ticksEdited = true;
-                  }}
-                />
-                {choice.label}
-              </label>
+              {#if listed[at] === true}
+                <label class="tick">
+                  <!-- svelte-ignore a11y_autofocus -->
+                  <input
+                    type="checkbox"
+                    autofocus={index === 0 && at === 0}
+                    bind:checked={ticked[at]}
+                    onchange={() => {
+                      ticksEdited = true;
+                    }}
+                  />
+                  {choice.label}
+                </label>
+              {/if}
             {/each}
+            {#if !listed.includes(true)}
+              <p class="note">Nothing to choose for this pick.</p>
+            {/if}
           </div>
         </fieldset>
       {:else}
@@ -157,7 +166,7 @@
           bind:value={values[index]}
           onchange={(event) => {
             values = followChoice(fields, values, edited, index, event.currentTarget.value);
-            if (!ticksEdited) ticked = startTicks(fields, values);
+            ticked = ticksEdited ? listedTicks(fields, values, ticked) : startTicks(fields, values);
           }}
         >
           {#if !field.required}

@@ -92,6 +92,31 @@ class MenuViewPlugin(BasePlugin):
                     ),
                 ],
             ),
+            builder.menu_item(
+                "Edit captures by tab",
+                "bpwce2e.menuview.echo",
+                ["bytab"],
+                prompt=[
+                    builder.prompt_field(
+                        "tab",
+                        "Tab",
+                        choices=[
+                            ("all", "All tabs", list(CHANNELS)),
+                            ("social", "Social tab", ["chat"], ["chat", "tell", "gossip"]),
+                            ("noise", "Noise tab", None, ["newbie", "ooc"]),
+                            ("off", "No channels", [], []),
+                        ],
+                    ),
+                    builder.prompt_field(
+                        "channels",
+                        "Channels",
+                        required=False,
+                        choices=[(name, name.title()) for name in CHANNELS],
+                        default_from="tab",
+                        multiple=True,
+                    ),
+                ],
+            ),
         ]
         return builder.view(
             builder.text("Use the window menu"),

@@ -1555,6 +1555,58 @@ describe("parsePrompt multiple", () => {
     expect(parsePrompt([dependent()])).toBeNull();
   });
 
+  it("keeps a choice's options and leaves no key when absent", () => {
+    const result = parsePrompt([
+      source([{ fill: ["a"], options: ["a", "b"] }, { options: [] }]),
+      dependent(),
+    ]);
+    expect(result?.[0]?.choices).toEqual([
+      { value: "all", label: "ALL", fillTicks: ["a"], options: ["a", "b"] },
+      { value: "none", label: "NONE", options: [] },
+    ]);
+    const plain = parsePrompt([source(), dependent()]);
+    expect(plain?.[0]?.choices?.[0]).not.toHaveProperty("options");
+  });
+
+  it("refuses options with no multiple target or a text target", () => {
+    expect(parsePrompt([source([{ options: ["a"] }])])).toBeNull();
+    expect(
+      parsePrompt([
+        source([{ options: ["a"] }]),
+        { name: "t", label: "T", default_from: "tab", required: false },
+        dependent({ name: "m2" }),
+      ]),
+    ).toBeNull();
+  });
+
+  it("refuses options with an unknown entry, a duplicate or a bad shape", () => {
+    expect(parsePrompt([source([{ options: ["z"] }]), dependent()])).toBeNull();
+    expect(parsePrompt([source([{ options: ["a", "a"] }]), dependent()])).toBeNull();
+    expect(parsePrompt([source([{ options: "a" }]), dependent()])).toBeNull();
+    expect(parsePrompt([source([{ options: [5] }]), dependent()])).toBeNull();
+    expect(parsePrompt([source([{ options: ["a\nb"] }]), dependent()])).toBeNull();
+    expect(
+      parsePrompt([source([{ options: ["a".repeat(MAX_PROMPT_TEXT + 1)] }]), dependent()]),
+    ).toBeNull();
+  });
+
+  it("refuses options of more than 256 entries", () => {
+    const big = (count: number): Record<string, unknown>[] => [
+      source([{ options: many(count).map((entry) => entry["value"]) }]),
+      dependent({ choices: many(256) }),
+    ];
+    expect(parsePrompt(big(256))).not.toBeNull();
+    expect(parsePrompt(big(257))).toBeNull();
+  });
+
+  it("refuses a fill entry that options leaves out, and takes one it holds", () => {
+    expect(parsePrompt([source([{ fill: ["a", "b"], options: ["a"] }]), dependent()])).toBeNull();
+    expect(
+      parsePrompt([source([{ fill: ["a"], options: ["a", "c"] }]), dependent()]),
+    ).not.toBeNull();
+    expect(parsePrompt([source([{ fill: [], options: [] }]), dependent()])).not.toBeNull();
+  });
+
   it("drops the link of a menu item whose multiple field is bad", () => {
     const result = parsed(
       view([], { menu: [{ label: "Pick", command: "p", prompt: [multi({ default: ["z"] })] }] }),
@@ -1571,6 +1623,12 @@ describe("parsePrompt multiple", () => {
     const edit = result.menu?.find((item) => item.label === "Edit captures");
     expect(edit?.prompt?.[0]?.choices?.[0]?.fillTicks).toEqual(["one", "two", "three"]);
     expect(edit?.prompt?.[1]).toMatchObject({ multiple: true, defaultFrom: "tab" });
+    const group = result.menu?.find((item) => item.label === "Edit captures by group");
+    expect(group?.prompt?.[0]?.choices?.map((c) => c.options)).toEqual([
+      ["one", "two"],
+      ["three"],
+      undefined,
+    ]);
     expect(warn).not.toHaveBeenCalled();
   });
 });

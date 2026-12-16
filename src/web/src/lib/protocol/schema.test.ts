@@ -383,6 +383,15 @@ describe("the view renderer", () => {
     expect(fill?.["minLength"]).toBe(0);
     expect(fill?.["maxLength"]).toBe(MAX_PROMPT_TEXT);
     expect(fill?.["not"]).toEqual({ type: "string", pattern: "[\\r\\n]" });
+    // options lists multiple-field choice values, so it follows the multi list limits.
+    const options = (choice["properties"] as Record<string, Json>)["options"];
+    expect(options?.["type"]).toBe("array");
+    expect(options?.["maxItems"]).toBe(MAX_PROMPT_MULTI_CHOICES);
+    expect(options?.["uniqueItems"]).toBe(true);
+    const entry = options?.["items"] as Record<string, Json>;
+    expect(entry["minLength"]).toBe(1);
+    expect(entry["maxLength"]).toBe(MAX_PROMPT_TEXT);
+    expect(entry["not"]).toEqual({ pattern: "[\\r\\n]" });
   });
 
   it("allows a default_from name as long as the client keeps, on one line, and not with default or choices", () => {

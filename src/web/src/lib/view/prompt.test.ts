@@ -7,6 +7,8 @@ import {
   followChoice,
   initialValue,
   initialValues,
+  listedChoices,
+  listedTicks,
   onPromptRequest,
   promptArgs,
   promptLink,
@@ -394,5 +396,73 @@ describe("multiple fields", () => {
     startTicks([field("t"), multi()], values);
     expect(values).toEqual(["x", ""]);
     expect(ticked).toEqual([true, false, true]);
+  });
+});
+
+describe("per-choice options of a multiple field", () => {
+  const choices = [
+    { value: "a", label: "A" },
+    { value: "b", label: "B" },
+    { value: "c", label: "C" },
+  ];
+  const multi: PromptField = {
+    name: "m",
+    label: "M",
+    required: true,
+    choices,
+    multiple: true,
+    defaultFrom: "tab",
+  };
+  const source: PromptField = {
+    name: "tab",
+    label: "Tab",
+    required: true,
+    choices: [
+      { value: "all", label: "All" },
+      { value: "ac", label: "AC", fillTicks: ["c"], options: ["c", "a"] },
+      { value: "none", label: "None", options: [] },
+    ],
+  };
+  const fields = [source, multi];
+
+  it("lists every choice when the pick has no options", () => {
+    expect(listedChoices(fields, ["all", ""])).toEqual([true, true, true]);
+  });
+
+  it("lists the subset in the field's choice order", () => {
+    expect(listedChoices(fields, ["ac", ""])).toEqual([true, false, true]);
+  });
+
+  it("lists nothing for empty options", () => {
+    expect(listedChoices(fields, ["none", ""])).toEqual([false, false, false]);
+  });
+
+  it("lists every choice for a blank or unknown pick", () => {
+    expect(listedChoices(fields, ["", ""])).toEqual([true, true, true]);
+    expect(listedChoices(fields, ["zzz", ""])).toEqual([true, true, true]);
+  });
+
+  it("lists every choice of a multiple field with a plain default", () => {
+    const plain: PromptField = { ...multi, defaultFrom: undefined, defaultTicks: ["a"] };
+    expect(listedChoices([plain], [""])).toEqual([true, true, true]);
+  });
+
+  it("lists nothing when no field is multiple", () => {
+    expect(listedChoices([field("a")], ["x"])).toEqual([]);
+  });
+
+  it("unticks every choice that is not listed", () => {
+    expect(listedTicks(fields, ["ac", ""], [true, true, true])).toEqual([true, false, true]);
+    expect(listedTicks(fields, ["none", ""], [true, true, true])).toEqual([false, false, false]);
+    expect(listedTicks(fields, ["all", ""], [true, false, true])).toEqual([true, false, true]);
+  });
+
+  it("starts ticks from a fill within the options", () => {
+    expect(startTicks(fields, ["ac", ""])).toEqual([false, false, true]);
+  });
+
+  it("sends only ticked choices that are listed", () => {
+    expect(promptValues(fields, ["ac", ""], [true, true, true])).toEqual(["ac", "a", "c"]);
+    expect(promptValues(fields, ["none", ""], [true, true, true])).toEqual(["none"]);
   });
 });
