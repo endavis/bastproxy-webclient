@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797440234555,
+  "lastUpdate": 1797453468883,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5782,6 +5782,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3730931724731646e-7",
             "extra": "mean: 1.3060634389151269 usec\nrounds: 83753"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a0dc5966492cf95459d3e0117dc91e2143540452",
+          "message": "feat: open a window on its first data only when its topic asks (merges PR #223, addresses #219)\n\nfeat: open a window on its first data only when its topic asks (addresses #219)\n\nRead the provider hint open_on_first_view. A topic with the hint and no\nstored window state is watched until it has non-empty data, then its\nwindow opens once and the state is saved, so a window the user closes\nstays closed. open_on_change wins when both are set, a stored state\n(including a layout that closes the window) or autoOpen false keeps it\nclosed, and a topic without the hint behaves as before.\n\nRe-vendor socket-v1.schema.json from core 80de96de (bastproxy#1101).\nAdd unit, mocked e2e and integration tests.\n\nAddresses #219\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T20:36:48Z",
+          "tree_id": "bb55752f2f6c65bb838894553e3563f67ec399f2",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/a0dc5966492cf95459d3e0117dc91e2143540452"
+        },
+        "date": 1797453468185,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12399514.601045478,
+            "unit": "iter/sec",
+            "range": "stddev: 9.202863350000847e-9",
+            "extra": "mean: 80.64831827494956 nsec\nrounds: 130277"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12710381.630579058,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4920551659373828e-8",
+            "extra": "mean: 78.67584381527669 nsec\nrounds: 133726"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9571966.363641387,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0607674283727994e-8",
+            "extra": "mean: 104.47174196082088 nsec\nrounds: 99543"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3503438.5499494993,
+            "unit": "iter/sec",
+            "range": "stddev: 3.968867770720377e-8",
+            "extra": "mean: 285.4338632582594 nsec\nrounds: 196079"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 778012.6229771753,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3777444968127968e-7",
+            "extra": "mean: 1.2853261894046895 usec\nrounds: 83278"
           }
         ]
       }
