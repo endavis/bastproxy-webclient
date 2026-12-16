@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797330344168,
+  "lastUpdate": 1797434700860,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5605,6 +5605,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.398510299845742e-7",
             "extra": "mean: 1.331767780662547 usec\nrounds: 81209"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0bc3a08b55bb037ef55389f72b30bacba0618ed2",
+          "message": "feat: notice a dead connection and hold commands until the link answers (merges PR #215, addresses #200)\n\n* feat: notice a dead connection with a heartbeat so commands are not lost\n\nPing the proxy while the connection is idle, and treat a missing pong\nas a dead socket: close it, start the normal reconnect, and refuse new\ncommands with \"Not sent: the connection is not open.\" while keeping the\ntext in the input line.\n\nAny inbound frame counts as liveness, so a busy connection sends no\npings. A ping goes out after 15 s of silence and the pong is due within\n5 s, so a dead socket is noticed about 20 s after the last frame, far\ninside core's limit of 5 pings at once and then 1 per second. An older\nproxy that answers unknown_type for the ping still proves the link is\nalive and shows no message.\n\nRe-vendor socket-v1.schema.json from core b672a776 (ping and pong).\n\nAddresses #200\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* feat: probe the link before sending a command after a quiet spell\n\nWhen a command is sent and nothing has been heard for 3 s, ping first\nand hold the command until any frame arrives. A pong or other traffic\nreleases the held commands in order. If the pong is overdue, every held\ncommand is refused with \"Not sent: the connection is not open.\" and the\nsocket is dropped and reconnected as the heartbeat already does. A\ncommand sent soon after something was heard goes at once.\n\nsendInput now returns a Promise when it holds, so InputLine keeps its\ntext until the line is really sent, clears it only when it still holds\nthat text, shows the not-sent message on a refusal and ignores the same\ntext pressed again while it waits. Calls and requests are held the same\nway. Pings stay at least 3 s apart, inside core's burst of 5 and then\n1 per second.\n\nAddresses #200\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T15:24:17Z",
+          "tree_id": "3a86b54d5b0f6ffcc02f0aa78d08a2fcdadf2d48",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/0bc3a08b55bb037ef55389f72b30bacba0618ed2"
+        },
+        "date": 1797434700101,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10133526.13599844,
+            "unit": "iter/sec",
+            "range": "stddev: 2.1505308537816008e-8",
+            "extra": "mean: 98.68233293913259 nsec\nrounds: 102313"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10966924.971766798,
+            "unit": "iter/sec",
+            "range": "stddev: 8.604733038905882e-9",
+            "extra": "mean: 91.18326263509557 nsec\nrounds: 111695"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7798707.4917217735,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0562568937437213e-8",
+            "extra": "mean: 128.22637610930875 nsec\nrounds: 86007"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2949249.9401476528,
+            "unit": "iter/sec",
+            "range": "stddev: 5.5910481830716876e-8",
+            "extra": "mean: 339.06926177641475 nsec\nrounds: 193163"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 606118.403528883,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3937620854489717e-7",
+            "extra": "mean: 1.6498426613973411 usec\nrounds: 63200"
           }
         ]
       }
