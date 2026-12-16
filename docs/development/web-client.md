@@ -665,6 +665,15 @@ topic the title "Local Map" unless the proxy sets one. The map has no click hand
     is itself capped to the viewport. Enter on a checkbox submits; Enter on All or None only ticks.
     It works from menu items, submenu children and links, docked or popped out. A client that does
     not know `multiple` skips the whole link or item.
+    A source choice may carry `options` (core #1098, #216): the choice values of the multiple field
+    to list while that choice is picked. Absent lists the whole list; empty lists none and the box
+    area shows "Nothing to choose for this pick." (a required field cannot then be submitted, so use
+    `required: false`). `parsePrompt` refuses `options` where a list `fill` is not allowed (no multiple
+    target, or a text target), with an entry that is not a choice value of the multiple field, or
+    with a list `fill` entry missing from `options`. `listedChoices` gives one flag per choice and the
+    dialog renders only the listed boxes, in `choices` order; All ticks only listed boxes. Changing
+    the pick unticks the choices it hides (`listedTicks`) so a hidden tick never carries over, and
+    `promptValues` sends only ticked, listed choices.
   - **Countdowns.** A span with `countdown` (epoch seconds, finite, 0 to 253402300799) and an optional
     `format` (`auto`, `mm:ss`, `h:mm:ss`) shows the time left in place of its text, and its text once
     the end has come; a link span stays a button. An invalid `countdown`, or a `format` without one,
@@ -1227,7 +1236,7 @@ and that no `pageerror` or console error (including a CSP violation) occurs.
 prompt, not logged in (close code 4001), view only, scrolled up with the "Jump to newest" button, the
 Help menu open (without output, since axe cannot judge text a popup covers), the About dialog open,
 a data window open, a data window with Font and Type open (the window dragged left so the nested lists open beside it, since axe cannot judge text a menu covers), the Windows list with a window's Options open, Appearance with the Color list and its separator open, a window with a custom colour and a transparency, the Appearance dialog open on Global and on a window with **Use global** unticked, a hinted data window open and an output link with its result shown.
-`e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×, plus a link with a `prompt` (the dialog, one call with the typed value, Escape sending nothing). `e2e/windows.spec.ts` also covers a dropdown that starts on the shown tab (a menu item, a submenu child and a span link) and sends the chosen value, and a menu item and a submenu child with a `prompt` (dialog by role and name, first field focused, default filled, OK disabled until the required field is filled, Enter sending one call with the fixed and typed args, Cancel and Escape sending nothing with the focus back), `e2e/popout.spec.ts` the same, and a dropdown preselected from the tab shown in the popped-out tab; `e2e/output-links.spec.ts` also covers an output link's dropdown starting on its default; `e2e/windows.spec.ts` also covers a text field with `default_from` starting on the fill of the shown tab and following the dropdown until typed in, `e2e/popout.spec.ts` the same in the popped-out tab, `e2e/output-links.spec.ts` an output link's text field filled from its dropdown; `e2e/a11y.spec.ts` runs axe with the dialog open, with a dropdown too and with a filled text field.
+`e2e/output-links.spec.ts` covers a click (call sent, result shown, focus back on the input), Enter, a drag that selects no text, a view-only refusal, a replayed link, and the result clearing on the next command, the next output and the ×, plus a link with a `prompt` (the dialog, one call with the typed value, Escape sending nothing). `e2e/windows.spec.ts` also covers a dropdown that starts on the shown tab (a menu item, a submenu child and a span link) and sends the chosen value, and a menu item and a submenu child with a `prompt` (dialog by role and name, first field focused, default filled, OK disabled until the required field is filled, Enter sending one call with the fixed and typed args, Cancel and Escape sending nothing with the focus back), `e2e/popout.spec.ts` the same, and a dropdown preselected from the tab shown in the popped-out tab; `e2e/output-links.spec.ts` also covers an output link's dropdown starting on its default; `e2e/windows.spec.ts` also covers a text field with `default_from` starting on the fill of the shown tab and following the dropdown until typed in, `e2e/popout.spec.ts` the same in the popped-out tab, `e2e/output-links.spec.ts` an output link's text field filled from its dropdown, `e2e/output-links.spec.ts` also an output link's checkbox list listing only the picked choice's `options` subset, dropping the hidden ticks and sending only the listed ones; `e2e/a11y.spec.ts` runs axe with the dialog open, with a dropdown too and with a filled text field.
 No rule is disabled. axe reports text with a 1:1 contrast ratio, such as black on black, as
 "incomplete" and not as a violation, so the test fails on an incomplete `color-contrast` result too.
 `e2e/layout.spec.ts` checks, at 1280x800 and 375x667, that the page neither scrolls nor overflows
@@ -1329,7 +1338,9 @@ empty|short|long`, keeps its header band the same height and clips long text;
   and "Edit captures" items (core #1086, #202): the checkbox list starts on its default ticks, takes
   All and None and sends the ticked values in choice order; nothing ticked sends only the fixed args;
   the ticks follow the source dropdown's list fill until a box is changed; Cancel and Escape run
-  nothing; a popped-out window asks in its own tab;
+  nothing; a popped-out window asks in its own tab. Its "Edit captures by tab" item (core #1098, #216)
+  has source choices with `options`: the list shows only the picked choice's subset, an empty subset
+  shows the note, hidden ticks are dropped on a change of pick and only listed ticks are sent;
 - `follow-end.spec.ts`: the fixture's "Integration follow" window (`bpwce2e/followview`, a
   `follow_end` view of two 40-line tabs, grown with `#bp.bpwce2e.followview.add`) opens at the
   bottom, stays there when lines are added, keeps its position when the reader scrolled up, and opens

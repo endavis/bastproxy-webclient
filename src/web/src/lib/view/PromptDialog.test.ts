@@ -498,4 +498,74 @@ describe("PromptDialog multiple field", () => {
     expect(ok().disabled).toBe(true);
     expect(target.querySelector(".note")?.textContent).toContain("empty field");
   });
+
+  describe("per-choice options", () => {
+    const optSource = (): PromptField =>
+      field("tab", {
+        choices: [
+          { value: "all", label: "All tabs", fillTicks: ["a", "b", "c"] },
+          { value: "ac", label: "Tabs AC", fillTicks: ["c"], options: ["a", "c"] },
+          { value: "b", label: "Tab B", options: ["b"] },
+          { value: "none", label: "No tab", fillTicks: [], options: [] },
+        ],
+      });
+    const labels = (): string[] =>
+      boxes().map((box) => box.closest("label")?.textContent.trim() ?? "");
+
+    it("lists only the picked choice's subset and ticks its fill", async () => {
+      render([optSource(), from()]);
+      expect(labels()).toEqual(["Alpha", "Beta", "Gamma"]);
+      await pick("ac");
+      expect(labels()).toEqual(["Alpha", "Gamma"]);
+      expect(state()).toEqual([false, true]);
+      await pick("b");
+      expect(labels()).toEqual(["Beta"]);
+      await pick("all");
+      expect(labels()).toEqual(["Alpha", "Beta", "Gamma"]);
+    });
+
+    it("does not carry a hidden tick over after a tick edit", async () => {
+      render([optSource(), from()]);
+      await click(boxes()[1] as HTMLElement);
+      expect(state()).toEqual([true, false, true]);
+      await pick("b");
+      expect(labels()).toEqual(["Beta"]);
+      expect(state()).toEqual([false]);
+      await pick("all");
+      expect(state()).toEqual([false, false, false]);
+    });
+
+    it("ticks only the listed boxes with All", async () => {
+      render([optSource(), from()]);
+      await pick("ac");
+      await click(button("All"));
+      expect(state()).toEqual([true, true]);
+      await pick("all");
+      expect(state()).toEqual([true, false, true]);
+    });
+
+    it("sends only the listed ticks", async () => {
+      const onsubmit = vi.fn();
+      render([optSource(), from()], onsubmit);
+      await click(boxes()[0] as HTMLElement);
+      await pick("ac");
+      await click(boxes()[0] as HTMLElement);
+      await submit();
+      expect(onsubmit).toHaveBeenCalledWith(["ac", "a", "c"]);
+    });
+
+    it("shows a note and no boxes for empty options", async () => {
+      render([optSource(), from({ required: false })]);
+      await pick("none");
+      expect(boxes()).toHaveLength(0);
+      expect(target.querySelector(".note")?.textContent).toContain("Nothing to choose");
+      expect(ok().disabled).toBe(false);
+    });
+
+    it("blocks a required field with empty options", async () => {
+      render([optSource(), from()]);
+      await pick("none");
+      expect(ok().disabled).toBe(true);
+    });
+  });
 });

@@ -377,3 +377,56 @@ test("cancelling an output link's checkbox list sends nothing", async ({ page })
   await expect(dialog).toBeHidden();
   expect(calls).toHaveLength(0);
 });
+
+const subsetting: OutputLinkTarget = {
+  command: "demo.go",
+  args: ["north"],
+  prompt: [
+    {
+      name: "way",
+      label: "Way",
+      choices: [
+        { value: "all", label: "Everything", fill: ["a", "b", "c"] },
+        { value: "ac", label: "Alpha and Gamma", fill: ["a"], options: ["a", "c"] },
+        { value: "b", label: "Beta only", fill: [], options: ["b"] },
+      ],
+    },
+    {
+      name: "chans",
+      label: "Channels",
+      required: false,
+      choices: [
+        { value: "a", label: "Alpha" },
+        { value: "b", label: "Beta" },
+        { value: "c", label: "Gamma" },
+      ],
+      default_from: "way",
+      multiple: true,
+    },
+  ],
+};
+
+test("an output link's checkbox list shows only the picked choice's subset and sends only its ticks", async ({
+  page,
+}) => {
+  const calls = await open(page, { link: subsetting });
+  await page.getByRole("button", { name: "go north" }).click();
+  const dialog = page.getByRole("dialog", { name: "go north" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+  await dialog.getByLabel("Way").selectOption("ac");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+  await expect(dialog.getByRole("checkbox", { name: "Beta" })).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox", { name: "Alpha" })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Gamma" }).check();
+  await dialog.getByLabel("Way").selectOption("b");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await expect(dialog.getByRole("checkbox", { name: "Beta" })).not.toBeChecked();
+  await dialog.getByLabel("Way").selectOption("ac");
+  // The tick on Gamma was hidden while Beta only was picked, so it is gone now.
+  await expect(dialog.getByRole("checkbox", { name: "Gamma" })).not.toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Alpha" }).check();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("status", { name: "Link result" })).toContainText("went north");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ command: "demo.go", args: ["north", "ac", "a"] });
+});

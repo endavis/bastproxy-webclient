@@ -199,8 +199,38 @@ export function startTicks(fields: readonly PromptField[], values: readonly stri
 }
 
 /**
+ * Which choices of the multiple field are listed, one flag per choice: all of them, unless the
+ * choice picked in the field it names in `default_from` carries `options`, which lists only the
+ * choices whose value is in it (the list keeps the field's `choices` order). Empty when no field
+ * is multiple.
+ */
+export function listedChoices(
+  fields: readonly PromptField[],
+  values: readonly string[],
+): boolean[] {
+  const field = fields.find((entry) => entry.multiple === true);
+  if (field === undefined) return [];
+  const choices = field.choices ?? [];
+  const at = fields.findIndex((entry) => entry.name === field.defaultFrom);
+  const options = fields[at]?.choices?.find(
+    (choice) => choice.value === (values[at] ?? ""),
+  )?.options;
+  return choices.map((choice) => options === undefined || options.includes(choice.value));
+}
+
+/** The ticks with every choice that is not listed unticked, so hidden ticks never carry over. */
+export function listedTicks(
+  fields: readonly PromptField[],
+  values: readonly string[],
+  ticked: readonly boolean[],
+): boolean[] {
+  const listed = listedChoices(fields, values);
+  return ticked.map((tick, at) => tick && listed[at] === true);
+}
+
+/**
  * What the dialog sends, one element per value: each non-multiple field's trimmed value in field
- * order, then the ticked choice values of the multiple field in choice order.
+ * order, then the ticked, listed choice values of the multiple field in choice order.
  */
 export function promptValues(
   fields: readonly PromptField[],
@@ -209,10 +239,11 @@ export function promptValues(
 ): string[] {
   const out: string[] = [];
   const multi: string[] = [];
+  const listed = listedChoices(fields, values);
   fields.forEach((field, index) => {
     if (field.multiple === true) {
       (field.choices ?? []).forEach((choice, at) => {
-        if (ticked[at] === true) multi.push(choice.value);
+        if (ticked[at] === true && listed[at] === true) multi.push(choice.value);
       });
     } else {
       out.push(values[index] ?? "");
