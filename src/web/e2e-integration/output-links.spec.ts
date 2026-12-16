@@ -64,6 +64,9 @@ test("a click on a link keeps the caret in the input so typing continues", async
   const problems = trackProblems(page);
   await login(page, PASSWORD);
   await runCommand(page, "#bp.test.cookbook.links");
+  // The log is pinned to its end: lines that arrive after the link shift it, and the box taken
+  // below would be stale when the mouse presses.
+  await expect(page.getByRole("log")).toContainText("End Command: #bp.test.cookbook.links");
   const input = page.getByLabel("Command");
   await input.focus();
   await page.keyboard.type("ab");
