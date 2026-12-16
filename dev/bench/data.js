@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797434700860,
+  "lastUpdate": 1797438562601,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -5664,6 +5664,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3937620854489717e-7",
             "extra": "mean: 1.6498426613973411 usec\nrounds: 63200"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e74292ca6af7a20339f9804b1959b49f3f50b4db",
+          "message": "fix: wait for the whole link output in the caret spec and capture socket frames on failure (merges PR #217, addresses #180)\n\n* fix: wait for the whole link output before the caret test presses a link\n\nThe test measured the link box as soon as the link rendered, then pressed\nthe mouse there. Lines that arrive after the link shift the pinned log, so\nthe press landed off the link and no Link result appeared. Wait for the\ncommand's last line first. Only the test was at fault; no assertion changed.\n\nview-menu.spec.ts:7 is not explained by this and stays open on the issue.\n\nAddresses #180\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n* test: attach the socket frames of a failed integration spec to its report\n\nThe Link result flake in #180 left no record of whether the Greet call went\nout or what came back. Specs now import test from e2e-integration/frames.ts,\nwhose automatic fixture records every page's WebSocket frames with\ntimestamps and direction through the passive page websocket events (no\nrouteWebSocket, so no frame is delayed) and writes them to the test's output\ndirectory only when the test fails. The CI job already uploads that\ndirectory. The passwords and the values of secret-looking keys are redacted.\n\nAddresses #180\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T16:28:48Z",
+          "tree_id": "37778008092ba37768816d3d44b155b5f2f23779",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/e74292ca6af7a20339f9804b1959b49f3f50b4db"
+        },
+        "date": 1797438561939,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 10273758.13580047,
+            "unit": "iter/sec",
+            "range": "stddev: 9.612810125188173e-9",
+            "extra": "mean: 97.33536518787105 nsec\nrounds: 101482"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10564342.57820633,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4701269385631473e-8",
+            "extra": "mean: 94.65804356467443 nsec\nrounds: 103157"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7902746.841123361,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1822653430493204e-8",
+            "extra": "mean: 126.53828094256045 nsec\nrounds: 83348"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3004928.608237434,
+            "unit": "iter/sec",
+            "range": "stddev: 4.269996880947472e-8",
+            "extra": "mean: 332.7866083935213 nsec\nrounds: 193499"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 610212.2079177124,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2572775927706358e-7",
+            "extra": "mean: 1.6387741625366676 usec\nrounds: 63764"
           }
         ]
       }
