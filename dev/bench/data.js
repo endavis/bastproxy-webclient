@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797456873936,
+  "lastUpdate": 1797527075880,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6018,6 +6018,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.3096978672014586e-7",
             "extra": "mean: 1.2727340658188588 usec\nrounds: 84689"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "61f51a65eeb81b24fa7b08112ec815fa3b150437",
+          "message": "chore: synchronize with pyproject-template e543f1d (merges PR #229, addresses #228)\n\nSyncs the following template improvements:\n- endavis/pyproject-template#1401, #1399 (accept triaged equivalent mutants\n  in the weekly mutation issue; .config/mutation-accepted.toml, per-shard\n  survivor diffs)\n- endavis/pyproject-template#1397 (projects declare extra doit naming\n  targets in pyproject.toml; the local `web` target moves there from\n  tools/doit/naming.py)\n- endavis/pyproject-template#1396 (doit task rename in consumer notes)\n- endavis/pyproject-template#1395 (full-matrix label tests every Python\n  version on every OS)\n- endavis/pyproject-template#1394 (hook blocks name-based and broadcast\n  process kills)\n- endavis/pyproject-template#1393 (isolate the click context per test)\n- endavis/pyproject-template#1392, #1390, #1389, #1388 (create-issue and\n  create-pr skills, --print-template)\n- dev dependency floors raised to the versions already locked\n\npip-licenses 5 -> 6 is held back for Dependabot (major bump). The new\nmutation workflow tests use this project's package name in place of the\ntemplate placeholder.\n\nAddresses #228\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-17T17:03:55Z",
+          "tree_id": "fd99e5de9c77038f946e2faae754972b681a97d6",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/61f51a65eeb81b24fa7b08112ec815fa3b150437"
+        },
+        "date": 1797527075503,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 15011433.782481812,
+            "unit": "iter/sec",
+            "range": "stddev: 7.57590171057531e-9",
+            "extra": "mean: 66.61588856135712 nsec\nrounds: 154345"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 14959828.38698534,
+            "unit": "iter/sec",
+            "range": "stddev: 7.053486505159561e-9",
+            "extra": "mean: 66.84568660359595 nsec\nrounds: 148368"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 11730080.939857192,
+            "unit": "iter/sec",
+            "range": "stddev: 7.582433093051263e-9",
+            "extra": "mean: 85.25090364910768 nsec\nrounds: 118442"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 4214386.573462052,
+            "unit": "iter/sec",
+            "range": "stddev: 2.253298653632394e-8",
+            "extra": "mean: 237.28245678670993 nsec\nrounds: 43968"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 828493.0745861,
+            "unit": "iter/sec",
+            "range": "stddev: 1.06258406999845e-7",
+            "extra": "mean: 1.2070106928770428 usec\nrounds: 85412"
           }
         ]
       }
