@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797527075880,
+  "lastUpdate": 1797944909946,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6077,6 +6077,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.06258406999845e-7",
             "extra": "mean: 1.2070106928770428 usec\nrounds: 85412"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "33e05ff65625d47e1030ecf64d86f04faf280b38",
+          "message": "chore: synchronize with pyproject-template 051310f (merges PR #244, addresses #243)\n\nTakes the 57 template commits since e543f1d. The main changes:\n- the dangerous-command hook is split into an entry file and command_hook/,\n  blocks more destructive, hook-skipping and release commands, and protects\n  local environment files\n- .github/repo-settings.toml with doit repo_settings_check and\n  repo_settings_sync; GitHub settings are not changed by this commit\n- release.yml publishes only from a release tag, and package_publish checks\n  the tree and tag before it builds; it still builds the web app first\n- the breaking-change check needs a BREAKING CHANGE footer in a commit message\n- doit pr_merge --keep-branch, safer gh retries and checked tool downloads\n- manage.py check compares three versions by default\n\nProject-specific changes: ci-complete fails when the integration job is\nskipped, and the settings file has no Pages table.\n\nAddresses #243\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sbBxFsEQW16MiZv7Je\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T13:07:44Z",
+          "tree_id": "c2b7548a475bd9b7dc90f508a84e93c346c76f05",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/33e05ff65625d47e1030ecf64d86f04faf280b38"
+        },
+        "date": 1797944909502,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9912993.812821506,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3604370147869082e-8",
+            "extra": "mean: 100.87769839083285 nsec\nrounds: 101164"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10165239.07538005,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0308450097078578e-8",
+            "extra": "mean: 98.37446936412687 nsec\nrounds: 103800"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7893966.795773542,
+            "unit": "iter/sec",
+            "range": "stddev: 1.125600172312624e-8",
+            "extra": "mean: 126.67902283746668 nsec\nrounds: 81051"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2944109.0610593255,
+            "unit": "iter/sec",
+            "range": "stddev: 3.924513195266103e-8",
+            "extra": "mean: 339.66133022266104 nsec\nrounds: 192013"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 605372.7446545449,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2803519614793665e-7",
+            "extra": "mean: 1.6518748305569133 usec\nrounds: 63001"
           }
         ]
       }
