@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import click
 
+from bastproxy_webclient import __version__
 from bastproxy_webclient.core import greet as _greet
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(package_name="bastproxy_webclient")
+@click.version_option(version=__version__)
 def main() -> None:
     """bastproxy_webclient command-line interface."""
 
