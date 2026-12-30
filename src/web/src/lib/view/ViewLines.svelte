@@ -7,7 +7,7 @@
 </script>
 
 {#each lines as line, index (index)}
-  <div class="line" class:center={line.align === "center"} class:right={line.align === "right"}>
+  <div class={["line", { center: line.align === "center", right: line.align === "right" }]}>
     <ViewSpans spans={line.spans} {onlink} />
   </div>
 {/each}

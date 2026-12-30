@@ -720,10 +720,7 @@
 
 <section
   bind:this={element}
-  class="window"
-  class:shaded
-  class:filled
-  class:peek
+  class={["window", { shaded, filled, peek }]}
   data-owns-focus
   data-window={name}
   aria-label={badge.length > 0 ? `${title}, ${badgeText(badge)}` : title}
@@ -734,8 +731,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
     <div
       bind:this={bar}
-      class="title"
-      class:locked
+      class={["title", { locked }]}
       role="group"
       tabindex="0"
       aria-label="{title} window: arrows move, Shift and arrows resize, Escape returns to the input"
@@ -755,10 +751,9 @@
       {#if badge.length > 0}
         <span class="badge">
           {#each badge as span, i (i)}
-            {@const chip = badgeChip(span.fg, span.bg)}
+            {const chip = $derived(badgeChip(span.fg, span.bg))}
             <span
-              class:chip={chip !== null}
-              class:bold={span.bold}
+              class={{ chip: chip !== null, bold: span.bold }}
               style:background={chip?.background}
               style:color={chip?.color}
             >

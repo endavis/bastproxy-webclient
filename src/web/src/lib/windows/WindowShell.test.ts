@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import InputLine from "../terminal/InputLine.svelte";
 import { measureHeight, measureTabsWidth, measureTitleWidth, measureWidth } from "./autosize";
 import BadgeShell from "./testing/BadgeShell.svelte";
+import { stubPointerCapture } from "./testing/pointerCapture";
 import RenamableShell from "./testing/RenamableShell.svelte";
 import ShrinkingShell from "./testing/ShrinkingShell.svelte";
 import TabbedShell from "./testing/TabbedShell.svelte";
@@ -104,7 +105,10 @@ function entry(label: string): HTMLButtonElement {
   return found;
 }
 
+let pointerCapture: ReturnType<typeof stubPointerCapture>;
+
 beforeEach(() => {
+  pointerCapture = stubPointerCapture();
   for (const fn of [onmove, onshade, ontab, onclose]) fn.mockReset();
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
@@ -116,6 +120,48 @@ afterEach(() => {
   if (app) void unmount(app);
   app = undefined;
   target.remove();
+  pointerCapture.restore();
+});
+
+describe("WindowShell pointer capture", () => {
+  function pointerdown(element: Element, pointerId: number, button = 0): void {
+    const event = new MouseEvent("pointerdown", { button, bubbles: true, cancelable: true });
+    element.dispatchEvent(Object.assign(event, { pointerId }));
+    flushSync();
+  }
+
+  function corner(): HTMLElement {
+    const found = target.querySelector<HTMLElement>(".corner");
+    if (!found) throw new Error("no corner");
+    return found;
+  }
+
+  it("captures the pointer that starts a move, on the title bar", () => {
+    render();
+    pointerdown(title(), 7);
+    expect(pointerCapture.capture.mock.calls).toEqual([[7]]);
+    expect(pointerCapture.capture.mock.contexts[0]).toBe(title());
+  });
+
+  it("captures the pointer that starts a resize, on the corner", () => {
+    render();
+    pointerdown(corner(), 8);
+    expect(pointerCapture.capture.mock.calls).toEqual([[8]]);
+    expect(pointerCapture.capture.mock.contexts[0]).toBe(corner());
+  });
+
+  it("captures nothing when no drag starts", () => {
+    render({ locked: true });
+    pointerdown(title(), 7);
+    expect(pointerCapture.capture).not.toHaveBeenCalled();
+  });
+
+  it("captures nothing for another button", () => {
+    render();
+    pointerdown(title(), 7, 2);
+    pointerdown(corner(), 8, 2);
+    expect(pointerCapture.capture).not.toHaveBeenCalled();
+  });
 });
 
 describe("WindowShell shading", () => {

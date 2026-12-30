@@ -108,7 +108,7 @@
   }
 </script>
 
-<li class="setting" class:modified>
+<li class={["setting", { modified }]}>
   <div class="line">
     {#if setting.secret}
       <span class="name">{setting.name}</span>
@@ -176,7 +176,7 @@
           }}
         />
       {/if}
-      <span class="check" class:shown={flashing} aria-hidden="true">✓</span>
+      <span class={["check", { shown: flashing }]} aria-hidden="true">✓</span>
     </span>
   {/if}
   <span class="actions">

@@ -28,8 +28,10 @@
   {:else}
     <details class="details" open={node.open} data-owns-focus>
       <summary
-        class:center={node.summary.align === "center"}
-        class:right={node.summary.align === "right"}
+        class={{
+          center: node.summary.align === "center",
+          right: node.summary.align === "right",
+        }}
       >
         <ViewSpans spans={node.summary.spans} {onlink} plain />
       </summary>

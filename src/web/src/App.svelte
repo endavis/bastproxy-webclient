@@ -1094,7 +1094,7 @@
   {#if openTopics.length > 0 || pluginIds.length > 0}
     <div class="windows">
       {#each pluginIds as id (id)}
-        {@const win = pluginWindows[id]}
+        {const win = $derived(pluginWindows[id])}
         {#if win}
           <PluginWindow
             plugin={id}
@@ -1130,7 +1130,7 @@
         {/if}
       {/each}
       {#each openTopics as topic (topic)}
-        {@const win = windows[topic]}
+        {const win = $derived(windows[topic])}
         {#if win}
           <DataWindow
             {topic}
@@ -1213,7 +1213,7 @@
     </div>
   {/if}
   {#if notice}
-    <p class="notice" class:error={notice.error} role={notice.error ? "alert" : "status"}>
+    <p class={["notice", { error: notice.error }]} role={notice.error ? "alert" : "status"}>
       {notice.text}
     </p>
   {/if}

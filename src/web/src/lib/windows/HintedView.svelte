@@ -59,7 +59,7 @@
 </script>
 
 {#snippet cell(name: string, item: unknown)}
-  {@const end = endTime(name, item)}
+  {const end = $derived(endTime(name, item))}
   {#if end === null}
     <DataView value={item} />
   {:else}
