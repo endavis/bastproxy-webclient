@@ -221,9 +221,10 @@
       <fieldset>
         <legend>Colours</legend>
         {#each parts as part (part.id)}
-          {@const own = value.colors?.[part.id] !== undefined}
-          {@const inherited =
-            isWindow && defaults.colors?.[part.id] !== undefined ? "global" : "default"}
+          {const own = $derived(value.colors?.[part.id] !== undefined)}
+          {const inherited = $derived(
+            isWindow && defaults.colors?.[part.id] !== undefined ? "global" : "default",
+          )}
           <div class="row">
             <span class="name">{part.label}</span>
             {#if isWindow}

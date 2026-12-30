@@ -17,6 +17,7 @@ import {
   submitPrompt,
 } from "../view/testing/promptHost";
 import DataWindow from "./DataWindow.svelte";
+import { stubPointerCapture } from "./testing/pointerCapture";
 
 // The reply a link or menu item got, as the main output would show it.
 let published: string[] = [];
@@ -94,7 +95,10 @@ function pointer(element: Element, type: string, x: number, y: number): void {
   flushSync();
 }
 
+let pointerCapture: ReturnType<typeof stubPointerCapture>;
+
 beforeEach(() => {
+  pointerCapture = stubPointerCapture();
   store = writable<TopicState>({ status: "pending" });
   subscribe.mockReset().mockImplementation(() => store);
   unsubscribe.mockReset();
@@ -111,6 +115,7 @@ afterEach(() => {
   if (app) void unmount(app);
   app = undefined;
   target.remove();
+  pointerCapture.restore();
 });
 
 describe("DataWindow", () => {

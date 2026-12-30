@@ -73,8 +73,8 @@
     {#if command.arguments.length > 0}
       <div class="arguments">
         {#each command.arguments as argument, index (index)}
-          {@const fieldId = `arg-${id}-${String(index)}`}
-          {@const helpId = `arg-help-${id}-${String(index)}`}
+          {const fieldId = $derived(`arg-${id}-${String(index)}`)}
+          {const helpId = $derived(`arg-help-${id}-${String(index)}`)}
           <span class="label">
             <label for={fieldId}>{argument.name}</label>
             {#if argument.required && !isSwitch(argument)}

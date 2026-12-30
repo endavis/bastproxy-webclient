@@ -25,8 +25,7 @@
       {#each table.columns as column (column.id)}
         <th
           scope="col"
-          class:center={column.align === "center"}
-          class:right={column.align === "right"}
+          class={{ center: column.align === "center", right: column.align === "right" }}
         >
           <ViewSpans spans={column.header} {onlink} />
         </th>
@@ -36,8 +35,10 @@
       <tr>
         {#each cells(table.header) as cell, at (at)}
           <td
-            class:center={table.columns[at]?.align === "center"}
-            class:right={table.columns[at]?.align === "right"}
+            class={{
+              center: table.columns[at]?.align === "center",
+              right: table.columns[at]?.align === "right",
+            }}
           >
             <ViewSpans spans={cell} {onlink} />
           </td>
@@ -50,8 +51,10 @@
       <tr>
         {#each cells(row) as cell, at (at)}
           <td
-            class:center={table.columns[at]?.align === "center"}
-            class:right={table.columns[at]?.align === "right"}
+            class={{
+              center: table.columns[at]?.align === "center",
+              right: table.columns[at]?.align === "right",
+            }}
           >
             <ViewSpans spans={cell} {onlink} />
           </td>
@@ -64,8 +67,10 @@
       <tr>
         {#each cells(table.footer) as cell, at (at)}
           <td
-            class:center={table.columns[at]?.align === "center"}
-            class:right={table.columns[at]?.align === "right"}
+            class={{
+              center: table.columns[at]?.align === "center",
+              right: table.columns[at]?.align === "right",
+            }}
           >
             <ViewSpans spans={cell} {onlink} />
           </td>

@@ -200,9 +200,9 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="output" role="log" aria-label="MUD output" tabindex="0" bind:this={box} {onscroll}>
     {#each shown as line (line)}
-      <div class="line" class:prompt={line.prompt}>
+      <div class={["line", { prompt: line.prompt }]}>
         {#each line.spans as span, index (index)}
-          {@const link = parseLink(span.link)}
+          {const link = $derived(parseLink(span.link))}
           {#if link !== undefined}
             <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
             <button

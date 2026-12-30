@@ -2221,6 +2221,20 @@ describe("App layouts", () => {
       expect(target.querySelector(".notice")?.textContent).toContain("Cleared");
     });
 
+    it("styles a notice as an error only when it is one", async () => {
+      await ready();
+      await choose("Layouts", "Set as default", "Town");
+      await fail("web.layouts.default", "unknown_layout");
+      expect(target.querySelector(".notice")?.classList.contains("error")).toBe(true);
+      await ok("web.layouts.list", list(["Combat", "Town"]));
+      await openMenu();
+      await ok("web.layouts.list", list(["Combat", "Town"]));
+      await choose("Layouts", "Set as default", "Town");
+      await ok("web.layouts.default", { default: "Town" });
+      await ok("web.layouts.list", list(["Combat", "Town"], "Town"));
+      expect(target.querySelector(".notice")?.classList.contains("error")).toBe(false);
+    });
+
     it("shows an error when the default cannot be set", async () => {
       await ready();
       await choose("Layouts", "Set as default", "Town");

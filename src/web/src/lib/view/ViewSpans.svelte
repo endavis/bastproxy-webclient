@@ -26,8 +26,8 @@
 
 {#each spans as span, index (index)}
   {#if !plain && span.link !== undefined}
-    {@const link = span.link}
-    {@const title = withTooltip(span.tooltip, linkTitle(link))}
+    {const link = $derived(span.link)}
+    {const title = $derived(withTooltip(span.tooltip, linkTitle(link)))}
     <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
     <button
       type="button"

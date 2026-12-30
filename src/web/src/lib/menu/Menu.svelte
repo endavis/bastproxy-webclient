@@ -234,10 +234,12 @@
     id={listId}
     role="menu"
     aria-labelledby={labelledBy}
-    class:flip-x={flips[listId]?.x}
-    class:flip-y={flips[listId]?.y}
-    class:top-flip-x={depth === 0 && topPlace.flipX}
-    class:top-flip-y={depth === 0 && topPlace.flipY}
+    class={{
+      "flip-x": flips[listId]?.x,
+      "flip-y": flips[listId]?.y,
+      "top-flip-x": depth === 0 && topPlace.flipX,
+      "top-flip-y": depth === 0 && topPlace.flipY,
+    }}
     style:left={depth === 0 && topPlace.pinLeft !== null
       ? `${String(topPlace.pinLeft)}px`
       : undefined}
@@ -247,7 +249,7 @@
     }}
   >
     {#each entries as item, index (item.label)}
-      {@const childId = `${listId}-${String(index)}`}
+      {const childId = $derived(`${listId}-${String(index)}`)}
       {#if item.separatorBefore}
         <li role="separator"></li>
       {/if}
@@ -292,7 +294,7 @@
   </ul>
 {/snippet}
 
-<div class="menu" class:end={align === "end"} bind:this={root} {onfocusout}>
+<div class={["menu", { end: align === "end" }]} bind:this={root} {onfocusout}>
   <button
     bind:this={button}
     id={buttonId}

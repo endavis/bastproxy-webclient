@@ -157,7 +157,7 @@
 
 {#snippet header()}
   {#if view.headerRows !== undefined}
-    {@const rows = view.headerRows}
+    {const rows = $derived(view.headerRows)}
     <div
       class="headerband"
       {@attach (element) => {
@@ -184,15 +184,14 @@
 {#if headerOnly}
   {@render header()}
 {:else if view.center === true}
-  <div class="center" class:gutter use:middle>
+  <div class={["center", { gutter }]} {@attach middle}>
     {@render header()}
     <div class="fill"><div class="block">{@render body()}</div></div>
     <ViewLines lines={view.footer} {onlink} />
   </div>
 {:else if follows}
   <div
-    class="follow"
-    class:gutter
+    class={["follow", { gutter }]}
     {@attach (element) => {
       const scroller = element.parentElement;
       return scroller ? follower.attach(scroller) : undefined;
