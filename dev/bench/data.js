@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797944909946,
+  "lastUpdate": 1798638246895,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6136,6 +6136,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.2803519614793665e-7",
             "extra": "mean: 1.6518748305569133 usec\nrounds: 63001"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6d3dee55c05f5f414012efc5dd1ffadf40a39440",
+          "message": "chore: make lint pass with the minimatch advisory and mypy 2.5 (merges PR #253, addresses #251)\n\nchore: update minimatch and fix two typing errors for mypy 2.5\n\nThe dependency audit fails on minimatch 11.0.9, a development\ndependency, since an advisory published on 2026-12-30. Update it to\n11.0.31.\n\nmypy 2.5.0 reports two helpers in test_hook_persistence.py that return\nAny. Return bool(blocked), which passes with 2.4.1 too.\n\nAddresses #251\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-30T13:43:09Z",
+          "tree_id": "f2cdc6527a11f82bb14f78beb51e5a8850d5c6e5",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/6d3dee55c05f5f414012efc5dd1ffadf40a39440"
+        },
+        "date": 1798638246149,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12913721.190845495,
+            "unit": "iter/sec",
+            "range": "stddev: 8.523859864487739e-9",
+            "extra": "mean: 77.43701333035574 nsec\nrounds: 133905"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 13140834.28330609,
+            "unit": "iter/sec",
+            "range": "stddev: 8.893151780729537e-9",
+            "extra": "mean: 76.09866911345077 nsec\nrounds: 138141"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9449748.283564676,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1314271756403838e-8",
+            "extra": "mean: 105.82292458934954 nsec\nrounds: 100503"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3615353.5503928023,
+            "unit": "iter/sec",
+            "range": "stddev: 3.760787377938097e-8",
+            "extra": "mean: 276.59812133486963 nsec\nrounds: 191865"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 758220.4261273766,
+            "unit": "iter/sec",
+            "range": "stddev: 1.440294841460692e-7",
+            "extra": "mean: 1.3188776845639947 usec\nrounds: 82844"
           }
         ]
       }
