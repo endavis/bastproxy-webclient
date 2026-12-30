@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798638246895,
+  "lastUpdate": 1798638867447,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6195,6 +6195,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.440294841460692e-7",
             "extra": "mean: 1.3188776845639947 usec\nrounds: 82844"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2b3b183575086ca6912dade45bc85e03e1d9f9ab",
+          "message": "refactor: replace the Svelte syntax that 5.63 deprecates (merges PR #255, addresses #252)\n\nSvelte 5.63 warns about class: directives, {@const} and use: actions, and\nsvelte-check fails on warnings. Use class objects, declaration tags with\n$derived and an attachment, which work in 5.60 too. Nothing changes for\nthe user.\n\njsdom 31.3 has a real setPointerCapture, which throws for the made-up\npointer events of the window tests. Stand in for it there, and test that\na drag captures its pointer.\n\nAddresses #252\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-30T13:53:34Z",
+          "tree_id": "05e39d256a7ec4d9c0143f43d1a0ff16fe0efd83",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/2b3b183575086ca6912dade45bc85e03e1d9f9ab"
+        },
+        "date": 1798638866795,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8247929.3451417405,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2013195253810669e-8",
+            "extra": "mean: 121.24255169438713 nsec\nrounds: 85551"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 8420618.246504229,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0764104882866583e-8",
+            "extra": "mean: 118.75612582427 nsec\nrounds: 87789"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 6658504.379797081,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3042306977538882e-8",
+            "extra": "mean: 150.183876582578 nsec\nrounds: 68710"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2089720.3573870887,
+            "unit": "iter/sec",
+            "range": "stddev: 5.501623877467604e-8",
+            "extra": "mean: 478.53292736754696 nsec\nrounds: 187372"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 492435.1430623951,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7726476370369534e-7",
+            "extra": "mean: 2.030724277274607 usec\nrounds: 53651"
           }
         ]
       }
