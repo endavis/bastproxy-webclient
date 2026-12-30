@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798638867447,
+  "lastUpdate": 1798651586621,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6254,6 +6254,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.7726476370369534e-7",
             "extra": "mean: 2.030724277274607 usec\nrounds: 53651"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7534b81b9f66aaf35be1852e18a8163ebeb2c1c3",
+          "message": "chore(deps): Bump pymdown-extensions from 13.1.2 to 14.0.1 (merges PR #250)\n\nBumps [pymdown-extensions](https://github.com/facelessuser/pymdown-extensions) from 13.1.2 to 14.0.1.\n- [Release notes](https://github.com/facelessuser/pymdown-extensions/releases)\n- [Commits](https://github.com/facelessuser/pymdown-extensions/compare/13.1.2...14.0.1)\n\n---\nupdated-dependencies:\n- dependency-name: pymdown-extensions\n  dependency-version: 14.0.1\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-30T17:25:35Z",
+          "tree_id": "7e597306337d27df0d187ee4e47c69f55bc09538",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/7534b81b9f66aaf35be1852e18a8163ebeb2c1c3"
+        },
+        "date": 1798651585886,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 7668434.84426519,
+            "unit": "iter/sec",
+            "range": "stddev: 2.2194332913155532e-8",
+            "extra": "mean: 130.40470712844956 nsec\nrounds: 78840"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 7439122.442660086,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3039557855387914e-8",
+            "extra": "mean: 134.42445768407322 nsec\nrounds: 78469"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 4702572.973829178,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7630940513118678e-8",
+            "extra": "mean: 212.64954431652916 nsec\nrounds: 49530"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2097647.159225826,
+            "unit": "iter/sec",
+            "range": "stddev: 6.931313802409162e-8",
+            "extra": "mean: 476.72459860650156 nsec\nrounds: 198060"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 449669.0750364893,
+            "unit": "iter/sec",
+            "range": "stddev: 1.7604610877932993e-7",
+            "extra": "mean: 2.2238576222277526 usec\nrounds: 46817"
           }
         ]
       }
