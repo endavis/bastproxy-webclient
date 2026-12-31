@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798651971292,
+  "lastUpdate": 1798737001556,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6372,6 +6372,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.290061278308575e-7",
             "extra": "mean: 1.1808445630086903 usec\nrounds: 89590"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5ff83e72cc72e92961c474ef6f7f8c8936438229",
+          "message": "feat: show room kinds, locks, area borders and details on the Local Map (merges PR #262, addresses #258)\n\n* feat: show room kinds, locks, area borders and details on the Local Map\n\nRooms get a thick red PK border (the item pk in the details list), an outline\nfor a note and fills for shop, healer, guild, trainer, questor, bank and safe\nrooms; the no-recall border changes from red to purple, and the current, PK,\nno-recall and note frames are drawn so none hides another. Exits show a lock\nin red, an arrowhead for a one-way exit, a thicker line between rooms visited\nin the last 3 minutes (a bounded, clock-injected history kept outside the\ndrawing model) and a dashed stub where the layout does not fit. Rooms outside\nthe current area have rounded corners. The window shows the room name, area\nand number, and hovering a room shows its details. A proxy without the new\ndata draws the map of today, except for the purple no-recall border.\n\nAddresses #258\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n* fix: draw a long compass exit on the Local Map as a stub, as the original does\n\nOnly a room exactly one cell away in the exit's direction is joined by a\nline. A compass exit whose target is further along the same direction, even\nwith only empty cells between, gets the dashed stub, in both directions of a\npair. Exits without a compass direction and a proxy without the area keys\ndraw as before. The usage page and the tests follow.\n\nAddresses #258\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-31T17:09:16Z",
+          "tree_id": "27c660d29883897d75695a737c5bbfb8141706c8",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/5ff83e72cc72e92961c474ef6f7f8c8936438229"
+        },
+        "date": 1798737000155,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 8242520.513736606,
+            "unit": "iter/sec",
+            "range": "stddev: 1.1160452104885983e-8",
+            "extra": "mean: 121.3221123724771 nsec\nrounds: 87139"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 7553938.051881547,
+            "unit": "iter/sec",
+            "range": "stddev: 3.850932504390237e-8",
+            "extra": "mean: 132.3812815424027 nsec\nrounds: 86708"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 5708788.324386117,
+            "unit": "iter/sec",
+            "range": "stddev: 1.35552433195329e-8",
+            "extra": "mean: 175.1685196889014 nsec\nrounds: 58866"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2073676.6843975373,
+            "unit": "iter/sec",
+            "range": "stddev: 6.041110120389911e-8",
+            "extra": "mean: 482.2352527392807 nsec\nrounds: 199561"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 496125.3269827674,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5333356214584752e-7",
+            "extra": "mean: 2.0156197347988534 usec\nrounds: 54072"
           }
         ]
       }
