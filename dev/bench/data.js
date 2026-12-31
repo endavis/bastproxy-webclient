@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798737001556,
+  "lastUpdate": 1798738653753,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6431,6 +6431,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.5333356214584752e-7",
             "extra": "mean: 2.0156197347988534 usec\nrounds: 54072"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a9b78cd508b034a95b49fea1038a2bbd62b29c83",
+          "message": "feat: click a room in the Map window to go there, and right-click for room actions (merges PR #263, addresses #157)\n\n* feat: click a room in the Map window to go there, and open a room menu\n\nA plain click on a room sends client.mapper.goto, Ctrl+click anywhere on the map\nsends stop, and a press that moves is a drag, not a click. The right-click,\nContextMenu key, Shift+F10 and a touch long press open a menu with Go here,\nWalk here, Stop, Room details and Edit note. The map is one tab stop; arrow keys\nmove a cursor between rooms and Enter goes there. A failed request shows its\nmessage in a line over the map. A view-only session keeps the bare map.\n\nMenu gains a point-anchored mode for this; its button mode is unchanged.\n\nAddresses #157\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n* feat: edit rooms and exits and run game plugin actions from the Map window menu\n\nThe room menu now offers change where an exit leads, rename a custom exit, ignore\nexit mismatches on or off, delete an exit, and delete the room after a\nconfirmation that names the room; the result names the backup the proxy made.\nDeleting an exit asks nothing, as in the original mapper menu.\n\nActions a game plugin registers come from the proxy's actions reply, with a form\nbuilt from their typed arguments (exit, int, text, bool) and filled in with the\ncurrent values. The client holds no code for any one action. A proxy that does\nnot know these requests answers unknown_request and the menu keeps only the move\nand look entries. Everything the proxy sends is shown as text.\n\ndrawLocalMap no longer reads an exit named after an Object.prototype property\n(constructor, __proto__) as a compass direction.\n\nAddresses #157\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n* fix: make the Map window actions work with the area, note and outline drawing\n\nAfter the rebase onto the room-detail drawing:\n\n- A click or right-click on a PK, no-recall or note outline now counts as one on\n  its room: each outline carries the room's uid.\n- The change-destination form starts on where the exit leads now (empty for an\n  unexplored exit), as the original's input box does.\n- A screen reader is told only the number and name of the room the keyboard\n  cursor moves to, not the whole multi-line tip.\n- The keyboard cursor's yellow outline shows on current, PK and no-recall rooms\n  instead of being overridden by their frame colour.\n- The test helpers of the menu and cursor tests carry the new required fields.\n\nAddresses #157\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-31T17:36:37Z",
+          "tree_id": "7d2a3e948074d7be922d8cb0aefe7302cb55cf1f",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/a9b78cd508b034a95b49fea1038a2bbd62b29c83"
+        },
+        "date": 1798738653311,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9608121.213361885,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0959890832098563e-8",
+            "extra": "mean: 104.07862034560029 nsec\nrounds: 98184"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9781850.548397033,
+            "unit": "iter/sec",
+            "range": "stddev: 1.9123906375777812e-8",
+            "extra": "mean: 102.23014500705816 nsec\nrounds: 100271"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7399703.723266971,
+            "unit": "iter/sec",
+            "range": "stddev: 1.2001019673117617e-8",
+            "extra": "mean: 135.14054581073142 nsec\nrounds: 76052"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2770476.3467194536,
+            "unit": "iter/sec",
+            "range": "stddev: 5.451969884368829e-8",
+            "extra": "mean: 360.9487592933645 nsec\nrounds: 192753"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 590874.0135565677,
+            "unit": "iter/sec",
+            "range": "stddev: 1.4092801483035513e-7",
+            "extra": "mean: 1.692408156488108 usec\nrounds: 61448"
           }
         ]
       }
