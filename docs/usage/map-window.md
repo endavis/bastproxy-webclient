@@ -21,7 +21,8 @@ Aardwolf plugin. Click a room to go there, and right-click one for a menu of roo
 
 1. Open **Window > Windows > Local Map** and check **Enable**.
 2. The window draws the room you are in as a box with a white border, in the middle, and the rooms
-   around it. Walk, and the map moves to keep your room in the middle.
+   around it. Walk, and the map moves to keep your room in the middle, unless you have moved the map
+   yourself (see [I want to move the map](#i-want-to-move-the-map)).
 
 Nothing is drawn while the mapper does not know your room, for example before you log in or after the
 MUD connection drops. The window stays open with a waiting note, and the map comes back by itself.
@@ -104,12 +105,14 @@ beside it clears it.
 - A press that moves more than a few pixels is a drag, not a click, and so is a press that ends on
   another room. The second click of a double click does nothing.
 - Clicking while a room menu is open only closes the menu.
+- A click still goes to the room you click after you have zoomed or moved the map.
 - The keyboard goes back to the input line after a click, so you can type a command at once.
 
 ## I want to stop the run
 
 Hold **Ctrl** and click anywhere on the map, on a room or on empty space. The proxy stops the run in
-progress and the window shows what it stopped. On macOS Ctrl+click works the same. **Stop** in the
+progress and the window shows what it stopped. Ctrl with a press that moves the map only moves it and
+does not stop the run. On macOS Ctrl+click works the same. **Stop** in the
 room menu does the same.
 
 ## I want to use the room menu
@@ -134,7 +137,9 @@ that room, and keeps that room even if the map changes while it is open. Arrow k
 The entries from **Change exit destination** down, and any entries from game plugins, appear only when
 the proxy supports them; see "why entries may be missing" below.
 
-A right-click on empty space keeps your browser's own menu.
+A right-click on empty space keeps your browser's own menu, except when you have moved the map: it
+then opens a menu with **Center Map** (see [I want to centre the map again](#i-want-to-centre-the-map-again)).
+**Center Map** is not in the room menu.
 
 ## I want to read a room's details
 
@@ -204,9 +209,65 @@ open the menu, and adds them only if the proxy answers. They are missing when:
 - the room has no exits: the exit entries, and actions that ask for an exit, are greyed out;
 - there is no custom exit: **Rename custom exit** is not listed.
 
+## I want to zoom the map
+
+- **Wheel:** turn the mouse wheel over the map. Each notch is one step, from 6 steps out to 11 steps
+  in. The map scales around your room, so your room stays where it is on the screen. The wheel does
+  not scroll the window or the page while the pointer is over the map. **Ctrl** with the wheel stays
+  the browser's own zoom.
+- **Buttons:** **Zoom in** and **Zoom out** sit on the map.
+- **Keys:** with the map focused, **Page Up** zooms in and **Page Down** zooms out.
+- **Touch:** put two fingers on the map and move them together or apart (pinch).
+
+The whole drawing scales. When the map is zoomed out far, the room numbers and names are left out,
+because they would be too small to read; the shapes and the lines stay. The heading strip at the top
+and the message line at the bottom do not scale.
+
+The zoom is kept when you reload the page, and it is saved in a layout with the window's other
+options (see [Basics](basics.md)). The window keeps one zoom, whichever area is drawn. A popped-out
+tab uses the same zoom and changes it for the main page too. A view-only session can zoom and move the
+map like any other.
+
+## I want to move the map
+
+- **Mouse:** press on the map and drag. The press must move more than 4 pixels to count as a drag; a
+  shorter press is a click on a room. A drag sends nothing to the proxy. Use the left button.
+- **Touch:** drag with one finger; the finger must move about 10 pixels first. A press and hold still
+  opens the room menu.
+- **Keys:** with the map focused, **Shift** with an arrow key pans the map. The plain arrow keys still
+  move the cursor between rooms.
+
+You cannot move the map out of sight: at least one whole room always stays in view, also after you
+zoom, resize the window, move your character or the map has fewer rooms. When the cursor (arrow
+keys or **Home**) moves to a room that is out of view, the map moves to show it.
+
+While the map is moved, it keeps the offset when your character moves one room: the map shifts by one
+room. The move is not kept when you reload the page or pop the window out, and it is not saved in a
+layout; only the zoom is.
+
+## I want to centre the map again
+
+The map comes back to your room by itself, with a short glide, in these cases:
+
+- A run that **this window** started: a click on a room, **Enter** on the cursor, **Go here** or
+  **Walk here** in the room menu, once the proxy accepted the request. A refused request, **Stop** and
+  the edit entries do not bring it back.
+- The character moves to another area.
+- No room is in view any more after an update, a zoom or a resize.
+
+Runs this window cannot see do not bring the map back today: commands you type in the input line, runs
+started by another client and runs started by a plugin. For those, use **Center Map**:
+
+- **Center Map** button on the map, shown only while the map is moved.
+- **Center Map** in the menu of a right-click on empty map, also only while the map is moved.
+
+**Center Map** puts your room in the middle at once, and keeps the zoom. If your system asks for
+reduced motion, the glide is replaced by a jump.
+
 ## I want to use the map from the keyboard
 
-The map is one tab stop. Tab to it, then:
+The map is one tab stop, and the **Zoom in**, **Zoom out** and **Center Map** buttons on it are
+their own tab stops. Tab to the map, then:
 
 | Key | What it does |
 | :--- | :--- |
@@ -214,6 +275,8 @@ The map is one tab stop. Tab to it, then:
 | **Home** | Puts the cursor back on your room |
 | **Enter** | Goes to the room under the cursor |
 | **Menu** key or **Shift+F10** | Opens the room menu for the room under the cursor |
+| **Shift** with an arrow key | Moves the map; see [I want to move the map](#i-want-to-move-the-map) |
+| **Page Up**, **Page Down** | Zoom in, zoom out |
 | A letter, digit or other character | Moves to the input line and types it there |
 
 A screen reader announces the number and name of the room the cursor moves to; **Room details...** has the rest. After you close a menu or window you opened
@@ -222,13 +285,15 @@ with the keyboard, the focus comes back to the map.
 ## I want to use the map on a touch screen
 
 Tap a room to go there. Press and hold a room for half a second to open its menu; the tap that ends
-the press does not also go to the room. A press that moves more than about 10 pixels is a drag.
+the press does not also go to the room. A press that moves more than about 10 pixels is a drag, and
+a drag with one finger moves the map; two fingers zoom it.
 There is no Ctrl+click on a touch screen; use **Stop** in the room menu.
 
 ## I want to know why the map does not react
 
-- **A view-only session only draws the map.** A session logged in with the view password has no tab
-  stop, no click action and no menu. If the session becomes view-only while a menu or window is
+- **A view-only session only draws the map, zooms it and moves it.** A session logged in with the
+  view password has no cursor, no click action and no room menu, but it has the zoom and centre buttons,
+  the wheel, the drag and the pinch. If the session becomes view-only while a menu or window is
   open, they close.
 - **A proxy that is too old** answers a request it does not know with "The proxy does not support
   this request." The window shows that on its message line and nothing else changes.

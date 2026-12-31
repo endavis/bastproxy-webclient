@@ -26,6 +26,7 @@ export interface WindowState {
   headerShade?: boolean;
   maxLines?: number;
   maxTabs?: number;
+  mapZoom?: number;
 }
 
 const OPTION_KEYS = [
@@ -36,6 +37,7 @@ const OPTION_KEYS = [
   "headerShade",
   "maxLines",
   "maxTabs",
+  "mapZoom",
 ] as const;
 
 /** The window options of a state or record that are set, copied as they are. */

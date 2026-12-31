@@ -391,3 +391,31 @@ describe("window options in the store", () => {
     expect(loadWindow(storage, "t")).toEqual({ open: true, ...rect });
   });
 });
+
+describe("map zoom in the store", () => {
+  it("round-trips through toRecord and fromRecord", () => {
+    const state = { open: true, rect, mapZoom: -2 };
+    expect(toRecord(state)).toEqual({ open: true, ...rect, mapZoom: -2 });
+    expect(fromRecord(toRecord(state))).toEqual(state);
+  });
+
+  it("is saved by patch, loaded by restore and dropped when patched to undefined", () => {
+    const storage = memory();
+    const store = createWindowStore(() => storage);
+    store.set("t", { open: true, rect });
+    store.patch("t", { mapZoom: 4 });
+    expect(loadWindow(storage, "t")).toEqual({ open: true, ...rect, mapZoom: 4 });
+    const again = createWindowStore(() => storage);
+    again.restore(["t"]);
+    expect(get(again)["t"]).toEqual({ open: true, rect, mapZoom: 4 });
+    store.patch("t", { mapZoom: undefined });
+    expect(loadWindow(storage, "t")).toEqual({ open: true, ...rect });
+  });
+
+  it("is kept in a snapshot and by apply", () => {
+    const store = createWindowStore(() => null);
+    store.apply({ a: { open: true, ...rect, mapZoom: 5 } });
+    expect(get(store)["a"]?.mapZoom).toBe(5);
+    expect(store.snapshot()["a"]?.mapZoom).toBe(5);
+  });
+});

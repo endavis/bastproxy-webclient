@@ -1,23 +1,58 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+
   import { clock } from "../windows/clock";
-  import { BOX, drawLocalMap, viewBox, type LocalMapData } from "./localMap";
+  import { BOX, drawLocalMap, type LocalMapData } from "./localMap";
+  import {
+    anyInView,
+    bringIntoView,
+    DEFAULT_LEVEL,
+    drawnWindow as windowOf,
+    glideStep,
+    isCentred,
+    isMapZoom,
+    MAX_LEVEL,
+    MIN_LEVEL,
+    NO_PAN,
+    stepLevel,
+    TEXT_LEVEL,
+    viewBox,
+    type Pan,
+    type Size,
+  } from "./panZoom";
+  import { panGestures } from "./panGestures";
   import { pageVisits } from "./visits";
 
   let {
     map,
     selected = null,
+    zoom,
+    onzoom,
   }: {
     map: LocalMapData;
     /** The uid of the room the keyboard cursor is on, drawn with an outline. */
     selected?: string | null;
+    /** The zoom level to start at and to follow when it changes; anything else is level 0. */
+    zoom?: number;
+    /** The level changed: the owner can keep it. */
+    onzoom?: (level: number) => void;
   } = $props();
 
   let box: HTMLDivElement | undefined = $state();
   let width = $state(0);
   let height = $state(0);
+  // svelte-ignore state_referenced_locally
+  let level = $state(isMapZoom(zoom) ? zoom : DEFAULT_LEVEL);
+  /** How far the map was dragged from the character's room; never kept. */
+  let pan = $state<Pan>(NO_PAN);
+  let frame: number | null = null;
+  let last = 0;
 
   // The clock thins the recent line as time passes, with no new message from the proxy.
   const drawn = $derived(drawLocalMap(map, pageVisits.recent($clock)));
+  // The rooms are drawn once: zoom and pan only change this, so a wheel step costs no redraw.
+  const frameBox = $derived(viewBox({ width, height }, level, pan));
+  const size = $derived({ width, height });
 
   function measure(): void {
     if (!box) return;
@@ -34,13 +69,134 @@
     observer.observe(box);
     return () => observer.disconnect();
   });
+
+  // The owner changed the level (a stored value arrived, or another window of the same map).
+  $effect(() => {
+    if (isMapZoom(zoom)) level = zoom;
+  });
+
+  function stopGlide(): void {
+    if (frame !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+    frame = null;
+  }
+
+  $effect(() => stopGlide);
+
+  function reducedMotion(): boolean {
+    return (
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  /** Bring the map back to the character's room: a glide, or a jump for reduced motion. */
+  export function glideBack(): void {
+    if (isCentred(pan)) return;
+    if (reducedMotion() || typeof requestAnimationFrame !== "function") {
+      stopGlide();
+      pan = NO_PAN;
+      return;
+    }
+    if (frame !== null) return;
+    last = performance.now();
+    const step = (now: number): void => {
+      frame = null;
+      pan = glideStep(pan, Math.max(0, now - last) / 1000);
+      last = now;
+      if (!isCentred(pan)) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+
+  /** Center Map: jump to the character's room, keeping the zoom. */
+  export function centre(): void {
+    stopGlide();
+    pan = NO_PAN;
+  }
+
+  /** True when the map was moved from the character's room. */
+  export function isMoved(): boolean {
+    return !isCentred(pan);
+  }
+
+  /** Zoom by whole steps, in when positive; the character's room stays where it is. */
+  export function zoomBy(steps: number): void {
+    const next = stepLevel(level, steps);
+    if (next === level) return;
+    level = next;
+    pan = bringIntoView(drawn.rooms, size, next, pan);
+    onzoom?.(next);
+  }
+
+  /** Move the map by pixels, keeping at least one whole room in view. */
+  export function panBy(dx: number, dy: number): void {
+    stopGlide();
+    pan = bringIntoView(drawn.rooms, size, level, { x: pan.x + dx, y: pan.y + dy });
+  }
+
+  /** Move the map just enough that the room lies whole in the window. */
+  export function reveal(uid: string): void {
+    const room = drawn.rooms.find((candidate) => candidate.uid === uid);
+    if (room === undefined) return;
+    stopGlide();
+    pan = bringIntoView([room], size, level, pan);
+  }
+
+  /**
+   * The part of the drawing in the window: its size and the point at its centre. `unmeasured` is
+   * the size to use while this map has not been measured itself.
+   */
+  export function drawnWindow(unmeasured?: Size): {
+    width: number;
+    height: number;
+    x: number;
+    y: number;
+  } {
+    const measured = width > 0 && height > 0;
+    return windowOf(measured || unmeasured === undefined ? size : unmeasured, level, pan);
+  }
+
+  /** Drop a press that became something else, such as a long press that opened a menu. */
+  export function cancelPress(): void {
+    gestures.cancel();
+  }
+
+  const gestures = panGestures({
+    onwheel: zoomBy,
+    onpinch: zoomBy,
+    ondrag: panBy,
+    onbegin: stopGlide,
+  });
+
+  // A move to another area brings the map back, as a run start or an empty window does.
+  let area: string | null = null;
+  $effect(() => {
+    const now = map.area?.uid ?? map.rooms.find((room) => room.uid === map.uid)?.area ?? "";
+    if (area !== null && area !== now) untrack(glideBack);
+    area = now;
+  });
+
+  // Nothing in view after an update, a zoom or a resize: the map comes back.
+  $effect(() => {
+    const rooms = drawn.rooms;
+    const shown = { width, height };
+    const at = level;
+    const current = untrack(() => pan);
+    if (shown.width > 0 && shown.height > 0 && !anyInView(rooms, shown, at, current)) {
+      untrack(glideBack);
+    }
+  });
 </script>
 
-<div class="map" bind:this={box}>
+<div class="map" bind:this={box} {@attach gestures.attach}>
   {#if drawn.heading !== ""}
     <p class="heading">{drawn.heading}</p>
   {/if}
-  <svg viewBox={viewBox(width, height)} role="img" aria-label="Local map">
+  <svg
+    class={{ compact: level <= TEXT_LEVEL }}
+    viewBox={frameBox}
+    role="img"
+    aria-label="Local map"
+  >
     {#each drawn.links as line, index (index)}
       <line class={line.cls} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />
     {/each}
@@ -97,6 +253,27 @@
       </g>
     {/each}
   </svg>
+  <div class="controls" data-map-controls>
+    <button
+      type="button"
+      aria-label="Zoom in"
+      disabled={level >= MAX_LEVEL}
+      onclick={() => zoomBy(1)}
+    >
+      +
+    </button>
+    <button
+      type="button"
+      aria-label="Zoom out"
+      disabled={level <= MIN_LEVEL}
+      onclick={() => zoomBy(-1)}
+    >
+      -
+    </button>
+    {#if !isCentred(pan)}
+      <button type="button" onclick={centre}>Center Map</button>
+    {/if}
+  </div>
   {#if drawn.detailed}
     <ul class="rooms-list">
       {#each drawn.rooms as room (room.uid)}
@@ -134,6 +311,30 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;
+  }
+  .controls {
+    position: absolute;
+    top: 1.5rem;
+    right: 4px;
+    display: flex;
+    gap: 2px;
+  }
+  .controls button {
+    min-width: 1.5rem;
+    padding: 0 6px;
+    font: 12px monospace;
+    color: #ddd;
+    background: #1a1a1a;
+    border: 1px solid #888;
+    cursor: pointer;
+  }
+  .controls button:disabled {
+    color: #777;
+    cursor: default;
+  }
+  /* The rooms' text is too small to read when the map is zoomed far out. */
+  svg.compact .room text {
+    display: none;
   }
   /* The room list is for screen readers: present, but not seen. */
   .rooms-list {

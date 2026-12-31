@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import { get } from "svelte/store";
 
+  import type { MenuItem } from "../menu/items";
   import Menu from "../menu/Menu.svelte";
   import { RequestError } from "../protocol/connection";
   import { focusInput } from "../terminal/focus";
@@ -31,11 +32,23 @@
   import RoomFormDialog from "./RoomFormDialog.svelte";
   import { roomMenu, type EditHandlers, type RoomMenuHandlers } from "./roomMenu";
 
-  let { map, source }: { map: LocalMapData; source: MapSource } = $props();
+  let {
+    map,
+    source,
+    zoom,
+    onzoom,
+  }: {
+    map: LocalMapData;
+    source: MapSource;
+    /** The kept zoom level of the map, if any. */
+    zoom?: number;
+    /** The map was zoomed to this level: the window keeps it. */
+    onzoom?: (level: number) => void;
+  } = $props();
 
   const NOTE_LIMIT = 2000;
   const KEYS =
-    "Local map. Arrow keys move between rooms, Enter goes to the room, Home returns to your room, Shift and F10 open the room menu.";
+    "Local map. Arrow keys move between rooms, Enter goes to the room, Home returns to your room, Shift and F10 open the room menu, Shift and arrow keys move the map, Page Up and Page Down zoom.";
 
   /** What the room menu was opened on. `key` is true when the keyboard opened it. */
   interface OpenMenu {
@@ -83,7 +96,13 @@
     }),
   );
 
+  /** The pixels a Shift+Arrow moves the map by. */
+  const PAN_STEP = 40;
+
   let surface: HTMLDivElement | undefined = $state();
+  let localMap: LocalMap | undefined = $state();
+  /** The Center Map menu of the empty map, at the pointer. */
+  let spaceMenu = $state<{ serial: number; at: { x: number; y: number } } | null>(null);
   let focused = $state(false);
   /** The room the keyboard cursor is on; null follows the character's room. */
   let cursor = $state<string | null>(null);
@@ -113,6 +132,7 @@
   $effect(() => {
     if (!viewOnly) return;
     menu = null;
+    spaceMenu = null;
     dialog = null;
   });
 
@@ -128,10 +148,17 @@
     else focusInput();
   }
 
-  async function run(task: () => Promise<string>): Promise<void> {
+  /** A run was started by this window and the proxy accepted it: the map comes back to it. */
+  function runStarted(): void {
+    localMap?.glideBack();
+  }
+
+  /** Run a request; `starts` marks one that starts a run, which brings the map back once accepted. */
+  async function run(task: () => Promise<string>, starts = false): Promise<void> {
     message = null;
     try {
       message = { text: await task(), error: false };
+      if (starts) runStarted();
     } catch (error) {
       message = { text: mapErrorText(error), error: true };
     }
@@ -139,7 +166,7 @@
 
   function go(uid: string): void {
     byKey = false;
-    void run(() => gotoRoom(source, uid));
+    void run(() => gotoRoom(source, uid), true);
     void returnFocus();
   }
 
@@ -326,10 +353,10 @@
 
   const handlers: RoomMenuHandlers = {
     go: (room) => {
-      void run(() => gotoRoom(source, room.uid));
+      void run(() => gotoRoom(source, room.uid), true);
     },
     walk: (room) => {
-      void run(() => walkToRoom(source, room.uid));
+      void run(() => walkToRoom(source, room.uid), true);
     },
     stop: () => {
       void run(() => stopRun(source));
@@ -380,10 +407,14 @@
   }
 
   function move(direction: Direction): void {
-    const size = { width: surface?.clientWidth ?? 0, height: surface?.clientHeight ?? 0 };
-    const next = nextRoom(drawn.rooms, cursorUid, direction, size);
+    const view = localMap?.drawnWindow({
+      width: surface?.clientWidth ?? 0,
+      height: surface?.clientHeight ?? 0,
+    }) ?? { width: 0, height: 0 };
+    const next = nextRoom(drawn.rooms, cursorUid, direction, view);
     if (next === null) return;
     cursor = next;
+    localMap?.reveal(next);
     announce(next);
   }
 
@@ -401,9 +432,26 @@
   const gestures = mapGestures({
     ongoto: go,
     onstop: stop,
-    onmenu: (uid, point) => {
+    onmenu: (uid, point, how) => {
       const room = roomByUid(uid);
-      if (room !== undefined) openMenu(room, point, false);
+      if (room === undefined) return;
+      // A long press that opens the menu is not the start of a drag.
+      if (how === "touch") localMap?.cancelPress();
+      openMenu(room, point, false);
+    },
+    onspace: (point) => {
+      if (localMap?.isMoved() !== true) return false;
+      byKey = false;
+      spaceMenu = { serial: ++serial, at: point };
+      return true;
+    },
+    onpan: (direction) => {
+      const dx = direction === "left" ? PAN_STEP : direction === "right" ? -PAN_STEP : 0;
+      const dy = direction === "up" ? PAN_STEP : direction === "down" ? -PAN_STEP : 0;
+      localMap?.panBy(dx, dy);
+    },
+    onzoom: (steps) => {
+      localMap?.zoomBy(steps);
     },
     onkeymenu: () => {
       const room = roomByUid(cursorUid);
@@ -412,21 +460,36 @@
     onmove: move,
     onhome: () => {
       cursor = null;
+      localMap?.reveal(map.uid);
       announce(map.uid);
     },
     onenter: () => {
       byKey = true;
       message = null;
-      void run(() => gotoRoom(source, cursorUid));
+      void run(() => gotoRoom(source, cursorUid), true);
     },
     ontype: () => {
       focusInput({ ignoreSelection: true });
     },
-    blocked: () => menu !== null,
+    blocked: () => menu !== null || spaceMenu !== null,
   });
 
   function onmenuclose(how: "escape" | "select" | "leave"): void {
     menu = null;
+    if (how !== "leave") void returnFocus();
+  }
+
+  const spaceItems: MenuItem[] = [
+    {
+      label: "Center Map",
+      select: () => {
+        localMap?.centre();
+      },
+    },
+  ];
+
+  function onspaceclose(how: "escape" | "select" | "leave"): void {
+    spaceMenu = null;
     if (how !== "leave") void returnFocus();
   }
 
@@ -437,7 +500,7 @@
 </script>
 
 {#if viewOnly}
-  <LocalMap {map} />
+  <LocalMap bind:this={localMap} {map} {zoom} {onzoom} />
 {:else}
   <div class="roommap">
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -455,7 +518,7 @@
       }}
       {@attach gestures}
     >
-      <LocalMap {map} selected={focused ? cursorUid : null} />
+      <LocalMap bind:this={localMap} {map} selected={focused ? cursorUid : null} {zoom} {onzoom} />
     </div>
     <div class="hidden" aria-live="polite">{announcement}</div>
     <div class={["message", { shown: message !== null }]}>
@@ -478,6 +541,11 @@
     {#if menu !== null}
       {#key menu.serial}
         <Menu label="Room actions" {items} at={menu.at} onclose={onmenuclose} />
+      {/key}
+    {/if}
+    {#if spaceMenu !== null}
+      {#key spaceMenu.serial}
+        <Menu label="Map actions" items={spaceItems} at={spaceMenu.at} onclose={onspaceclose} />
       {/key}
     {/if}
     {#if dialog?.kind === "details"}

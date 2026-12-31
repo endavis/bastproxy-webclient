@@ -93,6 +93,17 @@ describe("parsePopoutMessage", () => {
       patch: { fontSize: 120, activeTab: "A" },
     });
   });
+
+  it("keeps a map zoom in a patch", () => {
+    const parsed = parsePopoutMessage({
+      v: 1,
+      type: "patch",
+      kind: "topic",
+      id: "t",
+      patch: { mapZoom: 3, other: 1 },
+    });
+    expect(parsed).toEqual({ v: 1, type: "patch", kind: "topic", id: "t", patch: { mapZoom: 3 } });
+  });
 });
 
 describe("openPopoutChannel", () => {

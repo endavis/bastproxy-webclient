@@ -966,3 +966,23 @@ test("axe finds nothing with the delete room confirmation open", async ({ page }
   await expect(page.getByRole("dialog", { name: "Delete room 2 Room 2?" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
+
+test("axe finds nothing with the map zoomed out and moved, its buttons and Center Map showing", async ({
+  page,
+}) => {
+  await mapProxy(page);
+  const map = page.getByRole("region", { name: "Local Map" });
+  await map.getByRole("button", { name: "Zoom out" }).click();
+  await map.getByRole("button", { name: "Zoom out" }).click();
+  const box = await map.locator("svg").boundingBox();
+  if (box === null) throw new Error("not visible");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height - 20, { steps: 5 });
+  await page.mouse.up();
+  await expect(map.getByRole("button", { name: "Center Map" })).toBeVisible();
+  // Axe cannot judge the text drawn on the room boxes of the svg: the other map tests leave it out.
+  const results = await new AxeBuilder({ page }).exclude("svg").analyze();
+  expect(results.violations.map((result) => result.id)).toEqual([]);
+  expect(results.incomplete.filter((result) => result.id === "color-contrast")).toEqual([]);
+});

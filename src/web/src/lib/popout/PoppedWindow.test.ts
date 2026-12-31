@@ -193,6 +193,61 @@ describe("PoppedWindow topic", () => {
     expect(host.querySelector("svg g.room.current")).not.toBeNull();
   });
 
+  describe("map zoom", () => {
+    const mapData = {
+      uid: "1",
+      colors: {},
+      rooms: [{ uid: "1", name: "Square", terrain: "", pos: { x: 0, y: 0, z: 0 }, exits: [] }],
+    };
+    const saved = (extra: Record<string, unknown>): Storage =>
+      memory({
+        "bastproxy-webclient.window.client.mapper.local": JSON.stringify({
+          open: true,
+          x: 1,
+          y: 1,
+          width: 10,
+          height: 10,
+          poppedOut: true,
+          ...extra,
+        }),
+      });
+    const viewBox = (): string | null => host.querySelector("svg")?.getAttribute("viewBox") ?? null;
+
+    async function drawMap(storage: Storage): Promise<void> {
+      render({ kind: "topic", id: "client.mapper.local" }, { storage });
+      hello(["client.mapper.local"], { topic_hints: {} });
+      last().receive({ type: "snapshot", topic: "client.mapper.local", data: mapData });
+      await settle();
+    }
+
+    it("draws the map at the saved zoom", async () => {
+      await drawMap(memory());
+      const plain = viewBox();
+      void unmount(app as ReturnType<typeof mount>);
+      app = undefined;
+      FakeSocket.all = [];
+      await drawMap(saved({ mapZoom: 4 }));
+      expect(viewBox()).not.toBeNull();
+      expect(viewBox()).not.toBe(plain);
+    });
+
+    it("posts a patch for a zoom change and never writes localStorage", async () => {
+      const storage = memory();
+      await drawMap(storage);
+      host.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')?.click();
+      await settle();
+      const patch = channel.posted.find((message) => message.type === "patch");
+      expect(patch).toEqual({
+        v: 1,
+        type: "patch",
+        kind: "topic",
+        id: "client.mapper.local",
+        patch: { mapZoom: 1 },
+      });
+      expect(storage.writes).toBe(0);
+    });
+  });
+
   it("names the page by the view's title", async () => {
     render(topicTarget);
     hello(["test.alpha"], { topic_hints: {} });

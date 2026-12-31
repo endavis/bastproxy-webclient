@@ -79,6 +79,8 @@
     headerShade = false,
     maxLines = undefined,
     maxTabs = undefined,
+    mapZoom = undefined,
+    onmapzoom = undefined,
     onaction = undefined,
     ontab = () => undefined,
   }: {
@@ -118,6 +120,9 @@
     headerShade?: boolean;
     maxLines?: number | undefined;
     maxTabs?: number | undefined;
+    /** The map zoom level, kept by the window record; the map reports changes through `onmapzoom`. */
+    mapZoom?: number | undefined;
+    onmapzoom?: ((level: number) => void) | undefined;
     /** Carries out a window action of a view's menu item; without it such an item is disabled. */
     onaction?: ((action: WindowAction) => void) | undefined;
     onfont?: ((change: WindowFont) => void) | undefined;
@@ -327,9 +332,9 @@
           />
         {:else if localMap !== null}
           {#if mapSource !== null}
-            <RoomMap map={localMap} source={mapSource} />
+            <RoomMap map={localMap} source={mapSource} zoom={mapZoom} onzoom={onmapzoom} />
           {:else}
-            <LocalMap map={localMap} />
+            <LocalMap map={localMap} zoom={mapZoom} onzoom={onmapzoom} />
           {/if}
         {:else if waiting}
           <p class="note">{hints?.empty ?? "Waiting for data…"}</p>

@@ -357,3 +357,27 @@ describe("window options", () => {
     expect(parseWindowRecord({ ...record, maxLines: "5", maxTabs: -1 })).toEqual(record);
   });
 });
+
+describe("map zoom", () => {
+  it("round-trips a level and keeps the edges", () => {
+    const storage = memory();
+    saveWindow(storage, "test.alpha", { ...record, mapZoom: 3 });
+    expect(loadWindow(storage, "test.alpha")).toEqual({ ...record, mapZoom: 3 });
+    for (const mapZoom of [-6, 11]) {
+      expect(parseWindowRecord({ ...record, mapZoom })).toEqual({ ...record, mapZoom });
+    }
+  });
+
+  it("drops a bad level and keeps the rest of the record", () => {
+    for (const mapZoom of [-7, 12, 1.5, "2", null, Number.NaN, {}]) {
+      expect(parseWindowRecord({ ...record, fontSize: 120, mapZoom })).toEqual({
+        ...record,
+        fontSize: 120,
+      });
+    }
+  });
+
+  it("loads an older record that has no level", () => {
+    expect(parseWindowRecord(record)).toEqual(record);
+  });
+});

@@ -47,6 +47,14 @@ describe("encodeLayout and decodeLayout", () => {
     });
   });
 
+  it("keeps a valid map zoom and drops a bad one, keeping the window", () => {
+    const decoded = decodeLayout({
+      version: 1,
+      windows: { good: { ...record, mapZoom: 4 }, bad: { ...record, mapZoom: 99 } },
+    });
+    expect(decoded).toEqual({ good: { ...record, mapZoom: 4 }, bad: record });
+  });
+
   it("accepts a layout with no windows", () => {
     expect(decodeLayout({ version: 1, windows: {} })).toEqual({});
   });

@@ -1,6 +1,7 @@
 import { MAX_WINDOW_LINES, MAX_WINDOW_TABS } from "../protocol/windowActions";
 import { isTransparency, parseColors, type Transparency, type WindowColors } from "./colors";
 import { isFontFamily, isFontSize } from "./font";
+import { isMapZoom } from "../map/panZoom";
 import type { Rect } from "./geometry";
 
 export interface WindowRecord extends Rect {
@@ -39,6 +40,8 @@ export interface WindowRecord extends Rect {
   maxLines?: number;
   /** The most tabs a window shows, 1 to 32; absent when unlimited. */
   maxTabs?: number;
+  /** The map zoom level, an integer from -6 to 11; absent at the default level 0. */
+  mapZoom?: number;
 }
 
 const PREFIX = "bastproxy-webclient.window.";
@@ -95,6 +98,7 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
     headerShade,
     maxLines,
     maxTabs,
+    mapZoom,
   } = record;
   const colors = parseColors(record.colors);
   return {
@@ -120,6 +124,7 @@ export function parseWindowRecord(value: unknown): WindowRecord | null {
     ...(typeof headerShade === "boolean" ? { headerShade } : {}),
     ...(isCount(maxLines, MAX_WINDOW_LINES) ? { maxLines } : {}),
     ...(isCount(maxTabs, MAX_WINDOW_TABS) ? { maxTabs } : {}),
+    ...(isMapZoom(mapZoom) ? { mapZoom } : {}),
   };
 }
 

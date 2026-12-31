@@ -900,7 +900,14 @@
     }
   }
 
-  const PATCH_KEYS = ["fontFamily", "fontSize", "colors", "transparency", "activeTab"] as const;
+  const PATCH_KEYS = [
+    "fontFamily",
+    "fontSize",
+    "colors",
+    "transparency",
+    "activeTab",
+    "mapZoom",
+  ] as const;
 
   // Only the look and the tab can change from a popped page, and each value is checked as a saved
   // record is: a value that does not parse is ignored.
@@ -1156,6 +1163,10 @@
             headerShade={win.headerShade === true}
             maxLines={win.maxLines}
             maxTabs={win.maxTabs}
+            mapZoom={win.mapZoom}
+            onmapzoom={(level: number) => {
+              windowStore.patch(topic, { mapZoom: level === 0 ? undefined : level });
+            }}
             onaction={(action: WindowAction) => {
               runWindowAction(topic, action);
             }}
