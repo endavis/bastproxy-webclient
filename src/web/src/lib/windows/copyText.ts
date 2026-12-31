@@ -28,6 +28,8 @@ const BLOCKS: ReadonlySet<string> = new Set([
   "H6",
 ]);
 
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
 /** Elements that carry no text the user reads. */
 const SKIPPED: ReadonlySet<string> = new Set([
   "TEXTAREA",
@@ -41,6 +43,8 @@ const SKIPPED: ReadonlySet<string> = new Set([
 function skipped(el: Element): boolean {
   return (
     SKIPPED.has(el.tagName) ||
+    // A tooltip of an svg shape: it is read on hover, and the shape's own text is already there.
+    (el.tagName === "title" && el.namespaceURI === SVG_NAMESPACE) ||
     el.getAttribute("role") === "tablist" ||
     el.hasAttribute("aria-live") ||
     el.hasAttribute("hidden") ||

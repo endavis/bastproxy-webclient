@@ -514,6 +514,16 @@ box, 18 px exit stubs. The map draws the character's level only (z 0, where the 
 its own. `App` and `PoppedWindow` pass the topic hints through `withLocalMapHints`, which gives the
 topic the title "Local Map" unless the proxy sets one. The map has no click handlers.
 
+The details of the map are pure modules beside `localMap.ts`: `exitLines.ts` (whether a compass exit
+fits, the lines and arrowheads between two rooms), `roomInfo.ts` (`isPkRoom`, `kindFill`, the tooltip,
+the line colours) and `visits.ts` (the page-wide history behind the recent line; `DataWindow` records
+each room the character enters and `LocalMap.svelte` reads it through the shared one-second `clock`).
+`parseLocalMap` sets `detailed` when the data has its own `area` or `areas` key; without it an older
+proxy gets the map of before (no heading, long tooltip, room list, misfit stub, recent line or
+no-recall outline). Each room is a `<g class="room" data-uid>` with one `rect`; the outlines, arrowheads
+and stubs are separate shapes, so a click handler attaches to the group. Everything from the proxy is
+drawn as text with presentation attributes, never `{@html}` or an inline style (the CSP).
+
 | File (`src/lib/windows/`) | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `geometry.ts`             | `Rect`, `clampRect` (inside the viewport, at least 160x80), `defaultRect` (right-aligned, cascading), `moveBy`, `resizeBy`, `fitWidth` (set a width, then clamp) and `applyRect`                                                                                                                                                                                                                                                                        |
