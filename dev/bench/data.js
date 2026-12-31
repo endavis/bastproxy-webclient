@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798738653753,
+  "lastUpdate": 1798752865324,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6490,6 +6490,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.4092801483035513e-7",
             "extra": "mean: 1.692408156488108 usec\nrounds: 61448"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d9bba1951d662727f79d9af6dda0462f258cf6e3",
+          "message": "fix: show the waiting note instead of null in the Local Map window when the room is unknown (merges PR #264, addresses #261)\n\n* fix: show the waiting note in the Local Map window when the room is unknown\n\nThe mapper publishes null for the local map while it does not know the\nroom. The window fell through to the data view, which printed \"null\".\nIt now shows the usual waiting note (the topic's empty hint when it has\none), in the main page and in a popped-out tab, and draws the map again\nby itself when a room is known.\n\nThe page's recent-visits history is also stopped on null, so the room\nthe character left ages like any left room instead of staying current\nwhile no room is known.\n\nAddresses #261\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n* docs: say what the Local Map window shows when the room is unknown\n\nThe page said the window could be set to hide when empty. The Local Map\nhas never offered that option; it shows the waiting note.\n\nAddresses #261\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-31T21:33:28Z",
+          "tree_id": "81db19aa0dd07659da807a75e99e70e45990d88f",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/d9bba1951d662727f79d9af6dda0462f258cf6e3"
+        },
+        "date": 1798752864770,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 12475391.234577684,
+            "unit": "iter/sec",
+            "range": "stddev: 8.937818313223366e-9",
+            "extra": "mean: 80.1578067730917 nsec\nrounds: 130634"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 12730231.689958692,
+            "unit": "iter/sec",
+            "range": "stddev: 8.631922135567146e-9",
+            "extra": "mean: 78.55316575178884 nsec\nrounds: 133905"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 9027413.248454276,
+            "unit": "iter/sec",
+            "range": "stddev: 1.048873378279667e-8",
+            "extra": "mean: 110.77370365992999 nsec\nrounds: 93197"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 3478898.028927598,
+            "unit": "iter/sec",
+            "range": "stddev: 3.866927497492995e-8",
+            "extra": "mean: 287.44734444207296 nsec\nrounds: 194251"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 772526.6917722081,
+            "unit": "iter/sec",
+            "range": "stddev: 1.364137877540519e-7",
+            "extra": "mean: 1.2944536553241401 usec\nrounds: 83522"
           }
         ]
       }
