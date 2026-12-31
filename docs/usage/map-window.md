@@ -23,8 +23,8 @@ Aardwolf plugin. Click a room to go there, and right-click one for a menu of roo
 2. The window draws the room you are in as a box with a white border, in the middle, and the rooms
    around it. Walk, and the map moves to keep your room in the middle.
 
-Nothing is drawn until the mapper knows your room. The window then shows the usual waiting note, or
-closes if it was set to hide when empty.
+Nothing is drawn while the mapper does not know your room, for example before you log in or after the
+MUD connection drops. The window stays open with a waiting note, and the map comes back by itself.
 
 ## I want to read the map
 
