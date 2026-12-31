@@ -1,6 +1,6 @@
 ---
 title: Map window
-description: Watch the rooms around your character on a live map in the web client
+description: Watch the rooms around your character on a live map in the web client, and click a room to go there or right-click it for room actions
 audience:
   - users
 tags:
@@ -15,7 +15,7 @@ tags:
 The **Local Map** window draws the rooms around your character and follows the character as it
 moves. It needs the proxy's mapper plugin, which offers the data (topic `client.mapper.local`). It
 sits in the same **Windows** group as the other data windows, such as the ASCII **Map** window of the
-Aardwolf plugin.
+Aardwolf plugin. Click a room to go there, and right-click one for a menu of room actions.
 
 ## I want to see where I am
 
@@ -92,6 +92,85 @@ recall from is purple. With an older proxy no outline is purple.
   those steps are not thick.
 - A popped-out tab keeps its own history, starting empty.
 - A room counts as visited from the moment you enter it until 3 minutes after you leave it.
+
+## I want to go to a room
+
+Click the room. The proxy starts the mapper's `goto` to it and the window shows the proxy's reply on
+a line at its bottom edge, such as `going to 1234`. The line stays until your next action; the **x**
+beside it clears it.
+
+- A click on the room you are in goes there too.
+- A press that moves more than a few pixels is a drag, not a click, and so is a press that ends on
+  another room. The second click of a double click does nothing.
+- Clicking while a room menu is open only closes the menu.
+- The keyboard goes back to the input line after a click, so you can type a command at once.
+
+## I want to stop the run
+
+Hold **Ctrl** and click anywhere on the map, on a room or on empty space. The proxy stops the run in
+progress and the window shows what it stopped. On macOS Ctrl+click works the same. **Stop** in the
+room menu does the same.
+
+## I want to use the room menu
+
+Right-click a room (or, on a touch screen, press and hold on it). The menu opens at the pointer for
+that room, and keeps that room even if the map changes while it is open. Arrow keys, **Home**, **End**,
+**Enter** and **Escape** work as in the other menus.
+
+| Entry | What it does |
+| :--- | :--- |
+| **Go here** | Starts the mapper's `goto` to the room, like a click |
+| **Walk here** | Starts `walkto`, which walks the path to the room |
+| **Stop** | Stops the run in progress |
+| **Room details...** | Opens a window with what the mapper stores for the room: its exits, flags and other fields |
+| **Edit note...** | Opens the room's note for editing; see below |
+
+A right-click on empty space keeps your browser's own menu.
+
+## I want to read a room's details
+
+Choose **Room details...** from the room menu. The window lists every stored field of the room that
+has a value, as plain text. **Close**, the **x**, **Escape** and a click outside close it.
+
+## I want to edit a room's note
+
+1. Choose **Edit note...** from the room menu.
+2. The window reads the current note first. The field and **Save** stay off until it has, so a note
+   you cannot see is never overwritten. If the read fails the window says why and **Save** stays off.
+3. Change the text (up to 2000 characters, spaces and line breaks kept) and choose **Save**. An empty
+   text removes the note.
+
+If the save fails, the window stays open with what you typed and shows the proxy's message.
+
+## I want to use the map from the keyboard
+
+The map is one tab stop. Tab to it, then:
+
+| Key | What it does |
+| :--- | :--- |
+| Arrow keys | Move a cursor (a dashed outline) to the nearest drawn room in that direction; rooms outside the drawn area are skipped |
+| **Home** | Puts the cursor back on your room |
+| **Enter** | Goes to the room under the cursor |
+| **Menu** key or **Shift+F10** | Opens the room menu for the room under the cursor |
+| A letter, digit or other character | Moves to the input line and types it there |
+
+A screen reader announces the room the cursor moves to. After you close a menu or window you opened
+with the keyboard, the focus comes back to the map.
+
+## I want to use the map on a touch screen
+
+Tap a room to go there. Press and hold a room for half a second to open its menu; the tap that ends
+the press does not also go to the room. A press that moves more than about 10 pixels is a drag.
+There is no Ctrl+click on a touch screen; use **Stop** in the room menu.
+
+## I want to know why the map does not react
+
+- **A view-only session only draws the map.** A session logged in with the view password has no tab
+  stop, no click action and no menu. If the session becomes view-only while a menu or window is
+  open, they close.
+- **A proxy that is too old** answers a request it does not know with "The proxy does not support
+  this request." The window shows that on its message line and nothing else changes.
+- **Any other failure** shows the proxy's own message, for example that the room is unknown.
 
 ## I want to see more rooms
 

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { focusInput } from "../terminal/focus";
 
   import { isGroup, type MenuAction, type MenuItem } from "./items";
-  import { NO_PLACEMENT, placeTopLevel, type Placement } from "./placement";
+  import { NO_PLACEMENT, placeAtPoint, placeTopLevel, type Placement } from "./placement";
 
   let {
     label,
@@ -13,6 +13,8 @@
     title,
     align = "start",
     onopen,
+    at,
+    onclose,
   }: {
     label: string;
     items: readonly MenuItem[];
@@ -24,6 +26,13 @@
     align?: "start" | "end";
     /** Called each time the menu opens, for items that need fresh data. */
     onopen?: () => void;
+    /**
+     * Open at this viewport point instead of under a button: there is no button, the list opens
+     * when the menu mounts and `label` names the list. Whoever mounts the menu removes it.
+     */
+    at?: { x: number; y: number };
+    /** Called once when the menu closes itself: Escape, a chosen item, or the focus leaving. */
+    onclose?: (how: "escape" | "select" | "leave") => void;
   } = $props();
 
   const id = $props.id();
@@ -31,6 +40,8 @@
   const buttonId = `menu-button-${id}`;
 
   let open = $state(false);
+  /** Where a point-anchored list sits once measured, so it stays inside the viewport. */
+  let pointPlace: { left: number; top: number } | null = $state(null);
   let button: HTMLButtonElement | undefined = $state();
   let root: HTMLDivElement | undefined = $state();
   /** The open groups, one index per level: [2, 0] is the third entry's first group. */
@@ -61,13 +72,24 @@
     return found;
   }
 
+  /** Put a point-anchored list inside the viewport; its size is known once it is rendered. */
+  function placePoint(): void {
+    const top = listById(menuId);
+    if (!top || !at) return;
+    pointPlace = placeAtPoint(top.getBoundingClientRect(), at, {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    });
+  }
+
   async function show(which: "first" | "last"): Promise<void> {
     topPlace = NO_PLACEMENT;
     open = true;
     onopen?.();
     await tick();
     const top = listById(menuId);
-    if (top && button) {
+    if (at) placePoint();
+    else if (top && button) {
       topPlace = placeTopLevel(
         top.getBoundingClientRect(),
         button.getBoundingClientRect(),
@@ -79,16 +101,36 @@
     (which === "first" ? all[0] : all[all.length - 1])?.focus();
   }
 
-  function hide(): void {
+  function hide(how: "escape" | "select" | "leave"): void {
+    const wasOpen = open;
     open = false;
     path = [];
     flips = {};
     topPlace = NO_PLACEMENT;
+    pointPlace = null;
+    // Taking the list out of the page can fire a focusout; only the first close is reported.
+    if (wasOpen) onclose?.(how);
   }
+
+  // A point-anchored menu opens as it mounts.
+  $effect(() => {
+    untrack(() => {
+      if (at) void show("first");
+    });
+  });
+
+  // More items make a taller list, which may no longer fit where it was put.
+  $effect(() => {
+    void items.length;
+    if (!open || !at) return;
+    void tick().then(() => {
+      if (open) placePoint();
+    });
+  });
 
   function toggle(): void {
     if (open) {
-      hide();
+      hide("select");
       focusInput();
     } else {
       void show("first");
@@ -140,11 +182,11 @@
         event.preventDefault();
         if (depth > 0) closeGroup(depth, list.id);
         else {
-          hide();
+          hide("escape");
           focusButton();
         }
       } else if (event.key === "Tab") {
-        hide();
+        hide("leave");
       }
       return;
     }
@@ -188,12 +230,12 @@
         if (depth > 0) {
           closeGroup(depth, list.id);
         } else {
-          hide();
+          hide("escape");
           focusButton();
         }
         return;
       case "Tab":
-        hide();
+        hide("leave");
         return;
       default:
         return;
@@ -214,12 +256,12 @@
     ) {
       return;
     }
-    hide();
+    hide("leave");
   }
 
   function activate(item: MenuAction): void {
     if (item.disabled) return;
-    hide();
+    hide("select");
     item.select();
   }
 
@@ -233,20 +275,25 @@
   <ul
     id={listId}
     role="menu"
-    aria-labelledby={labelledBy}
+    aria-labelledby={at && depth === 0 ? undefined : labelledBy}
+    aria-label={at && depth === 0 ? label : undefined}
     class={{
       "flip-x": flips[listId]?.x,
       "flip-y": flips[listId]?.y,
       "top-flip-x": depth === 0 && topPlace.flipX,
       "top-flip-y": depth === 0 && topPlace.flipY,
     }}
-    style:left={depth === 0 && topPlace.pinLeft !== null
-      ? `${String(topPlace.pinLeft)}px`
-      : undefined}
+    style:left={depth === 0 && at
+      ? `${String(pointPlace?.left ?? at.x)}px`
+      : depth === 0 && topPlace.pinLeft !== null
+        ? `${String(topPlace.pinLeft)}px`
+        : undefined}
+    style:top={depth === 0 && at ? `${String(pointPlace?.top ?? at.y)}px` : undefined}
     style:right={depth === 0 && topPlace.pinLeft !== null ? "auto" : undefined}
     onkeydown={(event) => {
       onmenukeydown(event, depth);
     }}
+    oncontextmenu={at ? (event) => event.preventDefault() : undefined}
   >
     {#each entries as item, index (item.label)}
       {const childId = $derived(`${listId}-${String(index)}`)}
@@ -294,21 +341,27 @@
   </ul>
 {/snippet}
 
-<div class={["menu", { end: align === "end" }]} bind:this={root} {onfocusout}>
-  <button
-    bind:this={button}
-    id={buttonId}
-    type="button"
-    aria-label={name}
-    {title}
-    aria-haspopup="menu"
-    aria-expanded={open}
-    aria-controls={menuId}
-    onclick={toggle}
-    onkeydown={onbuttonkeydown}
-  >
-    {label}
-  </button>
+<div
+  class={["menu", { end: align === "end", point: at !== undefined }]}
+  bind:this={root}
+  {onfocusout}
+>
+  {#if !at}
+    <button
+      bind:this={button}
+      id={buttonId}
+      type="button"
+      aria-label={name}
+      {title}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      aria-controls={menuId}
+      onclick={toggle}
+      onkeydown={onbuttonkeydown}
+    >
+      {label}
+    </button>
+  {/if}
   {#if open}
     {@render menuList(items, 0, menuId, buttonId)}
   {/if}
@@ -343,6 +396,12 @@
     color: #e5e5e5;
     background: #1a1a1a;
     border: 1px solid #888;
+  }
+  .menu.point {
+    display: contents;
+  }
+  .menu.point > ul {
+    position: fixed;
   }
   .end > ul {
     left: auto;

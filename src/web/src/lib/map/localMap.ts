@@ -239,7 +239,7 @@ type Frame = "current" | "unexplored" | "pk" | "norecall" | "plain";
 
 const RING_WIDTH = { pk: 3, norecall: 1.5, note: 2 } as const;
 
-interface DrawnRoom {
+export interface DrawnRoom {
   uid: string;
   /** The css classes after `room`: current, unexplored, noportal, norecall. */
   classes: string;

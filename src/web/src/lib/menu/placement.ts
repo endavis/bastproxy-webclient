@@ -48,3 +48,20 @@ export function placeTopLevel(
   const flipY = list.bottom > viewport.height && button.top > viewport.height - button.bottom;
   return { flipX, flipY, pinLeft };
 }
+
+/**
+ * Where a list opened at a point sits: it opens right and down from the point, shifted left or
+ * up as far as it takes to fit inside the viewport, and never starts left of or above it.
+ */
+export function placeAtPoint(
+  list: Box,
+  point: { x: number; y: number },
+  viewport: { width: number; height: number },
+): { left: number; top: number } {
+  const width = list.right - list.left;
+  const height = list.bottom - list.top;
+  return {
+    left: Math.max(0, Math.min(point.x, viewport.width - width)),
+    top: Math.max(0, Math.min(point.y, viewport.height - height)),
+  };
+}

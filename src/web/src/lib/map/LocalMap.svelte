@@ -3,7 +3,14 @@
   import { BOX, drawLocalMap, viewBox, type LocalMapData } from "./localMap";
   import { pageVisits } from "./visits";
 
-  let { map }: { map: LocalMapData } = $props();
+  let {
+    map,
+    selected = null,
+  }: {
+    map: LocalMapData;
+    /** The uid of the room the keyboard cursor is on, drawn with an outline. */
+    selected?: string | null;
+  } = $props();
 
   let box: HTMLDivElement | undefined = $state();
   let width = $state(0);
@@ -62,7 +69,13 @@
       />
     {/each}
     {#each drawn.rooms as room (room.uid)}
-      <g class={room.classes === "" ? "room" : `room ${room.classes}`} data-uid={room.uid}>
+      <g
+        class={[
+          room.classes === "" ? "room" : `room ${room.classes}`,
+          { selected: room.uid === selected },
+        ]}
+        data-uid={room.uid}
+      >
         <title>{room.tip}</title>
         <rect
           class={`frame-${room.frame}`}
@@ -164,6 +177,11 @@
   }
   .ring.note {
     stroke: #22a055;
+  }
+  .room.selected rect {
+    stroke: #fc0;
+    stroke-width: 3;
+    stroke-dasharray: 6 3;
   }
   .room text {
     font: 10px monospace;
