@@ -34,8 +34,10 @@ export type RequestMock = Mock<Request>;
 /** A request function that answers by name: an Error value in `replies` is thrown. */
 export function proxy(replies: Replies = {}): RequestMock {
   return vi.fn<Request>((name) => {
-    const reply = replies[name.replace("client.mapper.", "")];
+    const short = name.replace("client.mapper.", "");
+    const reply = replies[short];
     if (reply instanceof Error) return Promise.reject(reply);
+    if (short === "actions" && reply === undefined) return Promise.resolve({ actions: [] });
     return Promise.resolve(reply ?? { message: "ok", uid: "1", stopped: [], note: null });
   });
 }

@@ -218,3 +218,27 @@ describe("withLocalMapHints", () => {
     });
   });
 });
+
+describe("drawLocalMap with exits named like Object.prototype members", () => {
+  it("draws them as plain exits without a compass direction", () => {
+    const map = parseLocalMap({
+      uid: "1",
+      colors: {},
+      rooms: [
+        {
+          uid: "1",
+          name: "Odd",
+          terrain: "",
+          pos: { x: 0, y: 0, z: 0 },
+          exits: [
+            { dir: "__proto__", touid: "9" },
+            { dir: "constructor", touid: "-1", unexplored: true },
+            { dir: "toString", touid: "8" },
+          ],
+        },
+      ],
+    });
+    expect(map).not.toBeNull();
+    if (map !== null) expect(() => drawLocalMap(map)).not.toThrow();
+  });
+});

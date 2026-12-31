@@ -5,6 +5,7 @@
 import type { Readable } from "svelte/store";
 
 import { RequestError, type Connection, type ConnectionState } from "../protocol/connection";
+import { parseActions, type MapAction } from "./actions";
 
 /** The part of a connection the Map window uses: requests, and whether the session is view-only. */
 export interface MapSource {
@@ -97,6 +98,91 @@ export async function writeNote(
 ): Promise<string> {
   await ask(source, "note", { uid, text });
   return text === "" ? "Note removed." : "Note saved.";
+}
+
+/** Send an edit; resolves to the reply's message, or `fallback` when it sent none. */
+async function doneMessage(
+  source: Pick<MapSource, "request">,
+  name: string,
+  data: Json,
+  fallback: string,
+): Promise<string> {
+  const { reply } = await ask(source, name, data);
+  const message = reply["message"];
+  return typeof message === "string" && message !== "" ? message : fallback;
+}
+
+/** Make an exit lead to another room. */
+export function changeExit(
+  source: Pick<MapSource, "request">,
+  uid: string,
+  dir: string,
+  touid: string,
+): Promise<string> {
+  return doneMessage(source, "exitchange", { uid, dir, touid }, "Exit changed.");
+}
+
+/** Give a custom exit another name. */
+export function renameExit(
+  source: Pick<MapSource, "request">,
+  uid: string,
+  dir: string,
+  name: string,
+): Promise<string> {
+  return doneMessage(source, "exitrename", { uid, dir, new: name }, "Exit renamed.");
+}
+
+/** Turn ignoring exit mismatches on or off for a room. */
+export function setIgnoreExits(
+  source: Pick<MapSource, "request">,
+  uid: string,
+  on: boolean,
+): Promise<string> {
+  return doneMessage(
+    source,
+    "ignoreexits",
+    { uid, on },
+    on ? "Exit mismatches are ignored here." : "Exit mismatches are checked here.",
+  );
+}
+
+/** Delete one exit of a room. */
+export function deleteExit(
+  source: Pick<MapSource, "request">,
+  uid: string,
+  dir: string,
+): Promise<string> {
+  return doneMessage(source, "exitdel", { uid, dir }, "Exit deleted.");
+}
+
+/** Delete a room from the map; resolves to what to tell the user, naming the backup. */
+export async function purgeRoom(source: Pick<MapSource, "request">, uid: string): Promise<string> {
+  const { reply } = await ask(source, "purge", { uid });
+  const backup = reply["backup"];
+  return typeof backup === "string" && backup !== ""
+    ? `Room ${uid} deleted. Backup: ${backup}`
+    : `Room ${uid} deleted.`;
+}
+
+/** The actions game plugins offer for a room. */
+export async function listActions(
+  source: Pick<MapSource, "request">,
+  uid: string,
+): Promise<MapAction[]> {
+  const { name, reply } = await ask(source, "actions", { uid });
+  const actions = reply["actions"];
+  if (!Array.isArray(actions)) throw badAnswer(name);
+  return parseActions(actions);
+}
+
+/** Run a plugin's action on a room with the typed arguments. */
+export function runAction(
+  source: Pick<MapSource, "request">,
+  uid: string,
+  action: string,
+  args: Json,
+): Promise<string> {
+  return doneMessage(source, "action", { uid, action, args }, "Done.");
 }
 
 /** What to tell the user about a failed request: the proxy's own message when it sent one. */

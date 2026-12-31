@@ -3,15 +3,24 @@
   import { get } from "svelte/store";
 
   import Menu from "../menu/Menu.svelte";
+  import { RequestError } from "../protocol/connection";
   import { focusInput } from "../terminal/focus";
+  import { actionArgs, actionForm, type FormModel, type MapAction } from "./actions";
   import { nextRoom, type Direction } from "./cursor";
   import { mapGestures } from "./gestures";
   import LocalMap from "./LocalMap.svelte";
   import { drawLocalMap, type LocalMapData, type LocalRoom } from "./localMap";
   import {
+    changeExit,
+    deleteExit,
     gotoRoom,
+    listActions,
     mapErrorText,
+    purgeRoom,
     readNote,
+    renameExit,
+    runAction,
+    setIgnoreExits,
     roomDetails,
     stopRun,
     walkToRoom,
@@ -20,7 +29,7 @@
   } from "./requests";
   import RoomDetailsDialog from "./RoomDetailsDialog.svelte";
   import RoomFormDialog from "./RoomFormDialog.svelte";
-  import { roomMenu, type RoomMenuHandlers } from "./roomMenu";
+  import { roomMenu, type EditHandlers, type RoomMenuHandlers } from "./roomMenu";
 
   let { map, source }: { map: LocalMapData; source: MapSource } = $props();
 
@@ -34,6 +43,8 @@
     room: LocalRoom;
     at: { x: number; y: number };
     key: boolean;
+    /** The plugin actions the proxy offered; null until it answered, or when it cannot. */
+    actions: MapAction[] | null;
   }
 
   type Dialog =
@@ -46,6 +57,20 @@
         initial: string;
         busy: boolean;
         error: string | null;
+      }
+    | {
+        kind: "form";
+        serial: number;
+        title: string;
+        hint: string;
+        submitLabel: string;
+        model: FormModel;
+        busy: boolean;
+        error: string | null;
+        /** Sends the typed values; resolves to what to tell the user. */
+        send: (model: FormModel) => Promise<string>;
+        /** The form after an exit select changed, or null to leave it. */
+        refill: ((model: FormModel, index: number) => FormModel | null) | null;
       };
 
   // The session's view-only flag decides, at once and for as long as it lasts, whether the map
@@ -178,6 +203,125 @@
     }
   }
 
+  /** Open a form dialog; `send` runs when its values pass the checks. */
+  function openForm(form: {
+    title: string;
+    hint?: string;
+    submitLabel: string;
+    model: FormModel;
+    send: (model: FormModel) => Promise<string>;
+    refill?: (model: FormModel, index: number) => FormModel | null;
+  }): void {
+    message = null;
+    dialog = {
+      kind: "form",
+      serial: ++serial,
+      title: form.title,
+      hint: form.hint ?? "",
+      submitLabel: form.submitLabel,
+      model: form.model,
+      busy: false,
+      error: null,
+      send: form.send,
+      refill: form.refill ?? null,
+    };
+  }
+
+  async function submitForm(typed: FormModel): Promise<void> {
+    if (dialog?.kind !== "form" || dialog.busy) return;
+    const { serial: mine, send } = dialog;
+    dialog = { ...dialog, busy: true, error: null };
+    try {
+      const done = await send(typed);
+      if (dialog?.serial === mine) dialog = null;
+      message = { text: done, error: false };
+      void returnFocus();
+    } catch (error) {
+      const failure = mapErrorText(error);
+      if (dialog?.kind === "form" && dialog.serial === mine) {
+        dialog = { ...dialog, busy: false, error: failure };
+      } else {
+        message = { text: failure, error: true };
+      }
+    }
+  }
+
+  /** The text typed into a built-in form's one field. */
+  const typedText = (model: FormModel): string => {
+    const held = model.values[0];
+    return typeof held === "string" ? held : "";
+  };
+
+  function startAction(room: LocalRoom, action: MapAction): void {
+    if (action.args.length === 0) {
+      void run(() => runAction(source, room.uid, action.name, {}));
+      return;
+    }
+    const first = actionForm(action, room);
+    const driver = first.fields.findIndex((field) => field.type === "exit");
+    openForm({
+      title: `${action.label} - room ${room.uid} ${room.name}`.trim(),
+      submitLabel: "Run",
+      model: first,
+      send: (typed) => runAction(source, room.uid, action.name, actionArgs(typed)),
+      refill: (typed, index) => {
+        const chosen = typed.values[index];
+        return index === driver && typeof chosen === "string"
+          ? actionForm(action, room, chosen)
+          : null;
+      },
+    });
+  }
+
+  const edits: EditHandlers = {
+    changeExit: (room, dir) => {
+      openForm({
+        title: `Exit ${dir} of room ${room.uid} ${room.name}`.trim(),
+        submitLabel: "Change",
+        model: {
+          fields: [
+            {
+              name: "",
+              type: "text",
+              label: "Destination room number",
+              required: true,
+              nonEmpty: true,
+            },
+          ],
+          values: [""],
+        },
+        send: (typed) => changeExit(source, room.uid, dir, typedText(typed).trim()),
+      });
+    },
+    renameExit: (room, dir) => {
+      openForm({
+        title: `Rename exit ${dir} of room ${room.uid} ${room.name}`.trim(),
+        submitLabel: "Rename",
+        model: {
+          fields: [{ name: "", type: "text", label: "New name", required: true, nonEmpty: true }],
+          values: [dir],
+        },
+        send: (typed) => renameExit(source, room.uid, dir, typedText(typed).trim()),
+      });
+    },
+    ignoreExits: (room, on) => {
+      void run(() => setIgnoreExits(source, room.uid, on));
+    },
+    deleteExit: (room, dir) => {
+      void run(() => deleteExit(source, room.uid, dir));
+    },
+    purge: (room) => {
+      openForm({
+        title: `Delete room ${room.uid} ${room.name}?`.trim(),
+        hint: "This removes the room and its exits from the map.",
+        submitLabel: "Delete room",
+        model: { fields: [], values: [] },
+        send: () => purgeRoom(source, room.uid),
+      });
+    },
+    action: startAction,
+  };
+
   const handlers: RoomMenuHandlers = {
     go: (room) => {
       void run(() => gotoRoom(source, room.uid));
@@ -196,12 +340,36 @@
     },
   };
 
-  const items = $derived(menu === null ? [] : roomMenu(menu.room, handlers));
+  const items = $derived(
+    menu === null
+      ? []
+      : roomMenu(
+          menu.room,
+          handlers,
+          menu.actions === null ? undefined : { handlers: edits, actions: menu.actions },
+        ),
+  );
+
+  /** Ask which actions the room has; an older proxy that does not know the request adds none. */
+  async function loadActions(mine: number, uid: string): Promise<void> {
+    try {
+      const actions = await listActions(source, uid);
+      if (menu?.serial === mine) menu = { ...menu, actions };
+    } catch (error) {
+      if (menu?.serial !== mine) return;
+      const silent =
+        error instanceof RequestError &&
+        (error.code === "unknown_request" || error.code === "view_only");
+      if (!silent) message = { text: mapErrorText(error), error: true };
+    }
+  }
 
   function openMenu(room: LocalRoom, at: { x: number; y: number }, key: boolean): void {
     byKey = key;
     message = null;
-    menu = { serial: ++serial, room, at, key };
+    const mine = ++serial;
+    menu = { serial: mine, room, at, key, actions: null };
+    void loadActions(mine, room.uid);
   }
 
   function announce(uid: string): void {
@@ -332,6 +500,22 @@
         }}
         onclose={onDialogClose}
       />
+    {:else if dialog?.kind === "form"}
+      {#key dialog.serial}
+        <RoomFormDialog
+          title={dialog.title}
+          hint={dialog.hint}
+          submitLabel={dialog.submitLabel}
+          model={dialog.model}
+          busy={dialog.busy}
+          error={dialog.error}
+          onfields={(typed) => {
+            void submitForm(typed);
+          }}
+          onselect={dialog.refill ?? undefined}
+          onclose={onDialogClose}
+        />
+      {/key}
     {/if}
   </div>
 {/if}

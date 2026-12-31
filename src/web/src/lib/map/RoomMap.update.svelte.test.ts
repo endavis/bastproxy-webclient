@@ -46,7 +46,9 @@ describe("RoomMap when the map updates", () => {
     const first = document.querySelector<HTMLButtonElement>('[role="menuitem"]');
     first?.click();
     await settle();
-    expect(request).toHaveBeenCalledExactlyOnceWith("client.mapper.goto", { uid: "2" });
+    expect(request.mock.calls.filter(([name]) => name !== "client.mapper.actions")).toEqual([
+      ["client.mapper.goto", { uid: "2" }],
+    ]);
   });
 
   it("moves the cursor back to the character when it moves", async () => {

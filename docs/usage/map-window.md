@@ -1,6 +1,6 @@
 ---
 title: Map window
-description: Watch the rooms around your character on a live map in the web client, and click a room to go there or right-click it for room actions
+description: Watch the rooms around your character on a live map in the web client, and click a room to go there or right-click it for room actions, and edit rooms and exits
 audience:
   - users
 tags:
@@ -15,7 +15,7 @@ tags:
 The **Local Map** window draws the rooms around your character and follows the character as it
 moves. It needs the proxy's mapper plugin, which offers the data (topic `client.mapper.local`). It
 sits in the same **Windows** group as the other data windows, such as the ASCII **Map** window of the
-Aardwolf plugin. Click a room to go there, and right-click one for a menu of room actions.
+Aardwolf plugin. Click a room to go there, and right-click one for a menu of room actions, including fixing exits, deleting an exit or a room, and the actions game plugins add.
 
 ## I want to see where I am
 
@@ -124,6 +124,14 @@ that room, and keeps that room even if the map changes while it is open. Arrow k
 | **Stop** | Stops the run in progress |
 | **Room details...** | Opens a window with what the mapper stores for the room: its exits, flags and other fields |
 | **Edit note...** | Opens the room's note for editing; see below |
+| **Change exit destination** | Pick an exit, then type the room number it leads to |
+| **Rename custom exit** | Pick an exit with a name other than a plain direction, then type the new name |
+| **Ignore exit mismatches here** | Ticked when the mapper ignores exit mismatches in this room; choosing it flips that |
+| **Delete exit** | Pick an exit to delete; it goes at once, with no question |
+| **Delete room...** | Deletes the room after you confirm; see below |
+
+The entries from **Change exit destination** down, and any entries from game plugins, appear only when
+the proxy supports them; see "why entries may be missing" below.
 
 A right-click on empty space keeps your browser's own menu.
 
@@ -141,6 +149,58 @@ has a value, as plain text. **Close**, the **x**, **Escape** and a click outside
    text removes the note.
 
 If the save fails, the window stays open with what you typed and shows the proxy's message.
+
+## I want to correct an exit
+
+1. Right-click the room and choose **Change exit destination**. Each exit is listed as the
+   direction, then an arrow and where it leads, or `unexplored`.
+2. Pick the exit, type the number of the room it should lead to and choose **Change**.
+
+To rename an exit that has a custom name (one that is not `n`, `s`, `e`, `w`, `u`, `d`, the diagonals
+or their long forms), choose **Rename custom exit**, pick it, type the new name and choose **Rename**.
+The entry is missing when the room has no such exit.
+
+**Ignore exit mismatches here** turns the mapper's check of this room's exits off, or back on. A tick
+shows it is off for the room.
+
+If the proxy refuses, the window stays open with what you typed and shows the proxy's message.
+
+## I want to delete an exit or a room
+
+- **Delete exit** lists the room's exits. Choosing one deletes it at once, with no confirmation, and
+  the message line says what the proxy did.
+- **Delete room...** asks first. The window names the room number and name, and the focus starts on
+  **Cancel**, so Enter does not delete. **Cancel**, **Escape**, the **x** and a click outside send
+  nothing. **Delete room** sends the request, and the message line then names the backup the proxy
+  made. If the proxy could not make the backup it refuses and
+  says so in the window; nothing is deleted.
+
+## I want to run a game plugin's action
+
+Game plugins can add actions for a room. They are listed in the room menu after the built-in entries,
+under the label the plugin gave them (cut to 60 characters; two actions with the same label get the
+action's name or a number added).
+
+- An action with no questions runs at once.
+- Otherwise a window asks for what the action needs: an exit, a whole number, some text or a tick box.
+  A whole number must lie within the limits the plugin states, or the window says so and sends
+  nothing. Fields the plugin did not mark as required may stay empty and are then not sent.
+- The window starts with the room's current values. When it asks for an exit, choosing another exit
+  fills the other fields with that exit's values.
+- If the plugin refuses, the window stays open, keeps what you typed and shows its message. The
+  message line shows the result of a success.
+
+## I want to know why entries are missing
+
+The edit entries and the plugin actions come from the proxy. The window asks for them each time you
+open the menu, and adds them only if the proxy answers. They are missing when:
+
+- the proxy is too old to know the request, or the session is view-only. The menu then has only the
+  move and look entries, and no error is shown;
+- the request failed for another reason, such as a timeout. The window shows the proxy's message, and
+  you can open the menu again to retry;
+- the room has no exits: the exit entries, and actions that ask for an exit, are greyed out;
+- there is no custom exit: **Rename custom exit** is not listed.
 
 ## I want to use the map from the keyboard
 

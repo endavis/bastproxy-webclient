@@ -39,6 +39,9 @@ const surface = (): HTMLElement => {
   return found;
 };
 const names = (): string[] => request.mock.calls.map((call) => String(call[0]));
+/** The requests sent, without the probe for the edit and plugin actions a menu sends as it opens. */
+const withoutProbe = (mock: RequestMock): unknown[][] =>
+  mock.mock.calls.filter((call) => call[0] !== "client.mapper.actions");
 const menu = (): HTMLElement | null => document.querySelector<HTMLElement>('[role="menu"]');
 
 function item(label: string): HTMLButtonElement {
@@ -173,7 +176,7 @@ describe("RoomMap menu", () => {
     expect(menu()?.style.left).toBe("50px");
     expect(menu()?.style.top).toBe("60px");
     await choose("Go here");
-    expect(request).toHaveBeenCalledExactlyOnceWith("client.mapper.goto", { uid: "2" });
+    expect(withoutProbe(request)).toEqual([["client.mapper.goto", { uid: "2" }]]);
     expect(menu()).toBeNull();
   });
 
@@ -230,7 +233,7 @@ describe("RoomMap menu", () => {
     vi.useRealTimers();
     await settle();
     expect(menu()).not.toBeNull();
-    expect(request).not.toHaveBeenCalled();
+    expect(withoutProbe(request)).toEqual([]);
   });
 
   it("sends no goto for the press that dismisses the menu", async () => {
@@ -244,7 +247,7 @@ describe("RoomMap menu", () => {
     pointer(room, "pointerup");
     room.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await settle();
-    expect(request).not.toHaveBeenCalled();
+    expect(withoutProbe(request)).toEqual([]);
   });
 
   it("closes an open menu when the session turns view-only", async () => {
