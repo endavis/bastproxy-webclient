@@ -1,6 +1,6 @@
 ---
 title: Map window
-description: Watch the rooms around your character on a live map in the web client
+description: Watch the rooms around your character on a live map in the web client, and click a room to go there or right-click it for room actions, and edit rooms and exits
 audience:
   - users
 tags:
@@ -15,7 +15,7 @@ tags:
 The **Local Map** window draws the rooms around your character and follows the character as it
 moves. It needs the proxy's mapper plugin, which offers the data (topic `client.mapper.local`). It
 sits in the same **Windows** group as the other data windows, such as the ASCII **Map** window of the
-Aardwolf plugin.
+Aardwolf plugin. Click a room to go there, and right-click one for a menu of room actions, including fixing exits, deleting an exit or a room, and the actions game plugins add.
 
 ## I want to see where I am
 
@@ -92,6 +92,147 @@ recall from is purple. With an older proxy no outline is purple.
   those steps are not thick.
 - A popped-out tab keeps its own history, starting empty.
 - A room counts as visited from the moment you enter it until 3 minutes after you leave it.
+
+## I want to go to a room
+
+Click the room. The proxy starts the mapper's `goto` to it and the window shows the proxy's reply on
+a line at its bottom edge, such as `going to 1234`. The line stays until your next action; the **x**
+beside it clears it.
+
+- A click on the room you are in goes there too.
+- A click or right-click on a room's outline (the PK, no-recall or note ring) counts as one on the room.
+- A press that moves more than a few pixels is a drag, not a click, and so is a press that ends on
+  another room. The second click of a double click does nothing.
+- Clicking while a room menu is open only closes the menu.
+- The keyboard goes back to the input line after a click, so you can type a command at once.
+
+## I want to stop the run
+
+Hold **Ctrl** and click anywhere on the map, on a room or on empty space. The proxy stops the run in
+progress and the window shows what it stopped. On macOS Ctrl+click works the same. **Stop** in the
+room menu does the same.
+
+## I want to use the room menu
+
+Right-click a room (or, on a touch screen, press and hold on it). The menu opens at the pointer for
+that room, and keeps that room even if the map changes while it is open. Arrow keys, **Home**, **End**,
+**Enter** and **Escape** work as in the other menus.
+
+| Entry | What it does |
+| :--- | :--- |
+| **Go here** | Starts the mapper's `goto` to the room, like a click |
+| **Walk here** | Starts `walkto`, which walks the path to the room |
+| **Stop** | Stops the run in progress |
+| **Room details...** | Opens a window with what the mapper stores for the room: its exits, flags and other fields |
+| **Edit note...** | Opens the room's note for editing; see below |
+| **Change exit destination** | Pick an exit, then type the room number it leads to |
+| **Rename custom exit** | Pick an exit with a name other than a plain direction, then type the new name |
+| **Ignore exit mismatches here** | Ticked when the mapper ignores exit mismatches in this room; choosing it flips that |
+| **Delete exit** | Pick an exit to delete; it goes at once, with no question |
+| **Delete room...** | Deletes the room after you confirm; see below |
+
+The entries from **Change exit destination** down, and any entries from game plugins, appear only when
+the proxy supports them; see "why entries may be missing" below.
+
+A right-click on empty space keeps your browser's own menu.
+
+## I want to read a room's details
+
+Choose **Room details...** from the room menu. The window lists every stored field of the room that
+has a value, as plain text. **Close**, the **x**, **Escape** and a click outside close it.
+
+## I want to edit a room's note
+
+1. Choose **Edit note...** from the room menu.
+2. The window reads the current note first. The field and **Save** stay off until it has, so a note
+   you cannot see is never overwritten. If the read fails the window says why and **Save** stays off.
+3. Change the text (up to 2000 characters, spaces and line breaks kept) and choose **Save**. An empty
+   text removes the note.
+
+If the save fails, the window stays open with what you typed and shows the proxy's message.
+
+## I want to correct an exit
+
+1. Right-click the room and choose **Change exit destination**. Each exit is listed as the
+   direction, then an arrow and where it leads, or `unexplored`.
+2. Pick the exit. The box starts with the number of the room it leads to now (empty for an unexplored
+   exit); type the number of the room it should lead to and choose **Change**.
+
+To rename an exit that has a custom name (one that is not `n`, `s`, `e`, `w`, `u`, `d`, the diagonals
+or their long forms), choose **Rename custom exit**, pick it, type the new name and choose **Rename**.
+The entry is missing when the room has no such exit.
+
+**Ignore exit mismatches here** turns the mapper's check of this room's exits off, or back on. A tick
+shows it is off for the room.
+
+If the proxy refuses, the window stays open with what you typed and shows the proxy's message.
+
+## I want to delete an exit or a room
+
+- **Delete exit** lists the room's exits. Choosing one deletes it at once, with no confirmation, and
+  the message line says what the proxy did.
+- **Delete room...** asks first. The window names the room number and name, and the focus starts on
+  **Cancel**, so Enter does not delete. **Cancel**, **Escape**, the **x** and a click outside send
+  nothing. **Delete room** sends the request, and the message line then names the backup the proxy
+  made. If the proxy could not make the backup it refuses and
+  says so in the window; nothing is deleted.
+
+## I want to run a game plugin's action
+
+Game plugins can add actions for a room. They are listed in the room menu after the built-in entries,
+under the label the plugin gave them (cut to 60 characters; two actions with the same label get the
+action's name or a number added).
+
+- An action with no questions runs at once.
+- Otherwise a window asks for what the action needs: an exit, a whole number, some text or a tick box.
+  A whole number must lie within the limits the plugin states, or the window says so and sends
+  nothing. Fields the plugin did not mark as required may stay empty and are then not sent.
+- The window starts with the room's current values. When it asks for an exit, choosing another exit
+  fills the other fields with that exit's values.
+- If the plugin refuses, the window stays open, keeps what you typed and shows its message. The
+  message line shows the result of a success.
+
+## I want to know why entries are missing
+
+The edit entries and the plugin actions come from the proxy. The window asks for them each time you
+open the menu, and adds them only if the proxy answers. They are missing when:
+
+- the proxy is too old to know the request, or the session is view-only. The menu then has only the
+  move and look entries, and no error is shown;
+- the request failed for another reason, such as a timeout. The window shows the proxy's message, and
+  you can open the menu again to retry;
+- the room has no exits: the exit entries, and actions that ask for an exit, are greyed out;
+- there is no custom exit: **Rename custom exit** is not listed.
+
+## I want to use the map from the keyboard
+
+The map is one tab stop. Tab to it, then:
+
+| Key | What it does |
+| :--- | :--- |
+| Arrow keys | Move a cursor (a yellow dashed outline) to the nearest drawn room in that direction; rooms outside the drawn area are skipped |
+| **Home** | Puts the cursor back on your room |
+| **Enter** | Goes to the room under the cursor |
+| **Menu** key or **Shift+F10** | Opens the room menu for the room under the cursor |
+| A letter, digit or other character | Moves to the input line and types it there |
+
+A screen reader announces the number and name of the room the cursor moves to; **Room details...** has the rest. After you close a menu or window you opened
+with the keyboard, the focus comes back to the map.
+
+## I want to use the map on a touch screen
+
+Tap a room to go there. Press and hold a room for half a second to open its menu; the tap that ends
+the press does not also go to the room. A press that moves more than about 10 pixels is a drag.
+There is no Ctrl+click on a touch screen; use **Stop** in the room menu.
+
+## I want to know why the map does not react
+
+- **A view-only session only draws the map.** A session logged in with the view password has no tab
+  stop, no click action and no menu. If the session becomes view-only while a menu or window is
+  open, they close.
+- **A proxy that is too old** answers a request it does not know with "The proxy does not support
+  this request." The window shows that on its message line and nothing else changes.
+- **Any other failure** shows the proxy's own message, for example that the room is unknown.
 
 ## I want to see more rooms
 

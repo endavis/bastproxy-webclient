@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeTopLevel, type Box } from "./placement";
+import { placeAtPoint, placeTopLevel, type Box } from "./placement";
 
 const viewport = { width: 800, height: 600 };
 
@@ -49,5 +49,23 @@ describe("placeTopLevel", () => {
     const result = placeTopLevel(box(-100, 700), box(10, 50, 80, 100), viewport, "end");
     expect(result.flipX).toBe(false);
     expect(result.pinLeft).toBe(-10);
+  });
+});
+
+describe("placeAtPoint", () => {
+  const list = { left: 0, right: 100, top: 0, bottom: 50 };
+
+  it("opens right and down from the point", () => {
+    expect(placeAtPoint(list, { x: 200, y: 120 }, viewport)).toEqual({ left: 200, top: 120 });
+  });
+
+  it("shifts a list that would run off the right or bottom edge back inside", () => {
+    expect(placeAtPoint(list, { x: 780, y: 590 }, viewport)).toEqual({ left: 700, top: 550 });
+  });
+
+  it("never starts left of or above the viewport", () => {
+    expect(placeAtPoint(list, { x: -20, y: -5 }, viewport)).toEqual({ left: 0, top: 0 });
+    const wide = { left: 0, right: 900, top: 0, bottom: 700 };
+    expect(placeAtPoint(wide, { x: 300, y: 300 }, viewport)).toEqual({ left: 0, top: 0 });
   });
 });

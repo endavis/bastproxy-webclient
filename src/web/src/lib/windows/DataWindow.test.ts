@@ -1036,6 +1036,51 @@ describe("DataWindow local map", () => {
     flushSync();
     expect(target.querySelector("svg g.room")).toBeNull();
   });
+
+  it("lets a session that can send requests act on the map", async () => {
+    const request = vi.fn().mockResolvedValue({ uid: "2", message: "going to 2" });
+    app = mount(DataWindow, {
+      target,
+      props: {
+        topic: "client.mapper.local",
+        source: { subscribe, unsubscribe, request, state: writable({ viewOnly: false }) },
+        rect,
+        onmove,
+        onclose,
+        onremoved,
+      },
+    });
+    store.set({ status: "ready", data: mapData, unavailable: null });
+    flushSync();
+    expect(target.querySelector('[role="application"]')).not.toBeNull();
+    const room = target.querySelector('g.room[data-uid="2"] rect');
+    if (!room) throw new Error("no room");
+    room.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
+    room.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
+    room.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await tick();
+    expect(request).toHaveBeenCalledWith("client.mapper.goto", { uid: "2" });
+  });
+
+  it("draws the bare map for a source that cannot send requests or tell if it is view-only", () => {
+    const request = vi.fn();
+    for (const source of [
+      { subscribe, unsubscribe },
+      { subscribe, unsubscribe, request },
+    ]) {
+      app = mount(DataWindow, {
+        target,
+        props: { topic: "client.mapper.local", source, rect, onmove, onclose, onremoved },
+      });
+      store.set({ status: "ready", data: mapData, unavailable: null });
+      flushSync();
+      expect(target.querySelectorAll("svg g.room")).toHaveLength(2);
+      expect(target.querySelector('[role="application"]')).toBeNull();
+      void unmount(app);
+      app = undefined;
+      target.replaceChildren();
+    }
+  });
 });
 
 describe("DataWindow menu items with a prompt", () => {

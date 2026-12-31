@@ -7,6 +7,8 @@
   import type { Reply } from "../protocol/types";
   import type { MenuItem } from "../menu/items";
   import LocalMap from "../map/LocalMap.svelte";
+  import RoomMap from "../map/RoomMap.svelte";
+  import type { MapSource } from "../map/requests";
   import { LOCAL_MAP_TOPIC, parseLocalMap } from "../map/localMap";
   import { pageVisits } from "../map/visits";
   import type { WindowAction } from "../protocol/windowActions";
@@ -32,6 +34,10 @@
     reportTab?(topic: string, tab: string): boolean;
     /** Forgets a reported tab, so a later report of it sends again. */
     forgetTab?(topic: string, tab: string): void;
+    /** Sends a request and waits for its reply; with `state` it lets the Map window act. */
+    request?: MapSource["request"];
+    /** The connection state, for whether the session is view-only. */
+    state?: MapSource["state"];
   }
 
   let {
@@ -137,6 +143,12 @@
     topic === LOCAL_MAP_TOPIC && topicState.status === "ready" && topicState.unavailable === null
       ? parseLocalMap(topicState.data)
       : null,
+  );
+  // A source that cannot send requests, or says nothing about view-only, gets the bare map.
+  const mapSource = $derived<MapSource | null>(
+    source.request === undefined || source.state === undefined
+      ? null
+      : { request: source.request.bind(source), state: source.state },
   );
   const call = $derived(source.call === undefined ? undefined : source.call.bind(source));
   // The window reports the tab it shows for its topic; a source that cannot report gives none.
@@ -305,7 +317,11 @@
             headerOnly={peek}
           />
         {:else if localMap !== null}
-          <LocalMap map={localMap} />
+          {#if mapSource !== null}
+            <RoomMap map={localMap} source={mapSource} />
+          {:else}
+            <LocalMap map={localMap} />
+          {/if}
         {:else if hinted && hints !== null}
           <HintedView value={topicState.data} {hints} />
         {:else}

@@ -354,7 +354,7 @@ the proxy's replay of recent output, then live output.
 | `OutputPanel.svelte`                | `role="log"` over the lines, a distinct `.prompt` line, auto-scroll while at the bottom (kept by a follow-up scroll a frame later and a `ResizeObserver`), a "Jump to newest" button after the reader scrolls up, the character-grid measurement and the clickable links (see Output links below)                                                                                                                                                                                                                                                                                                                                                                                       |
 | `InputLine.svelte`                  | A labelled input: Enter sends, ArrowUp and ArrowDown walk the history (200 lines, with the draft kept), a notice when the send fails or the session is view only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `focus.ts`                          | `focusInput()` and the `keepFocus` attachment on the input line (see Focus below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `../menu/Menu.svelte`               | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`, with `separatorBefore` to draw a `role="separator"` line above an entry and `prependUnique` to put extra items first); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth                                                                                                        |
+| `../menu/Menu.svelte`               | The menu bar's dropdown: `aria-haspopup`/`aria-expanded`, arrow, Home, End, Escape and Tab keys, closes when the focus leaves. An entry is an action or a group with `items` (types in `menu/items.ts`, with `separatorBefore` to draw a `role="separator"` line above an entry and `prependUnique` to put extra items first); a group opens a nested `role="menu"` with Right, Enter, Space or a click, Left or Escape closes it, and a list that would run off the viewport opens the other way (`flip-x`/`flip-y` classes, never a style attribute). Groups nest to any depth. With `at: {x, y}` it is a point menu: no button, open on mount, `position: fixed` at the point (`placeAtPoint` in `placement.ts` keeps it inside the viewport, set with `style:left` and `style:top` only), the list named by `label`, the browser's context menu prevented and `onclose(how)` called once, with `escape`, `select` or `leave`, when it closes itself                                                                                                        |
 | `../menu/AboutDialog.svelte`        | A native `<dialog>` opened with `showModal()`: one `<table>` (caption, `Component`/`Version`/`Link` column headers) with a row for the web client, the proxy ("not connected" without a version) and one per loaded plugin package (`packages` prop, from `state.packages`); each row's Link cell holds its repository link (`bastproxy-webclient on GitHub`, `bastproxy on GitHub`) or an https `<name> home page` link, and is empty for a package without a url; a small "dev" tag beside the web client, proxy or package version that `isDevVersion` (`lib/version.ts`) finds to be a `.dev` or `+local` build, and an x close button; Escape and a click on the backdrop close it |
 | `../windows/`                       | The data windows (see Data windows below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `StatusBar.svelte`                  | The connection status, the connection message, the login notice and, on `login-expired`, a "Log in" link (`loginHref`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -512,7 +512,42 @@ box, 18 px exit stubs. The map draws the character's level only (z 0, where the 
 `pos` 0,0,0); an exit to another level gets an up or down mark. Room fills come only from the
 `colors` map core sends, with `#222222` for a terrain it lacks; the client has no colour table of
 its own. `App` and `PoppedWindow` pass the topic hints through `withLocalMapHints`, which gives the
-topic the title "Local Map" unless the proxy sets one. The map has no click handlers.
+topic the title "Local Map" unless the proxy sets one.
+
+A session that may send requests acts on the map. `DataWindow` renders `RoomMap.svelte` in place of
+the bare `LocalMap` when its source has `request` and `state` (the `Connection` that `App` and
+`PoppedWindow` pass has both; a source without them, or a view-only session, gets the bare map: no tab stop,
+handlers, menu or dialog). `RoomMap` turns pointer and key input into `client.mapper.*` requests
+(`requests.ts`, shaped like `layouts/layouts.ts`): `goto`, `walkto`, `stop`, `room` and `note`. The rules
+live in `gestures.ts` (the pointer and key listeners, one attachment on the focusable surface):
+
+- A plain primary click on a room sends `goto`, unless the press moved more than 4 px (10 px for a
+  touch), ended on another room, was the second click of a double click, or began while a menu was
+  open (the press dismisses it).
+- Ctrl+click anywhere sends `stop` and never `goto`. macOS reports Ctrl+click as a `contextmenu` with
+  `button === 0`, which counts as stop once per press.
+- A right-click on a room, the ContextMenu key, Shift+F10 or a 500 ms touch press opens the menu. The
+  click after a long press is swallowed and Android's own `contextmenu` for it is ignored. A
+  right-click on empty space keeps the browser's menu.
+- The surface is one tab stop (`role="application"`, the keys in its `aria-label`). Arrows move a
+  cursor with `cursor.ts` (`nextRoom`: the visible room in that direction with the smallest sideways
+  offset), Home returns to the current room, Enter sends `goto` and a printable key goes to the input
+  line. `LocalMap` draws the cursor with its `selected` prop, and every room `<g>` carries `data-uid`.
+
+`WindowShell` owns the focus (`data-owns-focus`), so `keepFocus` ignores clicks and keys inside the
+window; `RoomMap` therefore calls `focusInput()` itself after a mouse action and when a menu or dialog
+closes, and focuses its surface instead after something the keyboard opened. The menu, the message
+line and the dialogs are siblings of the surface, not children, so events inside a `<dialog>` never
+reach its gestures. The message line (`role="status"`, with a `role="alert"` for errors, never a timer)
+shows the proxy's `message` as text; `unknown_request` says the proxy does not support the request.
+
+The room menu is `Menu.svelte` in its point mode (see the `Menu.svelte` row) built by `roomMenu.ts`
+from a handlers object. The room is captured when the menu opens, so a map update never retargets
+it. **Room details...** shows the `room` reply in `RoomDetailsDialog.svelte`
+(`DataView` over the reply without its empty values). **Edit note...** opens `RoomFormDialog.svelte`,
+a form dialog with one multi-line field: the note is read first, the field and Save stay off until
+that succeeds, the text is sent as typed (up to 2000 characters) and an empty text removes the note.
+A failed save keeps the dialog and the typed text and shows the error inline.
 
 The details of the map are pure modules beside `localMap.ts`: `exitLines.ts` (whether a compass exit
 fits, which is only a room exactly one cell away in its direction, and the lines and arrowheads between two rooms), `roomInfo.ts` (`isPkRoom`, `kindFill`, the tooltip,
@@ -520,9 +555,32 @@ the line colours) and `visits.ts` (the page-wide history behind the recent line;
 each room the character enters and `LocalMap.svelte` reads it through the shared one-second `clock`).
 `parseLocalMap` sets `detailed` when the data has its own `area` or `areas` key; without it an older
 proxy gets the map of before (no heading, long tooltip, room list, misfit stub, recent line or
-no-recall outline). Each room is a `<g class="room" data-uid>` with one `rect`; the outlines, arrowheads
-and stubs are separate shapes, so a click handler attaches to the group. Everything from the proxy is
+no-recall outline). Each room is a `<g class="room" data-uid>` with one `rect`; the outlines are `rect.ring` shapes
+outside the group, so each carries the same `data-uid` and `gestures.ts` resolves a pointer on either
+(`g.room, rect.ring`); arrowheads and stubs belong to no room. Everything from the proxy is
 drawn as text with presentation attributes, never `{@html}` or an inline style (the CSP).
+
+**Edit and plugin entries.** Each time the menu opens, `RoomMap` sends `client.mapper.actions` with the
+room's uid (`listActions`). A reply for an older menu is dropped. On success `roomMenu.ts` gets a third
+argument and adds, after a separator, **Change exit destination**, **Rename custom exit** (only when
+an exit is not one of the 20 plain names), **Ignore exit mismatches here** (checked when the room's flags
+hold `ignoreexits`; it sends the opposite), **Delete exit** and **Delete room...**, and after another
+separator one entry per plugin action. `unknown_request` and `view_only` add nothing and show nothing;
+any other failure adds nothing and shows its message. The requests are `exitchange`, `exitrename`,
+`ignoreexits`, `exitdel`, `purge` and `action` in `requests.ts`. Their values travel in the request
+data; no command line is built from them. Deleting an exit is not confirmed; deleting a room opens a
+confirmation naming the room, with the focus on Cancel, and its result names the backup.
+
+`actions.ts` knows no action by name. `parseActions` drops a malformed action and one with a required
+argument of a type it cannot draw; `actionForm` builds one field per argument (`exit`, `int`, `text`
+or `bool`), prefilled from the action's `current` in either shape, `{arg: value}` or
+`{dir: {arg: value}}`, read with `Object.hasOwn`; choosing another exit refills the other fields;
+`actionArgs` builds the `args` (an int as a number, an empty optional left out). An action with no
+arguments runs at once. Labels key the menu and Svelte throws on a repeat, so `roomMenu.ts` cuts a
+label to 60 characters and makes it unique with the action name or a counter, never dropping it.
+`RoomFormDialog` takes a `model` of typed fields (or none, for a confirmation) next to its note
+text area; a failed request keeps the dialog and the typed values and shows the error inline, and a
+result for a dialog closed meanwhile goes to the message line.
 
 | File (`src/lib/windows/`) | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -540,7 +598,7 @@ drawn as text with presentation attributes, never `{@html}` or an inline style (
 | `../view/lineLimit.ts`    | `setLineLimitContext`/`lineLimit` (the window's `max_lines` for the view inside it) and `newestLines`, which keeps the newest lines |
 | `WindowShell.svelte`      | The window chrome: title bar (with an optional `badge` after the title), drag, resize, keyboard, menu, shade, close, tab bar, the hidden colour input and the CSSOM geometry, font and colours. Content goes in its `children` snippet, which receives a `WindowTabs`                                                                                                                                                                                   |
 | `testing/`                | `TabbedContent.svelte`, `TabbedShell.svelte` and `RenamableShell.svelte` (a `TabbedShell` with `rename(next)`, to change the title after mount), fixtures for the shell's tests                                                                                                                                                                                                                                                                         |
-| `../map/`                 | The local map: `localMap.ts` (model) and `LocalMap.svelte` (SVG renderer), used by `DataWindow` for the topic `client.mapper.local`                                                                                                                                                                                                                                                                                                                     |
+| `../map/`                 | The local map: `localMap.ts` (model) and `LocalMap.svelte` (SVG renderer, with `data-uid` on each room and a `selected` cursor), used by `DataWindow` for the topic `client.mapper.local`; `RoomMap.svelte` (the surface, menu, message line and dialogs), `gestures.ts`, `cursor.ts`, `requests.ts`, `roomMenu.ts`, `actions.ts` (plugin action forms), `RoomFormDialog.svelte` and `RoomDetailsDialog.svelte` make it act on the proxy's mapper requests |
 | `DataView.svelte`         | The recursive renderer                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `countdown.ts`            | `remainingSeconds(endEpochS, nowMs)` (never below zero), `formatRemaining(seconds, format)` (`auto`: `m:ss`, `h:mm:ss` from an hour; `mm:ss`: total minutes, two digits at least; `h:mm:ss`: always hours) and `COUNTDOWN_FORMATS`                                                                                                                                                                                                                      |
 | `clock.ts`                | `clock`, a readable of the current time in ms that ticks every second; one interval for the page, running only while something is subscribed                                                                                                                                                                                                                                                                                                            |
@@ -1125,7 +1183,7 @@ Tests: `layouts.test.ts`, `menu.test.ts`, `LayoutDialog.test.ts`, the `request` 
 the way the plugin does): save then load, loading closes other windows, rename, default and delete, an
 error in the dialog, the startup default and when it is skipped, view-only and a missing plugin, a saved layout restoring a window's colours and transparency, and a layout's global appearance recolouring windows and a layout without one clearing it.
 `e2e/popout.spec.ts` drives two pages of one context on a mocked proxy (`context.routeWebSocket`): the popped tab shows the window alone while the main page hides it and marks the menu, a live update reaches the tab, a link click sends its `call` on the tab's own socket, a click on a tab sends `tab_selected` on the tab's own socket, closing the tab brings the window back, a reload of the main page does not show it twice, bringing it back from the menu or the tab's Return button closes the tab, and a blocked `window.open` shows the alert.
-`e2e/header-rows.spec.ts` drives a mocked view with `header_rows` and checks the band's height, clipping, colours and width. `e2e/a11y.spec.ts` runs axe with the Load submenu open and with the Save dialog open.
+`e2e/map-actions.spec.ts` drives the Map window against a mocked proxy: a click sends `goto` and the focus returns to the input line, Ctrl+click sends `stop`, a drag sends nothing, the right-click menu walks, shows the details and edits the note, the keyboard moves the cursor and opens the menu, a view-only session gets the bare map, an old proxy and a failure show their messages as text, and a popped-out Map window uses its own socket; the edit entries are covered too: deleting a room with Cancel and then a confirm, a plugin action's form, deleting an exit, an older proxy that shows no edit entries and no error, a view-only session that sends no `actions` request, and a popped-out tab; none of them may raise a page or CSP error. `e2e/header-rows.spec.ts` drives a mocked view with `header_rows` and checks the band's height, clipping, colours and width. `e2e/a11y.spec.ts` runs axe with the Load submenu open, with the Save dialog open, with the Map window's room menu and its exit submenu open, and with a plugin action's form and the delete room confirmation open.
 
 ## Plugin menu
 

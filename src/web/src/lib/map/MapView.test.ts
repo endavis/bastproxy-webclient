@@ -28,8 +28,11 @@ function build(): LocalMapData {
 }
 const map = build();
 
-function render(): void {
-  app = mount(LocalMap, { target, props: { map } });
+function render(selected?: string | null): void {
+  app = mount(LocalMap, {
+    target,
+    props: { map, ...(selected === undefined ? {} : { selected }) },
+  });
   flushSync();
 }
 
@@ -88,5 +91,28 @@ describe("LocalMap.svelte", () => {
     if (app) void unmount(app);
     app = undefined;
     expect(disconnect).toHaveBeenCalled();
+  });
+
+  it("names each room's uid on its group", () => {
+    render();
+    const uids = [...target.querySelectorAll("g.room")].map((room) =>
+      room.getAttribute("data-uid"),
+    );
+    expect(uids).toEqual(["1", "2"]);
+  });
+
+  it("marks the selected room only", () => {
+    render("2");
+    expect(target.querySelector("g.room.selected")?.getAttribute("data-uid")).toBe("2");
+    expect(target.querySelectorAll("g.room.selected")).toHaveLength(1);
+  });
+
+  it("marks no room when nothing is selected", () => {
+    render();
+    expect(target.querySelector("g.room.selected")).toBeNull();
+    if (app) void unmount(app);
+    target.replaceChildren();
+    render(null);
+    expect(target.querySelector("g.room.selected")).toBeNull();
   });
 });

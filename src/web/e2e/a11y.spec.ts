@@ -851,3 +851,118 @@ test("axe finds nothing with a prompt colour picker open", async ({ page }) => {
   await expect(dialog.getByRole("radio", { name: "Bright red (@R)", exact: true })).toBeFocused();
   expect(await violations(page)).toEqual([]);
 });
+
+/** A mocked proxy with the local map, answering the mapper's requests with one made-up action. */
+async function mapProxy(page: Page): Promise<void> {
+  const room = (uid: string, x: number, exits: unknown[]): Record<string, unknown> => ({
+    uid,
+    name: `Room ${uid}`,
+    terrain: "road",
+    pos: { x, y: 0, z: 0 },
+    flags: [],
+    markers: [],
+    exits,
+  });
+  const local = {
+    uid: "1",
+    depth: 10,
+    layout: "stored",
+    colors: { road: "#336699", "": "#222222" },
+    rooms: [
+      room("1", 0, [
+        { dir: "e", touid: "2", unexplored: false },
+        { dir: "cave", touid: "2", unexplored: false },
+      ]),
+      room("2", 1, []),
+    ],
+  };
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    ws.onMessage((data) => {
+      const message = JSON.parse(String(data)) as Record<string, unknown>;
+      if (message["type"] === "subscribe") {
+        ws.send(snapshot(String(message["topic"]), local));
+      } else if (message["type"] === "request") {
+        const reply =
+          message["name"] === "client.mapper.actions"
+            ? {
+                actions: [
+                  {
+                    name: "setsign",
+                    label: "Set sign",
+                    args: [
+                      { name: "exit", label: "Exit", type: "exit", required: true },
+                      {
+                        name: "level",
+                        label: "Level",
+                        type: "int",
+                        required: true,
+                        min: 1,
+                        max: 9,
+                      },
+                      { name: "text", label: "Text", type: "text", required: false },
+                      { name: "lit", label: "Lit", type: "bool", required: false },
+                    ],
+                  },
+                ],
+              }
+            : {};
+        ws.send(
+          JSON.stringify({
+            v: 1,
+            type: "response",
+            id: message["id"],
+            name: message["name"],
+            ok: true,
+            data: reply,
+          }),
+        );
+      }
+    });
+    ws.send(hello("9.9", ["client.mapper.local"]));
+  });
+  await page.goto("/");
+  await expect(page.getByText("Connected to proxy 9.9")).toBeVisible();
+  await toggleWindow(page, "Local Map");
+  await expect(page.getByRole("region", { name: "Local Map" }).locator("g.room")).toHaveCount(2);
+}
+
+test("axe finds nothing with the map's room menu and its exit submenu open", async ({ page }) => {
+  await mapProxy(page);
+  await page
+    .getByRole("region", { name: "Local Map" })
+    .locator('g.room[data-uid="1"] rect')
+    .click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Set sign", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Delete exit ▸", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "cave -> 2", exact: true })).toBeVisible();
+  // The menu covers the map's room labels, and axe cannot judge the contrast of text a popup
+  // covers, so the map is left out here. The other two tests check it with a dialog open.
+  const results = await new AxeBuilder({ page }).exclude("svg").analyze();
+  expect(results.violations.map((result) => result.id)).toEqual([]);
+  expect(results.incomplete.filter((result) => result.id === "color-contrast")).toEqual([]);
+});
+
+test("axe finds nothing with a plugin action's form open", async ({ page }) => {
+  await mapProxy(page);
+  await page
+    .getByRole("region", { name: "Local Map" })
+    .locator('g.room[data-uid="1"] rect')
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Set sign", exact: true }).click();
+  const form = page.getByRole("dialog", { name: /Set sign/ });
+  await form.getByLabel("Level").fill("12");
+  await form.getByRole("button", { name: "Run" }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("axe finds nothing with the delete room confirmation open", async ({ page }) => {
+  await mapProxy(page);
+  await page
+    .getByRole("region", { name: "Local Map" })
+    .locator('g.room[data-uid="2"] rect')
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete room...", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Delete room 2 Room 2?" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});

@@ -239,7 +239,7 @@ type Frame = "current" | "unexplored" | "pk" | "norecall" | "plain";
 
 const RING_WIDTH = { pk: 3, norecall: 1.5, note: 2 } as const;
 
-interface DrawnRoom {
+export interface DrawnRoom {
   uid: string;
   /** The css classes after `room`: current, unexplored, noportal, norecall. */
   classes: string;
@@ -273,6 +273,8 @@ interface DrawnMark {
 
 /** An outline around a room's box, outside its border. */
 interface DrawnRing {
+  /** The room the ring belongs to, so a click on it counts as a click on the room. */
+  uid: string;
   cls: string;
   x: number;
   y: number;
@@ -352,6 +354,7 @@ function look(room: LocalRoom, map: LocalMapData, unexplored: boolean): Look {
   for (const ring of wanted) {
     const size = BOX + 2 * (extent + ring.width / 2);
     rings.push({
+      uid: room.uid,
       cls: `ring ${ring.cls}`,
       x: cx - size / 2,
       y: cy - size / 2,
