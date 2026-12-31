@@ -349,8 +349,48 @@ describe("drawLocalMap exits", () => {
     expect(only(drawn.links).cls).toBe("link");
   });
 
-  it("draws an exit to a room several cells away as a line", () => {
-    const drawn = link(detailed([room("1", 0, 0, { exits: [exit("e", "2")] }), room("2", 3, 0)]));
+  it.each([
+    ["n", 0, -1],
+    ["s", 0, 1],
+    ["e", 1, 0],
+    ["w", -1, 0],
+    ["ne", 1, -1],
+    ["nw", -1, -1],
+    ["se", 1, 1],
+    ["sw", -1, 1],
+  ])("joins a room one cell away to the %s with a line", (dir, dx, dy) => {
+    const drawn = link(detailed([room("1", 0, 0, { exits: [exit(dir, "2")] }), room("2", dx, dy)]));
+    expect(only(drawn.links)).toMatchObject({ x2: dx * 88, y2: dy * 88 });
+    expect(drawn.stubs).toEqual([]);
+  });
+
+  it("draws a stub both ways, naming the target, for a room two cells away with a gap", () => {
+    const drawn = link(
+      detailed([
+        room("1", 0, 0, { exits: [exit("e", "2")] }),
+        room("2", 2, 0, { exits: [exit("w", "1")] }),
+      ]),
+    );
+    expect(drawn.links).toEqual([]);
+    expect(drawn.stubs.map((s) => s.cls)).toEqual(["misfit", "misfit"]);
+    expect(drawn.rooms[0]?.tip).toContain("e to 2 Room 2");
+    expect(drawn.rooms[1]?.tip).toContain("w to 1 Room 1");
+  });
+
+  it("draws the line for the fitting direction and the stub for the other", () => {
+    const drawn = link(
+      detailed([
+        room("1", 0, 0, { exits: [exit("n", "2")] }),
+        room("2", 0, -1, { exits: [exit("e", "1")] }),
+      ]),
+    );
+    expect(only(drawn.links)).toMatchObject({ x1: 0, y1: 0, x2: 0, y2: -88 });
+    expect(drawn.stubs.map((s) => s.cls)).toEqual(["misfit"]);
+    expect(drawn.stubs[0]).toMatchObject({ x1: 16, y1: -88 });
+  });
+
+  it("still draws the long line for an older proxy", () => {
+    const drawn = link(older([room("1", 0, 0, { exits: [exit("e", "2")] }), room("2", 3, 0)]));
     expect(only(drawn.links)).toMatchObject({ x1: 0, x2: 264 });
     expect(drawn.stubs).toEqual([]);
   });

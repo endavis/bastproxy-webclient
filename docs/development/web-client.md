@@ -515,7 +515,7 @@ its own. `App` and `PoppedWindow` pass the topic hints through `withLocalMapHint
 topic the title "Local Map" unless the proxy sets one. The map has no click handlers.
 
 The details of the map are pure modules beside `localMap.ts`: `exitLines.ts` (whether a compass exit
-fits, the lines and arrowheads between two rooms), `roomInfo.ts` (`isPkRoom`, `kindFill`, the tooltip,
+fits, which is only a room exactly one cell away in its direction, and the lines and arrowheads between two rooms), `roomInfo.ts` (`isPkRoom`, `kindFill`, the tooltip,
 the line colours) and `visits.ts` (the page-wide history behind the recent line; `DataWindow` records
 each room the character enters and `LocalMap.svelte` reads it through the shared one-second `clock`).
 `parseLocalMap` sets `detailed` when the data has its own `area` or `areas` key; without it an older

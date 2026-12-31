@@ -62,8 +62,9 @@ recall from is purple. With an older proxy no outline is purple.
 
 ### Exits
 
-- A grey line is an exit between two rooms. A line may run past empty cells to a room further away,
-  but not through another room.
+- A grey line is an exit between two rooms. A compass exit is a line only to the room exactly one
+  cell away in its direction. Exits without a compass direction (such as `enter portal`) are lines
+  to wherever the room is drawn.
 - A red line is an exit you cannot use now (for example a level lock you have not reached). Red here
   means "you cannot go this way now", not "this exit has a lock": an exit with a requirement you meet
   is drawn as any other.
@@ -71,8 +72,11 @@ recall from is purple. With an older proxy no outline is purple.
   differ, the line is two halves, each coloured for the room it touches.
 - A thick line joins two rooms you were in during the last 3 minutes. It thins by itself as time
   passes.
-- A grey dashed stub is a compass exit the layout does not fit: it leads to a room that is not where
-  the exit points, or to the room itself.
+- A grey dashed stub is a compass exit the layout does not fit: it leads to a room that is not
+  exactly one cell away in that direction (even one further along the same direction with empty
+  cells between), or to the room itself. Hover the room to see where its exits lead. A stub is red
+  when the exit is locked and has an arrowhead when it is one way. A proxy that does not send the
+  area keeps drawing such exits as plain lines.
 
 ### Areas, names and hover
 

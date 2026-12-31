@@ -1,8 +1,6 @@
 // The lines between two rooms of the local map and the arrowheads of one-way exits. Pure
 // geometry: positions in, shapes out.
 
-/** The most cells an exit may span and still be drawn as a line. */
-export const MAX_SPAN = 50;
 const ARROW_LENGTH = 8;
 const ARROW_HALF_WIDTH = 4;
 
@@ -42,29 +40,12 @@ export function addDirection(
 }
 
 /**
- * Whether a compass exit from `from` to `to` fits the layout: the target is a whole number of
- * cells (1 to `MAX_SPAN`) away along the exit's vector and no room in `cells` sits between. `cells`
- * holds the `"x,y"` of every drawn room.
+ * Whether a compass exit from `from` to `to` fits the layout: the target is exactly one cell away
+ * along the exit's vector. A room further along the same direction does not fit, even with only
+ * empty cells between, as in the original mapper.
  */
-export function exitFits(
-  from: Point,
-  to: Point,
-  vector: readonly [number, number],
-  cells: ReadonlySet<string>,
-): boolean {
-  const [vx, vy] = vector;
-  const span = vx !== 0 ? (to.x - from.x) / vx : (to.y - from.y) / vy;
-  if (!Number.isInteger(span) || span < 1 || span > MAX_SPAN) return false;
-  if (to.x - from.x !== span * vx || to.y - from.y !== span * vy) return false;
-  for (let step = 1; step < span; step += 1) {
-    if (cells.has(cellKey(from.x + step * vx, from.y + step * vy))) return false;
-  }
-  return true;
-}
-
-/** The key of a room cell, for `exitFits`. */
-export function cellKey(x: number, y: number): string {
-  return `${x},${y}`;
+export function exitFits(from: Point, to: Point, vector: readonly [number, number]): boolean {
+  return to.x - from.x === vector[0] && to.y - from.y === vector[1];
 }
 
 function round(value: number): number {

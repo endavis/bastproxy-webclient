@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { addDirection, cellKey, exitFits, MAX_SPAN, pairLines, stubArrow } from "./exitLines";
+import { addDirection, exitFits, pairLines, stubArrow } from "./exitLines";
 
-const cells = (...spots: [number, number][]): Set<string> =>
-  new Set(spots.map(([x, y]) => cellKey(x, y)));
 const end = (
   x: number,
   y: number,
@@ -32,17 +30,23 @@ describe("addDirection", () => {
 });
 
 describe("exitFits", () => {
-  const n = [0, -1] as const;
-  const se = [1, 1] as const;
+  const vectors: [string, readonly [number, number]][] = [
+    ["n", [0, -1]],
+    ["s", [0, 1]],
+    ["e", [1, 0]],
+    ["w", [-1, 0]],
+    ["ne", [1, -1]],
+    ["nw", [-1, -1]],
+    ["se", [1, 1]],
+    ["sw", [-1, 1]],
+  ];
 
-  it("fits a neighbour along the vector", () => {
-    expect(exitFits({ x: 0, y: 0 }, { x: 0, y: -1 }, n, cells())).toBe(true);
-    expect(exitFits({ x: 2, y: 3 }, { x: 3, y: 4 }, se, cells())).toBe(true);
+  it.each(vectors)("fits a room one cell away to the %s", (_dir, [vx, vy]) => {
+    expect(exitFits({ x: 2, y: 3 }, { x: 2 + vx, y: 3 + vy }, [vx, vy])).toBe(true);
   });
 
-  it("fits a room several cells away when no room sits between", () => {
-    expect(exitFits({ x: 0, y: 0 }, { x: 0, y: -3 }, n, cells([0, 0], [0, -3]))).toBe(true);
-    expect(exitFits({ x: 0, y: 0 }, { x: 0, y: -3 }, n, cells([0, -2]))).toBe(false);
+  it.each(vectors)("does not fit a room two cells away to the %s", (_dir, [vx, vy]) => {
+    expect(exitFits({ x: 0, y: 0 }, { x: 2 * vx, y: 2 * vy }, [vx, vy])).toBe(false);
   });
 
   it.each([
@@ -50,13 +54,9 @@ describe("exitFits", () => {
     ["off the line", { x: 1, y: -1 }],
     ["its own cell", { x: 0, y: 0 }],
     ["a fraction away", { x: 0, y: -1.5 }],
-    ["too far", { x: 0, y: -(MAX_SPAN + 1) }],
+    ["further along", { x: 0, y: -3 }],
   ])("does not fit %s", (_name, to) => {
-    expect(exitFits({ x: 0, y: 0 }, to, n, cells())).toBe(false);
-  });
-
-  it("fits the farthest span", () => {
-    expect(exitFits({ x: 0, y: 0 }, { x: 0, y: -MAX_SPAN }, n, cells())).toBe(true);
+    expect(exitFits({ x: 0, y: 0 }, to, [0, -1])).toBe(false);
   });
 });
 

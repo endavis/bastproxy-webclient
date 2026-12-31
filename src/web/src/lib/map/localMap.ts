@@ -6,7 +6,6 @@ import type { ProviderHints } from "../protocol/hints";
 import { pickText } from "../view/contrast";
 import {
   addDirection,
-  cellKey,
   exitFits,
   pairLines,
   stubArrow,
@@ -375,7 +374,6 @@ function look(room: LocalRoom, map: LocalMapData, unexplored: boolean): Look {
 export function drawLocalMap(map: LocalMapData, recent: ReadonlySet<string> = NO_ROOMS): DrawnMap {
   const byUid = new Map(map.rooms.map((room) => [room.uid, room]));
   const level = map.rooms.filter((room) => room.z === 0);
-  const cells = new Set(level.map((room) => cellKey(room.x, room.y)));
   const looks = new Map<string, Look>();
   for (const room of level) {
     looks.set(
@@ -439,7 +437,7 @@ export function drawLocalMap(map: LocalMapData, recent: ReadonlySet<string> = NO
       }
       const there = looks.get(target.uid);
       if (there === undefined) continue;
-      if (vector !== undefined && !exitFits(room, target, vector, cells)) {
+      if (vector !== undefined && !exitFits(room, target, vector)) {
         // A compass exit the layout does not fit, or one to its own room.
         if (map.detailed) {
           const line = stub(here, vector, withState("misfit", exit));

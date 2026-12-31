@@ -183,3 +183,20 @@ test("the line between rooms just walked is thick, and red shows only on PK and 
     "rgb(255, 51, 51)",
   );
 });
+
+test("an exit to a room two cells away is a dashed stub, not a line", async ({ page }) => {
+  const push = await start(page);
+  await toggleWindow(page, TITLE);
+  const data = market("1");
+  const rooms = (data["rooms"] as Record<string, unknown>[]).map((item) =>
+    item["uid"] === "3" ? { ...item, pos: { x: 3, y: 0, z: 0 } } : item,
+  );
+  push({ ...data, rooms });
+  await expect(region(page).locator("g.room")).toHaveCount(3);
+  // Room 1 reaches room 2 (one cell), room 2 reaches room 3 (a gap): one line and one stub.
+  await expect(region(page).locator("line.link")).toHaveCount(1);
+  await expect(region(page).locator("line.misfit")).toHaveCount(1);
+  await expect(region(page).locator('g.room[data-uid="2"] title')).toContainText(
+    "Exits: e to 3 Dock gate",
+  );
+});
