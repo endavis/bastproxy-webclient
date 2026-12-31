@@ -277,6 +277,18 @@ describe("RoomMap edit entries", () => {
     expect(status()).toBe("Exit n now leads to 3.");
   });
 
+  it("starts the destination on where the exit leads now, empty when unexplored", async () => {
+    render();
+    await openMenu();
+    await choose("Change exit destination", "n -> 2");
+    expect(control("Destination room number").value).toBe("2");
+    press("Cancel");
+    await settle();
+    await openMenu();
+    await choose("Change exit destination", "w -> unexplored");
+    expect(control("Destination room number").value).toBe("");
+  });
+
   it("labels unexplored exits and asks for a destination", async () => {
     render();
     await openMenu();

@@ -100,6 +100,7 @@ a line at its bottom edge, such as `going to 1234`. The line stays until your ne
 beside it clears it.
 
 - A click on the room you are in goes there too.
+- A click or right-click on a room's outline (the PK, no-recall or note ring) counts as one on the room.
 - A press that moves more than a few pixels is a drag, not a click, and so is a press that ends on
   another room. The second click of a double click does nothing.
 - Clicking while a room menu is open only closes the menu.
@@ -154,7 +155,8 @@ If the save fails, the window stays open with what you typed and shows the proxy
 
 1. Right-click the room and choose **Change exit destination**. Each exit is listed as the
    direction, then an arrow and where it leads, or `unexplored`.
-2. Pick the exit, type the number of the room it should lead to and choose **Change**.
+2. Pick the exit. The box starts with the number of the room it leads to now (empty for an unexplored
+   exit); type the number of the room it should lead to and choose **Change**.
 
 To rename an exit that has a custom name (one that is not `n`, `s`, `e`, `w`, `u`, `d`, the diagonals
 or their long forms), choose **Rename custom exit**, pick it, type the new name and choose **Rename**.
@@ -208,13 +210,13 @@ The map is one tab stop. Tab to it, then:
 
 | Key | What it does |
 | :--- | :--- |
-| Arrow keys | Move a cursor (a dashed outline) to the nearest drawn room in that direction; rooms outside the drawn area are skipped |
+| Arrow keys | Move a cursor (a yellow dashed outline) to the nearest drawn room in that direction; rooms outside the drawn area are skipped |
 | **Home** | Puts the cursor back on your room |
 | **Enter** | Goes to the room under the cursor |
 | **Menu** key or **Shift+F10** | Opens the room menu for the room under the cursor |
 | A letter, digit or other character | Moves to the input line and types it there |
 
-A screen reader announces the room the cursor moves to. After you close a menu or window you opened
+A screen reader announces the number and name of the room the cursor moves to; **Room details...** has the rest. After you close a menu or window you opened
 with the keyboard, the focus comes back to the map.
 
 ## I want to use the map on a touch screen

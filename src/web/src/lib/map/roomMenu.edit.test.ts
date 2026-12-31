@@ -15,7 +15,18 @@ function roomWith(dirs: [string, string][], flags: string[] = []): LocalRoom {
     z: 0,
     flags,
     markers: [],
-    exits: dirs.map(([dir, touid]) => ({ dir, touid, unexplored: touid === "-1" })),
+    area: "",
+    note: "",
+    details: "",
+    kind: "",
+    exits: dirs.map(([dir, touid]) => ({
+      dir,
+      touid,
+      unexplored: touid === "-1",
+      hasRequirement: false,
+      locked: false,
+      oneWay: false,
+    })),
   };
 }
 

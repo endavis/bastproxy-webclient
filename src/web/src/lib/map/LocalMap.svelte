@@ -60,6 +60,7 @@
     {#each drawn.rings as ring, index (index)}
       <rect
         class={ring.cls}
+        data-uid={ring.uid}
         x={ring.x}
         y={ring.y}
         width={ring.size}
@@ -178,7 +179,8 @@
   .ring.note {
     stroke: #22a055;
   }
-  .room.selected rect {
+  .room.selected rect,
+  .room.selected rect[class] {
     stroke: #fc0;
     stroke-width: 3;
     stroke-dasharray: 6 3;

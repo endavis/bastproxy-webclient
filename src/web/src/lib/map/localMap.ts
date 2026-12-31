@@ -273,6 +273,8 @@ interface DrawnMark {
 
 /** An outline around a room's box, outside its border. */
 interface DrawnRing {
+  /** The room the ring belongs to, so a click on it counts as a click on the room. */
+  uid: string;
   cls: string;
   x: number;
   y: number;
@@ -352,6 +354,7 @@ function look(room: LocalRoom, map: LocalMapData, unexplored: boolean): Look {
   for (const ring of wanted) {
     const size = BOX + 2 * (extent + ring.width / 2);
     rings.push({
+      uid: room.uid,
       cls: `ring ${ring.cls}`,
       x: cx - size / 2,
       y: cy - size / 2,

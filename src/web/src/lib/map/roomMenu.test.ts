@@ -13,6 +13,10 @@ const room: LocalRoom = {
   z: 0,
   flags: [],
   markers: [],
+  area: "",
+  note: "",
+  details: "",
+  kind: "",
   exits: [],
 };
 

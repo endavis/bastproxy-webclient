@@ -555,8 +555,9 @@ the line colours) and `visits.ts` (the page-wide history behind the recent line;
 each room the character enters and `LocalMap.svelte` reads it through the shared one-second `clock`).
 `parseLocalMap` sets `detailed` when the data has its own `area` or `areas` key; without it an older
 proxy gets the map of before (no heading, long tooltip, room list, misfit stub, recent line or
-no-recall outline). Each room is a `<g class="room" data-uid>` with one `rect`; the outlines, arrowheads
-and stubs are separate shapes, so a click handler attaches to the group. Everything from the proxy is
+no-recall outline). Each room is a `<g class="room" data-uid>` with one `rect`; the outlines are `rect.ring` shapes
+outside the group, so each carries the same `data-uid` and `gestures.ts` resolves a pointer on either
+(`g.room, rect.ring`); arrowheads and stubs belong to no room. Everything from the proxy is
 drawn as text with presentation attributes, never `{@html}` or an inline style (the CSP).
 
 **Edit and plugin entries.** Each time the menu opens, `RoomMap` sends `client.mapper.actions` with the

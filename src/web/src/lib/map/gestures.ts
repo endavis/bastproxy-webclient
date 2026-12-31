@@ -56,7 +56,7 @@ const ARROWS: Readonly<Record<string, Direction>> = {
 
 function roomUid(target: EventTarget | null): string | null {
   if (!(target instanceof Element)) return null;
-  return target.closest("g.room")?.getAttribute("data-uid") ?? null;
+  return target.closest("g.room, rect.ring")?.getAttribute("data-uid") ?? null;
 }
 
 /** Attach the pointer and key handling to the map's surface. */

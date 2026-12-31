@@ -275,6 +275,7 @@
 
   const edits: EditHandlers = {
     changeExit: (room, dir) => {
+      const current = room.exits.find((exit) => exit.dir === dir);
       openForm({
         title: `Exit ${dir} of room ${room.uid} ${room.name}`.trim(),
         submitLabel: "Change",
@@ -288,7 +289,8 @@
               nonEmpty: true,
             },
           ],
-          values: [""],
+          // Starts on where the exit leads now, empty for an unexplored one.
+          values: [current === undefined || current.unexplored ? "" : current.touid],
         },
         send: (typed) => changeExit(source, room.uid, dir, typedText(typed).trim()),
       });
@@ -374,7 +376,7 @@
 
   function announce(uid: string): void {
     const room = drawn.rooms.find((candidate) => candidate.uid === uid);
-    announcement = room?.tip ?? "";
+    announcement = room?.tip.split("\n")[0] ?? "";
   }
 
   function move(direction: Direction): void {

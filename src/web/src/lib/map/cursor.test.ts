@@ -7,16 +7,20 @@ function room(uid: string, cx: number, cy: number): DrawnRoom {
   return {
     uid,
     classes: "",
+    frame: "plain",
     tip: uid,
+    line: uid,
     x: cx - 16,
     y: cy - 16,
     cx,
     cy,
+    rx: 0,
     fill: "#000",
     ink: "#fff",
     number: uid,
     markers: "",
     name: "",
+    nameY: cy + 29,
   };
 }
 
