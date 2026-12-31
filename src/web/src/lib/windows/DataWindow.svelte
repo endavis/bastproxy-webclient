@@ -8,6 +8,7 @@
   import type { MenuItem } from "../menu/items";
   import LocalMap from "../map/LocalMap.svelte";
   import { LOCAL_MAP_TOPIC, parseLocalMap } from "../map/localMap";
+  import { pageVisits } from "../map/visits";
   import type { WindowAction } from "../protocol/windowActions";
   import { focusInput } from "../terminal/focus";
   import { linkTitle } from "../view/links";
@@ -160,10 +161,16 @@
   $effect(() => {
     const store = source.subscribe(topic);
     const stop = store.subscribe((value) => {
+      // Record the room before the map draws, so its recent line counts the room just entered.
+      if (topic === LOCAL_MAP_TOPIC && value.status === "ready" && value.unavailable === null) {
+        const here = parseLocalMap(value.data);
+        if (here !== null) pageVisits.seen(here.uid);
+      }
       topicState = value;
     });
     return () => {
       stop();
+      if (topic === LOCAL_MAP_TOPIC) pageVisits.stop();
       source.unsubscribe(topic);
     };
   });
