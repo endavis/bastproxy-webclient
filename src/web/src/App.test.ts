@@ -970,6 +970,31 @@ describe("App data windows", () => {
         },
       );
 
+      it("a null update hides an auto local map window and a map reopens it as it was", async () => {
+        const mapHints = { "client.mapper.local": { open_on_change: true } };
+        const mapData = {
+          uid: "1",
+          colors: {},
+          rooms: [{ uid: "1", name: "Square", pos: { x: 0, y: 0, z: 0 }, exits: [] }],
+        };
+        render(makeConnection());
+        helloWith(last(), ["client.mapper.local"], mapHints);
+        last().receive({ type: "update", topic: "client.mapper.local", data: mapData });
+        expect(section()).not.toBeNull();
+        target.querySelector<HTMLButtonElement>('button[aria-label^="Shade "]')?.click();
+        await tick();
+        flushSync();
+        const rectBefore = section()?.getAttribute("style");
+        last().receive({ type: "update", topic: "client.mapper.local", data: null });
+        await tick();
+        flushSync();
+        expect(section()).toBeNull();
+        last().receive({ type: "update", topic: "client.mapper.local", data: mapData });
+        expect(section()).not.toBeNull();
+        expect(section()?.classList.contains("shaded")).toBe(true);
+        expect(section()?.getAttribute("style")).toBe(rectBefore);
+      });
+
       it("an empty snapshot hides a window restored as open", async () => {
         localStorage.setItem(
           key("test.quest"),

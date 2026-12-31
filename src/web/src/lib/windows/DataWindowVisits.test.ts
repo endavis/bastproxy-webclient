@@ -2,7 +2,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { writable, type Writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pageVisits } from "../map/visits";
+import { pageVisits, RECENT_MS } from "../map/visits";
 import type { TopicState } from "../protocol/stores";
 import DataWindow from "./DataWindow.svelte";
 
@@ -89,5 +89,22 @@ describe("DataWindow local map history", () => {
     expect(pageVisits.recent(Date.now() + 1000).has("dw-x")).toBe(false);
     expect(pageVisits.recent(Date.now() + 1000).has("dw-y")).toBe(false);
     expect(pageVisits.recent(Date.now()).size).toBe(before);
+  });
+});
+
+describe("DataWindow local map with no room known", () => {
+  it("ages the room the character left, and shows it again on return", () => {
+    render("client.mapper.local");
+    store.set({ status: "ready", data: data("dw-a"), unavailable: null });
+    flushSync();
+    const left = Date.now();
+    store.set({ status: "ready", data: null, unavailable: null });
+    flushSync();
+    // Stamped when it was left, no longer current.
+    expect(pageVisits.recent(left + 1000).has("dw-a")).toBe(true);
+    expect(pageVisits.recent(left + RECENT_MS + 1000).has("dw-a")).toBe(false);
+    store.set({ status: "ready", data: data("dw-a"), unavailable: null });
+    flushSync();
+    expect(pageVisits.recent(left + RECENT_MS + 1000).has("dw-a")).toBe(true);
   });
 });
