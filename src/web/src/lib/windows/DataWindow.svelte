@@ -144,6 +144,13 @@
       ? parseLocalMap(topicState.data)
       : null,
   );
+  // The map topic says null while no room is known: a note, not the data view's "null".
+  const waiting = $derived(
+    topic === LOCAL_MAP_TOPIC &&
+      topicState.status === "ready" &&
+      topicState.unavailable === null &&
+      topicState.data === null,
+  );
   // A source that cannot send requests, or says nothing about view-only, gets the bare map.
   const mapSource = $derived<MapSource | null>(
     source.request === undefined || source.state === undefined
@@ -177,6 +184,8 @@
       if (topic === LOCAL_MAP_TOPIC && value.status === "ready" && value.unavailable === null) {
         const here = parseLocalMap(value.data);
         if (here !== null) pageVisits.seen(here.uid);
+        // The room the character left ages like any left room, instead of staying current.
+        else if (value.data === null) pageVisits.stop();
       }
       topicState = value;
     });
@@ -322,6 +331,8 @@
           {:else}
             <LocalMap map={localMap} />
           {/if}
+        {:else if waiting}
+          <p class="note">{hints?.empty ?? "Waiting for data…"}</p>
         {:else if hinted && hints !== null}
           <HintedView value={topicState.data} {hints} />
         {:else}

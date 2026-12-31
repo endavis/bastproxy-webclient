@@ -16,6 +16,7 @@ import {
   stubDialog,
   submitPrompt,
 } from "../view/testing/promptHost";
+import { proxy, rightClick, roomShape, settle } from "../map/testing/roomMap";
 import DataWindow from "./DataWindow.svelte";
 import { stubPointerCapture } from "./testing/pointerCapture";
 
@@ -1493,5 +1494,139 @@ describe("DataWindow window actions", () => {
     });
     expect(section().textContent).toContain("second");
     expect(section().textContent).not.toContain("first");
+  });
+});
+
+describe("DataWindow local map with no room known", () => {
+  const topic = "client.mapper.local";
+  const rect = { x: 0, y: 0, width: 300, height: 200 };
+  let target: HTMLDivElement;
+  let app: ReturnType<typeof mount> | undefined;
+  let store: Writable<TopicState>;
+  let unstub: () => void;
+  const errors: unknown[] = [];
+  const onError = (event: ErrorEvent): void => {
+    errors.push(event.error);
+  };
+
+  beforeEach(() => {
+    unstub = stubDialog();
+    errors.length = 0;
+    window.addEventListener("error", onError);
+    target = document.createElement("div");
+    document.body.append(target);
+    store = writable<TopicState>({ status: "pending" } as TopicState);
+  });
+
+  afterEach(() => {
+    window.removeEventListener("error", onError);
+    if (app) void unmount(app);
+    app = undefined;
+    target.remove();
+    unstub();
+  });
+
+  function renderMap(
+    extra: Record<string, unknown> = {},
+    source: Record<string, unknown> = {},
+    mapTopic = topic,
+  ): void {
+    app = mount(DataWindow, {
+      target,
+      props: {
+        topic: mapTopic,
+        source: { subscribe: () => store, unsubscribe: vi.fn(), ...source },
+        rect,
+        onmove: vi.fn(),
+        onclose: vi.fn(),
+        onremoved: vi.fn(),
+        ...extra,
+      },
+    });
+    flushSync();
+  }
+
+  const ready = (data: unknown): TopicState => ({ status: "ready", data, unavailable: null });
+  const map = (): Record<string, unknown> => ({
+    uid: "1",
+    colors: {},
+    rooms: [
+      { uid: "1", name: "Square", pos: { x: 0, y: 0, z: 0 }, exits: [{ dir: "e", touid: "2" }] },
+      { uid: "2", name: "Lane", pos: { x: 1, y: 0, z: 0 }, exits: [] },
+    ],
+  });
+
+  it("says it is waiting instead of showing null", () => {
+    renderMap();
+    store.set(ready(null));
+    flushSync();
+    expect(target.textContent).toContain("Waiting for data…");
+    expect(target.textContent).not.toContain("null");
+    expect(target.querySelector("svg")).toBeNull();
+  });
+
+  it("uses the hinted empty text", () => {
+    renderMap({ hints: { empty: "No room yet" } });
+    store.set(ready(null));
+    flushSync();
+    expect(target.textContent).toContain("No room yet");
+    expect(target.textContent).not.toContain("Waiting for data");
+  });
+
+  it("draws the map again when one arrives after null", () => {
+    renderMap();
+    store.set(ready(null));
+    flushSync();
+    store.set(ready(map()));
+    flushSync();
+    expect(target.querySelectorAll("svg g.room").length).toBeGreaterThan(0);
+    expect(target.textContent).not.toContain("Waiting for data");
+  });
+
+  it("keeps the data view for other data of the map topic and null of other topics", () => {
+    renderMap();
+    store.set(ready({ hp: 5 }));
+    flushSync();
+    expect(target.textContent).toContain("hp");
+    expect(target.textContent).not.toContain("Waiting for data");
+    void unmount(app as ReturnType<typeof mount>);
+    app = undefined;
+    target.replaceChildren();
+    renderMap({}, {}, "test.alpha");
+    store.set(ready(null));
+    flushSync();
+    expect(target.textContent).not.toContain("Waiting for data");
+  });
+
+  it("drops an open room menu and dialog cleanly when the room goes unknown", async () => {
+    const request = proxy({ room: { uid: "2", name: "Lane", exits: [] } });
+    const state = writable({ viewOnly: false });
+    renderMap({}, { request, state });
+    store.set(ready(map()));
+    flushSync();
+    await rightClick(roomShape(target, "2"));
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    store.set(ready(null));
+    await settle();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(target.textContent).toContain("Waiting for data…");
+
+    store.set(ready(map()));
+    await settle();
+    await rightClick(roomShape(target, "2"));
+    const details = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+      (node) => node.textContent.trim() === "Room details...",
+    );
+    details?.click();
+    await settle();
+    expect(document.querySelector("dialog[open]")).not.toBeNull();
+    store.set(ready(null));
+    await settle();
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    store.set(ready(map()));
+    await settle();
+    expect(target.querySelectorAll("svg g.room").length).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
   });
 });
