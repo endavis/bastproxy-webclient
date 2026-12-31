@@ -211,11 +211,15 @@ open the menu, and adds them only if the proxy answers. They are missing when:
 
 ## I want to zoom the map
 
-- **Wheel:** turn the mouse wheel over the map. Each notch is one step, from 6 steps out to 11 steps
-  in. The map scales around your room, so your room stays where it is on the screen. The wheel does
+- **Wheel:** turn the mouse wheel over the map. Each notch of an ordinary wheel is one step, from 6 steps
+  out to 11 steps in. A trackpad or a fine wheel sends many small turns for one swipe; they add up,
+  so the map zooms one step for each notch's worth of swipe. The map scales around your room, so your room stays where it is on the screen. The wheel does
   not scroll the window or the page while the pointer is over the map. **Ctrl** with the wheel stays
   the browser's own zoom.
-- **Buttons:** **Zoom in** and **Zoom out** sit on the map.
+- **Buttons:** **Zoom in** and **Zoom out** sit in the top right corner of the map. They show while
+  the pointer is over the map or the keyboard focus is in it, and always on a touch screen. While
+  they are not shown, Tab and a screen reader still reach them, and a click goes through them to the
+  map.
 - **Keys:** with the map focused, **Page Up** zooms in and **Page Down** zooms out.
 - **Touch:** put two fingers on the map and move them together or apart (pinch).
 
@@ -267,7 +271,7 @@ reduced motion, the glide is replaced by a jump.
 ## I want to use the map from the keyboard
 
 The map is one tab stop, and the **Zoom in**, **Zoom out** and **Center Map** buttons on it are
-their own tab stops. Tab to the map, then:
+their own tab stops. The zoom buttons show when the focus comes to them. Tab to the map, then:
 
 | Key | What it does |
 | :--- | :--- |

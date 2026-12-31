@@ -4,7 +4,7 @@
 
 import type { Attachment } from "svelte/attachments";
 
-import { wheelSteps } from "./panZoom";
+import { wheelCounter } from "./panZoom";
 
 /** How far a press may move before it is a drag, in pixels. */
 const SLOP = { mouse: 4, touch: 10 } as const;
@@ -68,13 +68,15 @@ export function panGestures(options: PanOptions): PanGestures {
     pinching = false;
   }
 
+  const counter = wheelCounter();
+
   const attach: Attachment<HTMLElement> = (box) => {
     surface = box;
 
     function onwheel(event: WheelEvent): void {
       if (event.ctrlKey) return;
       event.preventDefault();
-      const steps = wheelSteps(event.deltaY);
+      const steps = counter(event.deltaY, event.deltaMode, event.timeStamp);
       if (steps !== 0) options.onwheel(steps);
     }
 

@@ -152,8 +152,35 @@ export function glideStep(pan: Pan, seconds: number): Pan {
   return { x: pan.x * factor, y: pan.y * factor };
 }
 
-/** The zoom steps one wheel event makes: one step, in when the wheel turns away from the user. */
-export function wheelSteps(deltaY: number): number {
-  if (deltaY < 0) return 1;
-  return deltaY > 0 ? -1 : 0;
+/** A pixel delta of at least this much is one notch of a wheel; smaller ones add up to it. */
+const NOTCH_PIXELS = 50;
+/** A pause this long drops what small deltas had added up to. */
+const WHEEL_PAUSE_MS = 250;
+
+/**
+ * Turns wheel events into zoom steps, in when the wheel turns away from the user. A notch of an
+ * ordinary wheel is exactly one step: any event in line or page mode, and a pixel event of
+ * `NOTCH_PIXELS` or more, whatever its size (browsers differ). Smaller pixel deltas, from a
+ * trackpad or a fine wheel, add up and give a step each time they reach `NOTCH_PIXELS`. A change
+ * of direction or a pause drops the remainder, so it never swallows or doubles the next notch.
+ */
+export function wheelCounter(): (deltaY: number, deltaMode: number, time: number) => number {
+  let sum = 0;
+  let last = Number.NEGATIVE_INFINITY;
+  return (deltaY, deltaMode, time) => {
+    const direction = Math.sign(deltaY);
+    if (direction === 0) return 0;
+    const resting = time - last > WHEEL_PAUSE_MS || Math.sign(sum) !== direction;
+    last = time;
+    if (resting) sum = 0;
+    // The turn away from the user has a negative delta and zooms in.
+    if (deltaMode !== 0 || Math.abs(deltaY) >= NOTCH_PIXELS) {
+      sum = 0;
+      return -direction;
+    }
+    sum += deltaY;
+    if (Math.abs(sum) < NOTCH_PIXELS) return 0;
+    sum = 0;
+    return -direction;
+  };
 }

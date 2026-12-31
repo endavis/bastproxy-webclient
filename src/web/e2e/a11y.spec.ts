@@ -972,6 +972,7 @@ test("axe finds nothing with the map zoomed out and moved, its buttons and Cente
 }) => {
   await mapProxy(page);
   const map = page.getByRole("region", { name: "Local Map" });
+  await map.hover();
   await map.getByRole("button", { name: "Zoom out" }).click();
   await map.getByRole("button", { name: "Zoom out" }).click();
   const box = await map.locator("svg").boundingBox();
@@ -985,4 +986,13 @@ test("axe finds nothing with the map zoomed out and moved, its buttons and Cente
   const results = await new AxeBuilder({ page }).exclude("svg").analyze();
   expect(results.violations.map((result) => result.id)).toEqual([]);
   expect(results.incomplete.filter((result) => result.id === "color-contrast")).toEqual([]);
+});
+
+test("axe finds nothing with the map's zoom buttons hidden until hover or focus", async ({
+  page,
+}) => {
+  await mapProxy(page);
+  await page.mouse.move(2, 2);
+  const results = await new AxeBuilder({ page }).exclude("svg").analyze();
+  expect(results.violations.map((result) => result.id)).toEqual([]);
 });

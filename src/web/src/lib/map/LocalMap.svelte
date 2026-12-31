@@ -256,6 +256,7 @@
   <div class="controls" data-map-controls>
     <button
       type="button"
+      class="zoom"
       aria-label="Zoom in"
       disabled={level >= MAX_LEVEL}
       onclick={() => zoomBy(1)}
@@ -264,6 +265,7 @@
     </button>
     <button
       type="button"
+      class="zoom"
       aria-label="Zoom out"
       disabled={level <= MIN_LEVEL}
       onclick={() => zoomBy(-1)}
@@ -318,8 +320,11 @@
     right: 4px;
     display: flex;
     gap: 2px;
+    /* The strip itself takes no click, so a button that is not shown never covers a room. */
+    pointer-events: none;
   }
   .controls button {
+    pointer-events: auto;
     min-width: 1.5rem;
     padding: 0 6px;
     font: 12px monospace;
@@ -327,6 +332,26 @@
     background: #1a1a1a;
     border: 1px solid #888;
     cursor: pointer;
+  }
+  /* The zoom buttons show while the pointer is over the map or the focus is in it, and always on
+     a screen with no hover. Until then they stay in the page for Tab and screen readers (no
+     display:none or visibility:hidden), and take no click and cover no room. */
+  .controls button.zoom {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .map:hover button.zoom,
+  .map:focus-within button.zoom,
+  :global(.surface:focus-within) button.zoom,
+  button.zoom:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  @media (hover: none) {
+    .controls button.zoom {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
   .controls button:disabled {
     color: #777;

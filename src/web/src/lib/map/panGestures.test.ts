@@ -69,6 +69,16 @@ describe("wheel", () => {
     expect(options.onwheel).toHaveBeenLastCalledWith(-1);
   });
 
+  it("adds the small events of one swipe up and zooms a step for each notch of them", () => {
+    for (let i = 0; i < 12; i++) wheel({ deltaY: -4 });
+    expect(options.onwheel).toHaveBeenCalledTimes(0);
+    wheel({ deltaY: -4 });
+    expect(options.onwheel).toHaveBeenCalledTimes(1);
+    expect(options.onwheel).toHaveBeenLastCalledWith(1);
+    wheel({ deltaY: -3, deltaMode: 1 });
+    expect(options.onwheel).toHaveBeenCalledTimes(2);
+  });
+
   it("is registered as not passive, so that it can be prevented", () => {
     const other = document.createElement("div");
     const spy = vi.spyOn(other, "addEventListener");

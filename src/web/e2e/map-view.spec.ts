@@ -130,6 +130,7 @@ test("the wheel zooms the map without scrolling the page, and the buttons zoom t
   await expect.poll(() => shownWidth(page)).toBeLessThan(plain);
   expect(await page.evaluate<number>("window.scrollY")).toBe(0);
   const zoomed = await shownWidth(page);
+  await region(page).hover();
   await region(page).getByRole("button", { name: "Zoom out" }).click();
   await expect.poll(() => shownWidth(page)).toBeGreaterThan(zoomed);
   await region(page).getByRole("button", { name: "Zoom in" }).click();
@@ -171,6 +172,7 @@ test("a click after zooming and moving still goes to the room under the pointer"
   page,
 }) => {
   const harness = await open(page);
+  await region(page).hover();
   await region(page).getByRole("button", { name: "Zoom in" }).click();
   await region(page).getByRole("button", { name: "Zoom in" }).click();
   await dragMap(page, -40);
@@ -194,6 +196,7 @@ test("a click after zooming and moving still goes to the room under the pointer"
 
 test("the zoom is kept over a reload and the pan is not", async ({ page }) => {
   await open(page);
+  await region(page).hover();
   await region(page).getByRole("button", { name: "Zoom in" }).click();
   await region(page).getByRole("button", { name: "Zoom in" }).click();
   const zoomed = await shownWidth(page);
@@ -227,6 +230,7 @@ test("without reduced motion the map glides back when a run starts", async ({ pa
 test("a view-only session zooms and drags the map with no request", async ({ page }) => {
   const harness = await open(page, { viewOnly: true });
   const plain = await shownWidth(page);
+  await region(page).hover();
   await region(page).getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(() => shownWidth(page)).toBeLessThan(plain);
   await dragMap(page, -60);
@@ -248,6 +252,7 @@ test("a popped-out Map window zooms and drags too", async ({ page }) => {
   await expect(popup.getByText("Connected to proxy 9.9")).toBeVisible();
   await expect(region(popup).locator("g.room")).toHaveCount(2);
   const plain = await shownWidth(popup);
+  await region(popup).hover();
   await region(popup).getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(() => shownWidth(popup)).toBeLessThan(plain);
   await dragMap(popup, -60);
@@ -255,4 +260,103 @@ test("a popped-out Map window zooms and drags too", async ({ page }) => {
   await centreButton(popup).click();
   await expect(centreButton(popup)).toHaveCount(0);
   expect(harness.problems).toEqual([]);
+});
+
+/** A computed style of a zoom button, read in the page. */
+const styleOf = (label: string, property: string): string =>
+  `getComputedStyle(document.querySelector('[aria-label="${label}"]')).${property}`;
+
+/** The opacity the zoom buttons have now, which is how they show: 0 hidden, 1 shown. */
+async function zoomOpacity(target: Page): Promise<string[]> {
+  return [
+    await target.evaluate<string>(styleOf("Zoom in", "opacity")),
+    await target.evaluate<string>(styleOf("Zoom out", "opacity")),
+  ];
+}
+
+const zoomPointerEvents = (target: Page): Promise<string> =>
+  target.evaluate<string>(styleOf("Zoom in", "pointerEvents"));
+
+test("the zoom buttons show on hover and on focus, and stay reachable while hidden", async ({
+  page,
+}) => {
+  const harness = await open(page);
+  await page.mouse.move(2, 2);
+  // Hidden to the eye, but still in the page for a screen reader, and no click lands on them.
+  expect(await zoomOpacity(page)).toEqual(["0", "0"]);
+  expect(await zoomPointerEvents(page)).toBe("none");
+  await expect(region(page).getByRole("button", { name: "Zoom in" })).toBeAttached();
+  const hidden = [
+    await page.evaluate<string>(styleOf("Zoom in", "display")),
+    await page.evaluate<string>(styleOf("Zoom in", "visibility")),
+  ];
+  const bounds = await region(page).getByRole("button", { name: "Zoom in" }).boundingBox();
+  if (bounds === null) throw new Error("not in the page");
+  // A click at the hidden button goes to what is under it, not to the button or its strip.
+  const under = await page.evaluate<boolean>(
+    `document.elementFromPoint(${bounds.x + bounds.width / 2}, ${bounds.y + bounds.height / 2})?.closest("[data-map-controls]") !== null`,
+  );
+  expect(under).toBe(false);
+  expect(hidden[0]).not.toBe("none");
+  expect(hidden[1]).toBe("visible");
+  // The pointer over the map shows them.
+  await region(page).hover();
+  expect(await zoomOpacity(page)).toEqual(["1", "1"]);
+  expect(await zoomPointerEvents(page)).toBe("auto");
+  // The pointer gone: hidden again. The focus in the map shows them.
+  await page.mouse.move(2, 2);
+  expect(await zoomOpacity(page)).toEqual(["0", "0"]);
+  await region(page).locator("[role=application]").focus();
+  expect(await zoomOpacity(page)).toEqual(["1", "1"]);
+  await page.evaluate("document.activeElement.blur()");
+  expect(await zoomOpacity(page)).toEqual(["0", "0"]);
+  // Tab reaches a hidden button, and the button shows while it has the focus.
+  await region(page).locator("[role=application]").focus();
+  await page.keyboard.press("Tab");
+  await expect(region(page).getByRole("button", { name: "Zoom in" })).toBeFocused();
+  expect(await zoomOpacity(page)).toEqual(["1", "1"]);
+  await page.keyboard.press("Enter");
+  expect(harness.requests[0]).toEqual([]);
+  expect(harness.problems).toEqual([]);
+});
+
+test("the zoom buttons show without hover on a touch screen", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const harness = await open(page);
+  expect(await page.evaluate<boolean>('window.matchMedia("(hover: none)").matches')).toBe(true);
+  expect(await zoomOpacity(page)).toEqual(["1", "1"]);
+  expect(await zoomPointerEvents(page)).toBe("auto");
+  expect(harness.problems).toEqual([]);
+  await context.close();
+});
+
+test("a view-only session and a popped-out window hide and show the zoom buttons too", async ({
+  page,
+}) => {
+  await open(page, { viewOnly: true });
+  await page.mouse.move(2, 2);
+  expect(await zoomOpacity(page)).toEqual(["0", "0"]);
+  await region(page).hover();
+  expect(await zoomOpacity(page)).toEqual(["1", "1"]);
+  await page.mouse.move(2, 2);
+  // Tab from the page reaches the hidden button, which shows while it has the focus.
+  await region(page).getByRole("button", { name: "Zoom in" }).focus();
+  expect(await zoomOpacity(page)).toEqual(["1", "1"]);
+});
+
+test("a popped-out window hides the zoom buttons until the pointer is over the map", async ({
+  page,
+}) => {
+  await open(page);
+  await openWindowMenu(page, TITLE, "Layer");
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("menuitem", { name: "Pop out", exact: true }).click(),
+  ]);
+  await expect(region(popup).locator("g.room")).toHaveCount(2);
+  await popup.mouse.move(2, 2);
+  expect(await zoomOpacity(popup)).toEqual(["0", "0"]);
+  await region(popup).hover();
+  expect(await zoomOpacity(popup)).toEqual(["1", "1"]);
 });

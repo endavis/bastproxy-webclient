@@ -14,7 +14,7 @@ import {
   scaleOf,
   stepLevel,
   viewBox,
-  wheelSteps,
+  wheelCounter,
 } from "./panZoom";
 
 const size = { width: 400, height: 300 };
@@ -46,10 +46,43 @@ describe("zoom levels", () => {
     expect(scaleOf(-6)).toBeCloseTo(1 / 3);
   });
 
-  it("turns a wheel event into one step, in for a turn away from the user", () => {
-    expect(wheelSteps(-120)).toBe(1);
-    expect(wheelSteps(3)).toBe(-1);
-    expect(wheelSteps(0)).toBe(0);
+  it("turns one notch into exactly one step, in for a turn away from the user", () => {
+    const count = wheelCounter();
+    // Pixel mode: Chrome sends 100 or 120 per notch, a large delta is still one step.
+    expect(count(-100, 0, 0)).toBe(1);
+    expect(count(120, 0, 1000)).toBe(-1);
+    expect(count(-53, 0, 2000)).toBe(1);
+    expect(count(-480, 0, 3000)).toBe(1);
+    // Line mode: Firefox sends 3 lines per notch. Page mode: one page.
+    expect(count(-3, 1, 4000)).toBe(1);
+    expect(count(3, 1, 4010)).toBe(-1);
+    expect(count(-1, 2, 5000)).toBe(1);
+    expect(count(0, 0, 6000)).toBe(0);
+  });
+
+  it("adds small deltas up, one step for each 50 pixels", () => {
+    const count = wheelCounter();
+    const steps = Array.from({ length: 30 }, (_, i) => count(-4, 0, i * 8));
+    expect(steps.reduce((total, one) => total + one, 0)).toBe(2);
+    expect(steps.filter((one) => one !== 0)).toHaveLength(2);
+    expect(steps.slice(0, 12).every((one) => one === 0)).toBe(true);
+  });
+
+  it("drops the remainder on a change of direction and after a pause", () => {
+    const count = wheelCounter();
+    for (let i = 0; i < 10; i++) expect(count(-4, 0, i * 8)).toBe(0);
+    // 40 pixels in, then the other way: nothing left over to swallow or finish a step.
+    for (let i = 0; i < 12; i++) expect(count(4, 0, 100 + i * 8)).toBe(0);
+    expect(count(4, 0, 200)).toBe(-1);
+    // A pause: the 20 pixels before it are gone.
+    const again = wheelCounter();
+    expect(again(-20, 0, 0)).toBe(0);
+    expect(again(-40, 0, 1000)).toBe(0);
+    // A notch right after a small remainder is exactly one step.
+    const mixed = wheelCounter();
+    expect(mixed(-30, 0, 0)).toBe(0);
+    expect(mixed(-100, 0, 10)).toBe(1);
+    expect(mixed(-30, 0, 20)).toBe(0);
   });
 });
 
