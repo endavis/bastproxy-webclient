@@ -1,0 +1,52 @@
+"""Fill the mapper with three rooms in a row and report a run; the integration tests drive the map window with it."""
+
+from bastproxy.plugins._baseplugin import BasePlugin
+from bastproxy.plugins.core.commands import AddParser, CommandResult
+
+MAPPER = "plugins.client.mapper"
+AREA = "bpwce2e"
+# uid and x of each room; room n has an exit east to n + 1 and west to n - 1
+ROOMS = (("1", 0), ("2", 1), ("3", 2))
+
+
+class MapViewPlugin(BasePlugin):
+    """A plugin with a map to look at and a run to report."""
+
+    @AddParser(description="store three rooms in a row and put the character in the first")
+    def _command_seed(self) -> CommandResult:
+        """Add the area and the rooms, each with an exit to the next, then set the current room."""
+        try:
+            self.api(f"{MAPPER}:area.add")(AREA, "Integration area")
+            for index, (uid, x) in enumerate(ROOMS):
+                exits = {}
+                if index + 1 < len(ROOMS):
+                    exits["e"] = ROOMS[index + 1][0]
+                if index > 0:
+                    exits["w"] = ROOMS[index - 1][0]
+                self.api(f"{MAPPER}:room.add")(
+                    {
+                        "uid": uid,
+                        "name": f"Room {uid}",
+                        "area": AREA,
+                        "terrain": "road",
+                        "x": x,
+                        "y": 0,
+                        "z": 0,
+                        "exits": exits,
+                    },
+                    True,
+                )
+            self.api(f"{MAPPER}:room.current.set")("1")
+        except Exception as error:  # noqa: BLE001 - say what failed, for a core without the mapper API
+            return CommandResult(False, [f"Could not seed the map: {error}"])
+        return CommandResult(True, ["Seeded 3 rooms"])
+
+    @AddParser(description="tell the mapper the character started running, then stopped")
+    def _command_run(self) -> CommandResult:
+        """Report a run start and its end through the mapper's API, which a core without it refuses."""
+        try:
+            started = self.api(f"{MAPPER}:character.running.set")(self.plugin_id, True)
+            self.api(f"{MAPPER}:character.running.set")(self.plugin_id, False)
+        except Exception as error:  # noqa: BLE001 - say what failed, for a core without the API
+            return CommandResult(False, [f"Could not report a run: {error}"])
+        return CommandResult(True, [f"Run reported: {started}"])

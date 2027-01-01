@@ -1384,6 +1384,48 @@ describe("App data windows", () => {
       expect(stored("test.alpha")["transparency"]).toBeUndefined();
     });
   });
+
+  describe("the run topic", () => {
+    const RUN = "client.mapper.run";
+    const LOCAL = "client.mapper.local";
+    const runMessages = (type: string): Record<string, unknown>[] =>
+      sentOf(type).filter((message) => message["topic"] === RUN);
+
+    it("is not offered in the Windows menu", async () => {
+      render(makeConnection());
+      helloWith(last(), [LOCAL, RUN, "test.alpha"]);
+      await tick();
+      flushSync();
+      expect((await topicEntries()).map((node) => node.textContent.trim())).toEqual([
+        "Local Map",
+        "test.alpha",
+      ]);
+    });
+
+    it("is not followed while the Local Map is closed, and is followed while it is open", async () => {
+      render(makeConnection());
+      helloWith(last(), [LOCAL, RUN]);
+      await tick();
+      flushSync();
+      expect(runMessages("subscribe")).toHaveLength(0);
+      await toggle(0);
+      expect(runMessages("subscribe")).toEqual([{ v: 1, type: "subscribe", topic: RUN }]);
+      target.querySelector<HTMLButtonElement>('section button[aria-label^="Close "]')?.click();
+      await tick();
+      flushSync();
+      expect(target.querySelector("section")).toBeNull();
+      expect(runMessages("unsubscribe")).toHaveLength(1);
+    });
+
+    it("is not followed when the proxy does not list it", async () => {
+      render(makeConnection());
+      helloWith(last(), [LOCAL]);
+      await tick();
+      flushSync();
+      await toggle(0);
+      expect(runMessages("subscribe")).toHaveLength(0);
+    });
+  });
 });
 
 describe("App appearance dialog", () => {

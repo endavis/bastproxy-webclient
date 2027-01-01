@@ -536,3 +536,70 @@ describe("PoppedWindow plugin", () => {
     expect(last().sent.filter((message) => message["type"] === "input")).toEqual([]);
   });
 });
+
+describe("PoppedWindow local map runs", () => {
+  const LOCAL = "client.mapper.local";
+  const RUN = "client.mapper.run";
+  const mapData = {
+    uid: "1",
+    colors: {},
+    rooms: [
+      { uid: "1", name: "Square", terrain: "", pos: { x: 0, y: 0, z: 0 }, exits: [] },
+      { uid: "2", name: "Lane", terrain: "", pos: { x: 1, y: 0, z: 0 }, exits: [] },
+    ],
+  };
+  const runSubscribes = (): Record<string, unknown>[] =>
+    last().sent.filter((message) => message["type"] === "subscribe" && message["topic"] === RUN);
+  const centreButton = (): HTMLButtonElement | null =>
+    [...host.querySelectorAll<HTMLButtonElement>("[data-map-controls] button")].find(
+      (button) => button.textContent.trim() === "Center Map",
+    ) ?? null;
+
+  beforeEach(() => {
+    // A glide is a jump, so a test sees where it ends.
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function moveMap(): Promise<void> {
+    const surface = host.querySelector<HTMLElement>('[role="application"]');
+    if (!surface) throw new Error("no surface");
+    surface.focus();
+    surface.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowLeft",
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await settle();
+    expect(centreButton()).not.toBeNull();
+  }
+
+  it("follows the run topic once and brings the map back when a run starts", async () => {
+    render({ kind: "topic", id: LOCAL });
+    hello([LOCAL, RUN], { topic_hints: {} });
+    last().receive({ type: "snapshot", topic: LOCAL, data: mapData });
+    last().receive({ type: "snapshot", topic: RUN, data: null });
+    await settle();
+    expect(runSubscribes()).toEqual([{ v: 1, type: "subscribe", topic: RUN }]);
+    await moveMap();
+    last().receive({ type: "update", topic: RUN, data: { id: "a" } });
+    await settle();
+    expect(centreButton()).toBeNull();
+  });
+
+  it("follows nothing when the proxy does not list the run topic", async () => {
+    render({ kind: "topic", id: LOCAL });
+    hello([LOCAL], { topic_hints: {} });
+    last().receive({ type: "snapshot", topic: LOCAL, data: mapData });
+    await settle();
+    expect(runSubscribes()).toEqual([]);
+    await moveMap();
+    expect(centreButton()).not.toBeNull();
+  });
+});
