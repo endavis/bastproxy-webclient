@@ -74,6 +74,15 @@ describe("nextRoom", () => {
     expect(nextRoom(rooms, "e", "right", { width: 0, height: 0 })).toBe("ee");
   });
 
+  it("measures the drawn area around the point the map was moved to", () => {
+    // The window shows x from 50 to 250: "ee" is inside, "w" at -88 is not.
+    const moved = { width: 200, height: 300, x: 150, y: 0 };
+    expect(nextRoom(rooms, "e", "right", moved)).toBe("ee");
+    expect(nextRoom(rooms, "e", "left", moved)).toBeNull();
+    // The window shows y from 100 to 300: "se" at y 88 is not inside.
+    expect(nextRoom(rooms, "e", "down", { width: 400, height: 200, x: 0, y: 200 })).toBeNull();
+  });
+
   it("returns null from a room that is not drawn", () => {
     expect(nextRoom(rooms, "missing", "up", view)).toBeNull();
   });

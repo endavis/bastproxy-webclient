@@ -27,6 +27,12 @@ export interface GestureOptions {
   onenter: () => void;
   /** A printable key: it belongs to the input line. */
   ontype: () => void;
+  /** A right-click on the empty map, at the pointer: true when it opened a menu. */
+  onspace?: (point: { x: number; y: number }) => boolean;
+  /** Shift+Arrow: look further that way (the map moves the other way). */
+  onpan?: (direction: Direction) => void;
+  /** Page Up (in) or Page Down (out). */
+  onzoom?: (steps: number) => void;
   /** True while a menu is open: the press that dismisses it must not go to a room. */
   blocked: () => boolean;
 }
@@ -54,6 +60,11 @@ const ARROWS: Readonly<Record<string, Direction>> = {
   ArrowRight: "right",
 };
 
+/** True for an event from the map's own buttons, which are not part of the drawing. */
+function fromControls(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-map-controls]") !== null;
+}
+
 function roomUid(target: EventTarget | null): string | null {
   if (!(target instanceof Element)) return null;
   return target.closest("g.room, rect.ring")?.getAttribute("data-uid") ?? null;
@@ -71,6 +82,22 @@ export function mapGestures(options: GestureOptions): Attachment<HTMLElement> {
     }
 
     function onpointerdown(event: PointerEvent): void {
+      if (fromControls(event.target)) {
+        press = null;
+        cancelTimer();
+        return;
+      }
+      // A second finger is a pinch or a two-finger drag, never a long press or a click.
+      if (
+        event.pointerType === "touch" &&
+        press !== null &&
+        press.type === "touch" &&
+        press.id !== event.pointerId
+      ) {
+        press.moved = true;
+        cancelTimer();
+        return;
+      }
       cancelTimer();
       press = {
         id: event.pointerId,
@@ -114,8 +141,10 @@ export function mapGestures(options: GestureOptions): Attachment<HTMLElement> {
     function onclick(event: MouseEvent): void {
       const current = press;
       press = null;
+      if (fromControls(event.target)) return;
       if (event.ctrlKey) {
-        if (current?.stopped !== true) options.onstop();
+        // A Ctrl press that moved the map is a drag, not a stop.
+        if (current?.stopped !== true && current?.moved !== true) options.onstop();
         return;
       }
       if (current === null || current.long || current.moved || current.blocked) return;
@@ -125,6 +154,7 @@ export function mapGestures(options: GestureOptions): Attachment<HTMLElement> {
     }
 
     function oncontextmenu(event: MouseEvent): void {
+      if (fromControls(event.target)) return;
       // macOS reports Ctrl+click as a context menu with the primary button.
       if (event.ctrlKey && event.button === 0) {
         event.preventDefault();
@@ -138,7 +168,12 @@ export function mapGestures(options: GestureOptions): Attachment<HTMLElement> {
         return;
       }
       const uid = roomUid(event.target);
-      if (uid === null) return;
+      if (uid === null) {
+        if (options.onspace?.({ x: event.clientX, y: event.clientY }) === true) {
+          event.preventDefault();
+        }
+        return;
+      }
       event.preventDefault();
       options.onmenu(uid, { x: event.clientX, y: event.clientY }, "pointer");
     }
@@ -152,12 +187,21 @@ export function mapGestures(options: GestureOptions): Attachment<HTMLElement> {
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const direction = ARROWS[event.key];
-      if (direction !== undefined) {
+      if (direction !== undefined && event.shiftKey && options.onpan !== undefined) {
+        event.preventDefault();
+        options.onpan(direction);
+      } else if (direction !== undefined) {
         event.preventDefault();
         options.onmove(direction);
       } else if (event.key === "Home") {
         event.preventDefault();
         options.onhome();
+      } else if (
+        (event.key === "PageUp" || event.key === "PageDown") &&
+        options.onzoom !== undefined
+      ) {
+        event.preventDefault();
+        options.onzoom(event.key === "PageUp" ? 1 : -1);
       } else if (event.key === "Enter") {
         event.preventDefault();
         if (!event.repeat) options.onenter();

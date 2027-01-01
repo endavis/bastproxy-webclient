@@ -12,9 +12,17 @@ export interface PopoutPatch {
   colors?: unknown;
   transparency?: unknown;
   activeTab?: unknown;
+  mapZoom?: unknown;
 }
 
-const PATCH_KEYS = ["fontFamily", "fontSize", "colors", "transparency", "activeTab"] as const;
+const PATCH_KEYS = [
+  "fontFamily",
+  "fontSize",
+  "colors",
+  "transparency",
+  "activeTab",
+  "mapZoom",
+] as const;
 
 export type PopoutMessage =
   | { v: 1; type: "alive" | "bye" | "return" | "close"; kind: PopoutTarget["kind"]; id: string }

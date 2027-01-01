@@ -72,6 +72,7 @@
   const transparency = $derived(
     "transparency" in own ? (own.transparency as Transparency | undefined) : saved?.transparency,
   );
+  const mapZoom = $derived("mapZoom" in own ? (own.mapZoom as number | undefined) : saved?.mapZoom);
   const activeTab = $derived(
     "activeTab" in own ? (own.activeTab as string | undefined) : saved?.activeTab,
   );
@@ -203,6 +204,10 @@
         {transparency}
         maxLines={saved?.maxLines}
         maxTabs={saved?.maxTabs}
+        {mapZoom}
+        onmapzoom={(level: number) => {
+          change({ mapZoom: level === 0 ? undefined : level });
+        }}
         tabline={saved?.tabline !== false}
         defaults={appearance}
         onfont={(value: WindowFont) => {

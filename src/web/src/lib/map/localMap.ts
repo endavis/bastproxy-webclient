@@ -36,7 +36,7 @@ const MARKER_CHARS = 5;
 /** The fill of a room whose terrain `colors` does not hold: the area page's empty terrain. */
 const FALLBACK_FILL = "#222222";
 /** The size the map is drawn at until the window has been measured. */
-const DEFAULT_SIZE = { width: 400, height: 300 };
+export const DEFAULT_SIZE = { width: 400, height: 300 };
 
 const COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const UNKNOWN_UID = "-1";
