@@ -64,6 +64,7 @@
   import { isEmpty } from "./lib/windows/empty";
   import { fontMenu, type WindowFont } from "./lib/windows/font";
   import { withLocalMapHints } from "./lib/map/localMap";
+  import { RUN_TOPIC } from "./lib/map/runFeed";
   import type { WindowAction } from "./lib/protocol/windowActions";
   import { windowOptionPatch } from "./lib/windows/actions";
   import { anchorRect, defaultRect, type Rect } from "./lib/windows/geometry";
@@ -170,8 +171,11 @@
   let defaultTried = false;
   let layoutRun = 0;
 
-  // The plugins topic feeds the Plugins menu; it is not offered as a data window.
-  const topics = $derived((connState?.topics ?? []).filter((topic) => topic !== PLUGINS_TOPIC));
+  // The plugins topic feeds the Plugins menu and the run topic feeds the Map window's glide; neither
+  // is offered as a data window.
+  const topics = $derived(
+    (connState?.topics ?? []).filter((topic) => topic !== PLUGINS_TOPIC && topic !== RUN_TOPIC),
+  );
   const topicHints = $derived(withLocalMapHints(connState?.topicHints ?? {}));
   const titleOf = (topic: string): string => topicHints[topic]?.title ?? topic;
   // Windows shown in their own tab: hidden here while their page answers. Without a channel

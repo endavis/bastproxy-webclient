@@ -9,6 +9,8 @@
   import LocalMap from "../map/LocalMap.svelte";
   import RoomMap from "../map/RoomMap.svelte";
   import type { MapSource } from "../map/requests";
+  import { followRuns, RUN_TOPIC } from "../map/runFeed";
+  import type { Connection, ConnectionState } from "../protocol/connection";
   import { LOCAL_MAP_TOPIC, parseLocalMap } from "../map/localMap";
   import { pageVisits } from "../map/visits";
   import type { WindowAction } from "../protocol/windowActions";
@@ -36,8 +38,13 @@
     forgetTab?(topic: string, tab: string): void;
     /** Sends a request and waits for its reply; with `state` it lets the Map window act. */
     request?: MapSource["request"];
-    /** The connection state, for whether the session is view-only. */
-    state?: MapSource["state"];
+    /**
+     * The connection state, for whether the session is view-only and, when it has them, the topics
+     * the proxy lists (a state without them lists none).
+     */
+    state?: Readable<Pick<ConnectionState, "viewOnly"> & Partial<Pick<ConnectionState, "topics">>>;
+    /** Follows a topic without showing it; without it the map cannot follow runs. */
+    watch?: Connection["watch"];
   }
 
   let {
@@ -135,6 +142,10 @@
   } = $props();
 
   let renderer: ViewRenderer | undefined = $state();
+  // The map on show, RoomMap or the bare LocalMap, so a run that started elsewhere can bring it back.
+  let mapView: { glideBack: () => void } | undefined = $state();
+  // Whether the proxy lists the run topic; an older proxy does not, and then nothing is followed.
+  let runsListed = $state(false);
   let topicState = $state<TopicState>({ status: "pending" } as TopicState);
 
   // A value that declares itself a view is rendered as one, whatever the topic's hints say.
@@ -199,6 +210,24 @@
       if (topic === LOCAL_MAP_TOPIC) pageVisits.stop();
       source.unsubscribe(topic);
     };
+  });
+
+  // The run topic is followed for the local map only while the proxy lists it. It is an effect of its
+  // own, not a callback of the state store: the connection patches its state before it subscribes its
+  // watchers, so a callback there would subscribe twice.
+  $effect(() => {
+    if (topic !== LOCAL_MAP_TOPIC || source.state === undefined) return;
+    return source.state.subscribe((value) => {
+      runsListed = value.topics?.includes(RUN_TOPIC) ?? false;
+    });
+  });
+
+  $effect(() => {
+    const watch = source.watch;
+    if (topic !== LOCAL_MAP_TOPIC || !runsListed || watch === undefined) return;
+    return followRuns({ watch: watch.bind(source) }, () => {
+      mapView?.glideBack();
+    });
   });
 
   $effect(() => {
@@ -332,9 +361,15 @@
           />
         {:else if localMap !== null}
           {#if mapSource !== null}
-            <RoomMap map={localMap} source={mapSource} zoom={mapZoom} onzoom={onmapzoom} />
+            <RoomMap
+              bind:this={mapView}
+              map={localMap}
+              source={mapSource}
+              zoom={mapZoom}
+              onzoom={onmapzoom}
+            />
           {:else}
-            <LocalMap map={localMap} zoom={mapZoom} onzoom={onmapzoom} />
+            <LocalMap bind:this={mapView} map={localMap} zoom={mapZoom} onzoom={onmapzoom} />
           {/if}
         {:else if waiting}
           <p class="note">{hints?.empty ?? "Waiting for data…"}</p>

@@ -148,9 +148,14 @@
     else focusInput();
   }
 
+  /** A run started: the map comes back to the character, moved or not. */
+  export function glideBack(): void {
+    localMap?.glideBack();
+  }
+
   /** A run was started by this window and the proxy accepted it: the map comes back to it. */
   function runStarted(): void {
-    localMap?.glideBack();
+    glideBack();
   }
 
   /** Run a request; `starts` marks one that starts a run, which brings the map back once accepted. */

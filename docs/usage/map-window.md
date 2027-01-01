@@ -253,14 +253,20 @@ layout; only the zoom is.
 
 The map comes back to your room by itself, with a short glide, in these cases:
 
-- A run that **this window** started: a click on a room, **Enter** on the cursor, **Go here** or
-  **Walk here** in the room menu, once the proxy accepted the request. A refused request, **Stop** and
-  the edit entries do not bring it back.
+- A run starts, from anywhere: a click on a room, **Enter** on the cursor, **Go here** or **Walk here**
+  in this window, a mapper command you type in the input line, a run another client started, a run a
+  plugin started, and the game's own run when the game plugin reports it. It works the same for a
+  Map window that is popped out into its own tab and for a view-only session. It needs a proxy whose
+  core lists the topic `client.mapper.run` ([bastproxy #1224](https://github.com/endavis/bastproxy/issues/1224)).
 - The character moves to another area.
 - No room is in view any more after an update, a zoom or a resize.
 
-Runs this window cannot see do not bring the map back today: commands you type in the input line, runs
-started by another client and runs started by a plugin. For those, use **Center Map**:
+With an older proxy, only the runs **this window** started bring the map back: a click on a room,
+**Enter** on the cursor, **Go here** or **Walk here**, once the proxy accepted the request. A refused
+request, **Stop** and the edit entries do not bring it back. For the other runs, use **Center Map**.
+
+A run that started while you were disconnected, or while the Map window was closed, does not bring the
+map back. You can always use **Center Map**:
 
 - **Center Map** button on the map, shown only while the map is moved.
 - **Center Map** in the menu of a right-click on empty map, also only while the map is moved.
