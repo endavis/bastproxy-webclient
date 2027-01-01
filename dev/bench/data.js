@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798752865324,
+  "lastUpdate": 1798763464061,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6549,6 +6549,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 1.364137877540519e-7",
             "extra": "mean: 1.2944536553241401 usec\nrounds: 83522"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c77a7b7fa6a44de783c6cd743a46f01016d0e445",
+          "message": "feat: zoom, drag and re-centre the Local Map window (merges PR #265, addresses #257)\n\n* feat: zoom, drag and re-centre the Local Map window\n\nThe Local Map window zooms with the mouse wheel, the Zoom in and Zoom out\nbuttons, Page Up and Page Down, and a two-finger pinch. It moves by dragging\nwith the left button or one finger, or with Shift and an arrow key, and at\nleast one room always stays in view. A drag is not a click. Center Map is a\nbutton when the map has moved and the only entry of the menu a right-click on\nthe empty map opens. The map glides back to the character, or jumps with\nreduced motion, when this window starts a run that the proxy accepts, when the\narea changes and when no room is in view. The zoom is kept over a reload and in\nlayouts; the position is not. View-only sessions, and a popped-out window, zoom\nand drag too. The pan and zoom arithmetic is a pure module, and a pan or wheel\nstep changes only the viewBox.\n\nRuns the window cannot see (typed commands, other clients, plugins) do not\nglide yet; Center Map brings the map back for them. The usage page says so.\n\nAddresses #257\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n* feat: zoom the Local Map by a notch of the wheel and show the zoom buttons on hover\n\nA trackpad or a fine wheel sends many small wheel events for one swipe, and each\none zoomed a full step, so one swipe went from the default zoom to a limit. A\nnotch of an ordinary wheel is still exactly one step in pixel, line and page\nmode, and small pixel deltas add up to a step per 50 pixels. A change of\ndirection or a pause drops the remainder.\n\nThe Zoom in and Zoom out buttons show while the pointer is over the map or the\nfocus is in it, and always on a screen with no hover. While they are not shown\nthey stay reachable by Tab and a screen reader, take no click and cover no room.\nCenter Map stays visible whenever the map is moved.\n\nAddresses #257\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2027-01-01T00:30:25Z",
+          "tree_id": "e3893040b8a68df24159afe7798f4b7bbffd4b6d",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/c77a7b7fa6a44de783c6cd743a46f01016d0e445"
+        },
+        "date": 1798763463609,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9805032.33869655,
+            "unit": "iter/sec",
+            "range": "stddev: 2.2863921333339146e-8",
+            "extra": "mean: 101.98844485738194 nsec\nrounds: 101174"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 10301657.267084658,
+            "unit": "iter/sec",
+            "range": "stddev: 3.4750492552828495e-8",
+            "extra": "mean: 97.0717598220968 nsec\nrounds: 113341"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7939245.132777761,
+            "unit": "iter/sec",
+            "range": "stddev: 2.1287725846982906e-8",
+            "extra": "mean: 125.95655925415704 nsec\nrounds: 83851"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2921735.1695988444,
+            "unit": "iter/sec",
+            "range": "stddev: 4.3570938960043614e-8",
+            "extra": "mean: 342.26236874757564 nsec\nrounds: 190187"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 589765.309941875,
+            "unit": "iter/sec",
+            "range": "stddev: 2.7865878049499044e-7",
+            "extra": "mean: 1.6955897255105696 usec\nrounds: 62407"
           }
         ]
       }
