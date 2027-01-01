@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798763464061,
+  "lastUpdate": 1798807110499,
   "repoUrl": "https://github.com/endavis/bastproxy-webclient",
   "entries": {
     "Benchmark": [
@@ -6608,6 +6608,65 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 2.7865878049499044e-7",
             "extra": "mean: 1.6955897255105696 usec\nrounds: 62407"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "6662995+endavis@users.noreply.github.com",
+            "name": "Eric Davis",
+            "username": "endavis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "614000f0b7e3838638918761960e6749c9f7fd6a",
+          "message": "feat: bring the Local Map back when a run starts from anywhere (merges PR #266, addresses #257)\n\nThe Local Map window followed only runs it started itself. It now\nfollows the core topic client.mapper.run as well, so a typed mapper\ncommand, another client, a plugin or the game's own run brings a moved\nmap back to the character. It works docked, popped out and in a\nview-only session, and only while a Local Map window is open.\n\nA snapshot only remembers the run id; an update with a new id glides.\nA proxy that does not list the topic is never asked for it, and the\nglide after an accepted click, Go here or Walk here stays. A second\nglide request while one is under way does nothing, so the two do not\nfight. The run topic is left out of the list of data windows.\n\nAddresses #257\n\n\nClaude-Session: https://claude.ai/code/session_01NXu1sf2ohc5LRQxtkWRPke\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2027-01-01T12:37:52Z",
+          "tree_id": "6a21f98a706a05fb820c75207a300e6ba9f0c476",
+          "url": "https://github.com/endavis/bastproxy-webclient/commit/614000f0b7e3838638918761960e6749c9f7fd6a"
+        },
+        "date": 1798807110140,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_default",
+            "value": 9755137.688057946,
+            "unit": "iter/sec",
+            "range": "stddev: 9.131247288371321e-9",
+            "extra": "mean: 102.51008565713849 nsec\nrounds: 98766"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_with_name",
+            "value": 9926568.895559905,
+            "unit": "iter/sec",
+            "range": "stddev: 1.0225655332143652e-8",
+            "extra": "mean: 100.73974305938623 nsec\nrounds: 100101"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_core.py::test_bench_greet_long_name",
+            "value": 7731597.740738948,
+            "unit": "iter/sec",
+            "range": "stddev: 1.5988963498429004e-8",
+            "extra": "mean: 129.33937247289137 nsec\nrounds: 79885"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_get_logger",
+            "value": 2903517.8070463724,
+            "unit": "iter/sec",
+            "range": "stddev: 7.141922525777886e-8",
+            "extra": "mean: 344.40980440111656 nsec\nrounds: 197317"
+          },
+          {
+            "name": "tests/benchmarks/test_bench_logging.py::test_bench_setup_logging",
+            "value": 583944.7963296088,
+            "unit": "iter/sec",
+            "range": "stddev: 1.3293720364356297e-7",
+            "extra": "mean: 1.7124906434401173 usec\nrounds: 60332"
           }
         ]
       }
